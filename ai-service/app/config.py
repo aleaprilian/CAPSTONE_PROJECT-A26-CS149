@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     local_llm_base_url: str = "http://localhost:11434"
     local_llm_model: str = "qwen2.5:3b"
     llm_timeout_seconds: float = 15.0
+    local_llm_timeout_seconds: float = 15.0
 
     # Embeddings & Vector Store (Multimodal RAG)
     embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"

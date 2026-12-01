@@ -117,9 +117,9 @@ class LLMOrchestrator:
                 raise LLMError("Teks respons Gemini kosong.")
             return text
         except httpx.TimeoutException as exc:
-            raise LLMError(f"Timeout menghubungi Gemini API: {exc}") from exc
+            raise LLMError(f"Timeout menghubungi Gemini API ({type(exc).__name__}): {exc}") from exc
         except httpx.HTTPError as exc:
-            raise LLMError(f"Kesalahan jaringan ke Gemini API: {exc}") from exc
+            raise LLMError(f"Kesalahan jaringan ke Gemini API ({type(exc).__name__}): {exc}") from exc
         finally:
             if should_close:
                 await client.aclose()
@@ -129,6 +129,10 @@ class LLMOrchestrator:
         if not base_url:
             raise LLMError("LOCAL_LLM_BASE_URL belum dikonfigurasi.")
 
+        local_timeout = httpx.Timeout(
+            timeout=self.settings.local_llm_timeout_seconds,
+            connect=5.0,
+        )
         client, should_close = await self._get_client()
         try:
             # Coba format Ollama (/api/chat), lalu OpenAI-compatible (/v1/chat/completions)
@@ -140,11 +144,12 @@ class LLMOrchestrator:
                     {"role": "user", "content": prompt},
                 ],
                 "stream": False,
+                "options": {"num_predict": 256, "temperature": 0.3},
             }
             resp = await client.post(
                 ollama_url,
                 json=payload,
-                timeout=self.settings.llm_timeout_seconds,
+                timeout=local_timeout,
             )
             if resp.status_code == 404:
                 openai_url = f"{base_url}/v1/chat/completions"
@@ -154,8 +159,9 @@ class LLMOrchestrator:
                         "model": self.settings.local_llm_model,
                         "messages": payload["messages"],
                         "temperature": 0.3,
+                        "max_tokens": 256,
                     },
-                    timeout=self.settings.llm_timeout_seconds,
+                    timeout=local_timeout,
                 )
             if resp.status_code >= 400:
                 raise LLMError(
@@ -173,10 +179,16 @@ class LLMOrchestrator:
                 if msg:
                     return str(msg).strip()
             raise LLMError("Respons model lokal kosong atau format tidak dikenali.")
+        except httpx.ConnectTimeout as exc:
+            raise LLMError(
+                f"Koneksi ke model lokal ({base_url}) timeout dalam sekian detik. Pastikan server Ollama/LLM berjalan dan dapat dijangkau."
+            ) from exc
         except httpx.TimeoutException as exc:
-            raise LLMError(f"Timeout menghubungi model lokal: {exc}") from exc
+            raise LLMError(
+                f"Timeout menunggu respons model lokal ({type(exc).__name__}, batas {self.settings.local_llm_timeout_seconds:.0f}s): {exc}"
+            ) from exc
         except httpx.HTTPError as exc:
-            raise LLMError(f"Model lokal tidak dapat dijangkau: {exc}") from exc
+            raise LLMError(f"Model lokal tidak dapat dijangkau ({type(exc).__name__}): {exc}") from exc
         finally:
             if should_close:
                 await client.aclose()
