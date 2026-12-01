@@ -38,6 +38,8 @@ class IntentLabel(str, Enum):
     INFO_TOKO = "info_toko"
     KELUHAN = "keluhan"
     OOT = "oot"
+    SAPAAN_UMUM = "sapaan_umum"
+    PERMINTAAN_OWNER = "permintaan_owner"
 
 
 class LLMProviderUsed(str, Enum):
@@ -98,7 +100,15 @@ class IntentClassifyData(BaseModel):
     intent: IntentLabel
     confidence: float = Field(..., ge=0.0, le=1.0)
     model_used: str
-    route_target: Literal["multimodal_rag", "order_info", "store_info", "complaint_escalation", "oot_fallback"]
+    route_target: Literal[
+        "multimodal_rag",
+        "order_info",
+        "store_info",
+        "complaint_escalation",
+        "oot_fallback",
+        "greeting",
+        "owner_insight",
+    ]
 
 
 class IntentClassifyResponse(BaseModel):

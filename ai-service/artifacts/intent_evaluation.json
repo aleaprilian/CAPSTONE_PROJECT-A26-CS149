@@ -1,0 +1,78 @@
+{
+  "dataset": {
+    "path": "data/intent_dataset.csv",
+    "total_samples": 259,
+    "train_samples": 207,
+    "test_samples": 52,
+    "intent_distribution": {
+      "tanya_produk": 55,
+      "oot": 44,
+      "info_pemesanan": 38,
+      "info_toko": 33,
+      "keluhan": 32,
+      "sapaan_umum": 29,
+      "permintaan_owner": 28
+    },
+    "user_type_distribution": {
+      "Customer": 231,
+      "Owner": 28
+    },
+    "imbalance_ratio": 1.96,
+    "imbalance_handling": "Stratified train-test split + class_weight='balanced' pada classifier."
+  },
+  "intent_model_comparison": [
+    {
+      "model": "Model C: Multilingual-MiniLM Embeddings + Balanced LR (C=3.0)",
+      "macro_f1": 0.9149,
+      "weighted_f1": 0.9226,
+      "accuracy": 0.9231,
+      "avg_latency_ms": 0.006,
+      "per_class_f1": {
+        "info_pemesanan": 1.0,
+        "info_toko": 0.7692,
+        "keluhan": 0.7692,
+        "oot": 1.0,
+        "permintaan_owner": 1.0,
+        "sapaan_umum": 0.9091,
+        "tanya_produk": 0.9565
+      }
+    },
+    {
+      "model": "Model B: Slang-Norm + Word/Char TF-IDF + Calibrated LinearSVC (balanced, C=0.5)",
+      "macro_f1": 0.8984,
+      "weighted_f1": 0.902,
+      "accuracy": 0.9038,
+      "avg_latency_ms": 0.518,
+      "per_class_f1": {
+        "info_pemesanan": 0.8889,
+        "info_toko": 0.8333,
+        "keluhan": 0.9091,
+        "oot": 0.8889,
+        "permintaan_owner": 0.8889,
+        "sapaan_umum": 0.9231,
+        "tanya_produk": 0.9565
+      }
+    },
+    {
+      "model": "Model A: Baseline Raw TF-IDF + LogisticRegression",
+      "macro_f1": 0.7578,
+      "weighted_f1": 0.7693,
+      "accuracy": 0.7885,
+      "avg_latency_ms": 0.219,
+      "per_class_f1": {
+        "info_pemesanan": 0.8235,
+        "info_toko": 0.6,
+        "keluhan": 0.6667,
+        "oot": 0.8571,
+        "permintaan_owner": 0.5714,
+        "sapaan_umum": 1.0,
+        "tanya_produk": 0.7857
+      }
+    }
+  ],
+  "selected_model": "Model C: Multilingual-MiniLM Embeddings + Balanced LR (C=3.0)",
+  "user_type_classifier": {
+    "macro_f1": 0.9392,
+    "accuracy": 0.9808
+  }
+}

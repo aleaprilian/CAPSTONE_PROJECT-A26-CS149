@@ -1,0 +1,256 @@
+import re
+import unicodedata
+
+# Kamus normalisasi bahasa gaul, singkatan chat, dan typo umum Bahasa Indonesia
+INDONESIAN_SLANG_MAP: dict[str, str] = {
+    "min": "admin",
+    "mimin": "admin",
+    "adm": "admin",
+    "kak": "kakak",
+    "kaka": "kakak",
+    "kk": "kakak",
+    "sist": "kakak",
+    "sis": "kakak",
+    "gan": "kakak",
+    "bro": "kakak",
+    "bang": "kakak",
+    "bg": "kakak",
+    "mba": "kakak",
+    "mbak": "kakak",
+    "mas": "kakak",
+    "sy": "saya",
+    "aq": "aku",
+    "gw": "aku",
+    "gue": "aku",
+    "lu": "kamu",
+    "lo": "kamu",
+    "km": "kamu",
+    "msh": "masih",
+    "msih": "masih",
+    "mash": "masih",
+    "gk": "tidak",
+    "ga": "tidak",
+    "gak": "tidak",
+    "nggak": "tidak",
+    "ngga": "tidak",
+    "kagak": "tidak",
+    "kaga": "tidak",
+    "enggak": "tidak",
+    "tdk": "tidak",
+    "blm": "belum",
+    "blum": "belum",
+    "udh": "sudah",
+    "udah": "sudah",
+    "sdh": "sudah",
+    "yg": "yang",
+    "yng": "yang",
+    "dgn": "dengan",
+    "dg": "dengan",
+    "sm": "sama",
+    "sama2": "sama sama",
+    "utk": "untuk",
+    "bwt": "buat",
+    "buat": "buat",
+    "klo": "kalau",
+    "kl": "kalau",
+    "klau": "kalau",
+    "kalo": "kalau",
+    "krn": "karena",
+    "karna": "karena",
+    "soalnya": "karena",
+    "gmn": "bagaimana",
+    "gimana": "bagaimana",
+    "gmna": "bagaimana",
+    "dmn": "dimana",
+    "dmna": "dimana",
+    "dimn": "dimana",
+    "kpn": "kapan",
+    "brp": "berapa",
+    "brpa": "berapa",
+    "bgt": "banget",
+    "bgtt": "banget",
+    "bener": "benar",
+    "bnr": "benar",
+    "brg": "barang",
+    "brng": "barang",
+    "uk": "ukuran",
+    "ukr": "ukuran",
+    "sz": "ukuran",
+    "size": "ukuran",
+    "allsize": "semua ukuran",
+    "all size": "semua ukuran",
+    "ready": "tersedia",
+    "redy": "tersedia",
+    "rdy": "tersedia",
+    "ada": "ada",
+    "restok": "restock",
+    "restock": "restock",
+    "stok": "stok",
+    "stock": "stok",
+    "item": "hitam",
+    "itm": "hitam",
+    "htm": "hitam",
+    "pth": "putih",
+    "cklat": "cokelat",
+    "cklt": "cokelat",
+    "coklat": "cokelat",
+    "krem": "krem",
+    "cream": "krem",
+    "abu": "abu-abu",
+    "abu2": "abu-abu",
+    "navy": "biru tua",
+    "dongker": "biru tua",
+    "ori": "asli",
+    "kmrn": "kemarin",
+    "kmren": "kemarin",
+    "skrg": "sekarang",
+    "skg": "sekarang",
+    "bsk": "besok",
+    "hr": "hari",
+    "jam": "jam",
+    "tgl": "tanggal",
+    "ongkir": "ongkos kirim",
+    "cod": "bayar di tempat",
+    "wa": "whatsapp",
+    "ig": "instagram",
+    "dm": "pesan langsung",
+    "tf": "transfer",
+    "trf": "transfer",
+    "pesen": "pesan",
+    "psn": "pesan",
+    "co": "checkout",
+    "dtg": "datang",
+    "nyampe": "sampai",
+    "sampe": "sampai",
+    "smpe": "sampai",
+    "cepet": "cepat",
+    "cpt": "cepat",
+    "bgs": "bagus",
+    "cakep": "bagus",
+    "kece": "bagus",
+    "jelek": "buruk",
+    "rusak": "rusak",
+    "robek": "robek",
+    "sobek": "robek",
+    "bolong": "berlubang",
+    "ilang": "hilang",
+    "tuker": "tukar",
+    "retur": "retur",
+    "kirim": "kirim",
+    "kekecilan": "terlalu kecil",
+    "kebesaran": "terlalu besar",
+    "spil": "tampilkan",
+    "spill": "tampilkan",
+    "dong": "",
+    "sih": "",
+    "nih": "",
+    "deh": "",
+    "yah": "ya",
+    "yaa": "ya",
+    "p": "halo",
+    "assalamualaikum": "halo",
+    "assalamu'alaikum": "halo",
+    "pagi": "selamat pagi",
+    "siang": "selamat siang",
+    "sore": "selamat sore",
+    "malem": "selamat malam",
+    "malam": "selamat malam",
+    "makasih": "terima kasih",
+    "mksh": "terima kasih",
+    "thx": "terima kasih",
+    "tq": "terima kasih",
+    "maap": "maaf",
+    "sry": "maaf",
+    "sorry": "maaf",
+    "pls": "tolong",
+    "plis": "tolong",
+    "tlg": "tolong",
+    "bikin": "buat",
+    "buatin": "buatkan",
+    "bikinin": "buatkan",
+    "cek": "periksa",
+    "liat": "lihat",
+    "lht": "lihat",
+    "pake": "pakai",
+    "pk": "pakai",
+    "yg": "yang",
+    "jgn": "jangan",
+    "tp": "tapi",
+    "tpi": "tapi",
+    "ato": "atau",
+    "atau": "atau",
+    "trs": "terus",
+    "trus": "terus",
+    "emg": "memang",
+    "emang": "memang",
+    "lg": "lagi",
+    "lgi": "lagi",
+    "dlm": "dalam",
+    "dr": "dari",
+    "dri": "dari",
+    "ke": "ke",
+    "mo": "mau",
+    "mw": "mau",
+    "pengen": "ingin",
+    "pgn": "ingin",
+    "bgtu": "begitu",
+    "gitu": "begitu",
+    "gpp": "tidak apa apa",
+    "gapapa": "tidak apa apa",
+    "parah": "parah",
+    "kecewa": "kecewa",
+    "komplain": "keluhan",
+    "komplen": "keluhan",
+}
+
+_MULTIWORD_REPLACEMENTS: list[tuple[str, str]] = [
+    (r"\ball\s+size\b", "semua ukuran"),
+    (r"\bsemua\s+uk\b", "semua ukuran"),
+    (r"\bgimana\s+cara\b", "bagaimana cara"),
+    (r"\bgmn\s+cara\b", "bagaimana cara"),
+    (r"\bsalah\s+kirim\b", "salah kirim"),
+    (r"\bga\s+sesuai\b", "tidak sesuai"),
+    (r"\bgk\s+sesuai\b", "tidak sesuai"),
+    (r"\bnggak\s+sesuai\b", "tidak sesuai"),
+]
+
+
+def _collapse_repeated_chars(word: str) -> str:
+    # Kurangi huruf berulang berlebihan seperti "haloooo", "readyyy", "bagusss" -> maksimal 2 huruf sama kecuali ukuran/kata pendek
+    if len(word) <= 2:
+        return word
+    collapsed = re.sub(r"(.)\1{2,}", r"\1\1", word)
+    # Untuk kata seperti "readyyy" -> "ready", coba strip 1 huruf akhir jika hasil 2-huruf ganda
+    if collapsed in INDONESIAN_SLANG_MAP:
+        return collapsed
+    single_tail = re.sub(r"(.)\1$", r"\1", collapsed)
+    if single_tail in INDONESIAN_SLANG_MAP:
+        return single_tail
+    return collapsed
+
+
+def normalize_indonesian_text(text: str) -> str:
+    """Membersihkan teks chat Bahasa Indonesia dan menormalisasi slang/singkatan."""
+    if not text:
+        return ""
+    cleaned = unicodedata.normalize("NFKC", text).lower().strip()
+    cleaned = re.sub(r"https?://\S+", " ", cleaned)
+    for pattern, replacement in _MULTIWORD_REPLACEMENTS:
+        cleaned = re.sub(pattern, replacement, cleaned)
+
+    tokens = re.findall(r"[a-z0-9_]+|[?!.,]", cleaned)
+    normalized_tokens: list[str] = []
+    for tok in tokens:
+        if tok in {"?", "!", ".", ","}:
+            normalized_tokens.append(tok)
+            continue
+        base = _collapse_repeated_chars(tok)
+        mapped = INDONESIAN_SLANG_MAP.get(base, base)
+        if mapped:
+            normalized_tokens.append(mapped)
+
+    result = " ".join(normalized_tokens)
+    result = re.sub(r"\s+([?!.,])", r"\1", result)
+    result = re.sub(r"\s+", " ", result).strip()
+    return result
+

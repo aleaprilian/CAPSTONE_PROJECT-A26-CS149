@@ -4,7 +4,8 @@ RUN useradd -m -u 1000 user
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch && \
+    pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=user:user . .
 USER user

@@ -1,6 +1,7 @@
 # Kontrak API — RoyalStore AI Service (`A26-CS149`)
 
 - **Base URL Lokal / Compose:** `http://localhost:8000` (atau `http://ai-service:8000` antar container Docker)
+- **Web UI Interaktif (Gradio):** `GET /` (Bahasa Indonesia + upload gambar + simulasi sync stok)
 - **Swagger UI Interaktif:** `GET /docs`
 - **OpenAPI JSON:** `GET /openapi.json`
 - **Aturan Privasi UMKM:** Seluruh endpoint **menolak** field harga/keuntungan (`harga`, `harga_beli`, `harga_modal`, `harga_jual`, `price`, `cost`, `margin`, `laba`, `profit`, `omzet`) dengan HTTP `422`.
@@ -47,7 +48,7 @@
   "user_hint": null
 }
 ```
-- Intent yang didukung: `tanya_produk`, `info_pemesanan`, `info_toko`, `keluhan`, `oot`.
+- Intent yang didukung: `tanya_produk`, `info_pemesanan`, `info_toko`, `keluhan`, `oot`, `sapaan_umum`, `permintaan_owner`.
 
 ### 3. Multimodal RAG Chat (Bahasa Indonesia + Slang)
 - `POST /api/v1/rag/chat`
@@ -69,6 +70,7 @@
   - `oot` $\rightarrow$ Fallback ke Gemini proprietary model; jika kena rate limit (`429`) / timeout, fallback ke model lokal (`provider_used: "local_model"`, `fallback_triggered: true`).
 
 ### 4. Sinkronisasi Stok & Katalog (Dipanggil Backend saat ada aksi stok)
+- `GET /api/v1/rag/products` — Melihat daftar katalog & `stok_pcs` yang tersinkron di RAG.
 - `POST /api/v1/rag/sync-stock`
 - Header opsional (wajib jika `AI_SYNC_API_KEY` diisi): `X-API-Key: <AI_SYNC_API_KEY>`
 - Event yang didukung:

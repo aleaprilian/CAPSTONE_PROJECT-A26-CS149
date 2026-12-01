@@ -1,5 +1,8 @@
 from functools import lru_cache
+from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
 
 
 class Settings(BaseSettings):
@@ -18,7 +21,11 @@ class Settings(BaseSettings):
 
     # Embeddings & Vector Store (Multimodal RAG)
     embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-    chroma_persist_dir: str = "./data/chroma"
+    clip_model: str = "clip-ViT-B-32"
+    use_transformer_embeddings: bool = True
+    vector_store_dir: str = str(AI_SERVICE_ROOT / "data" / "vector_store")
+    artifacts_dir: str = str(AI_SERVICE_ROOT / "artifacts")
+    seed_catalog_on_startup: bool = True
 
     # Backend / Supabase / Sync Security
     backend_api_url: str = "http://backend:3000/api/v1"

@@ -1,0 +1,261 @@
+text,intent,user_type
+"min blouse peplum kerah krem uk M msh ready ga?",tanya_produk,Customer
+"kak ada jaket denim vintage ukuran L gak?",tanya_produk,Customer
+"mimin kemeja flanel oversize merah kotak stoknya msh ada?",tanya_produk,Customer
+"spil dress polos midi warna item size S dong",tanya_produk,Customer
+"gan cardigan rajut abu2 all size udh restok blm?",tanya_produk,Customer
+"sis rok plisket cklat muda ukuran S ready brp pcs?",tanya_produk,Customer
+"blouse satin putih uk L msh tersedia ga kak?",tanya_produk,Customer
+"kemeja kotak2 biru tua size M ada stok brp ya min?",tanya_produk,Customer
+"kakak mau tanya blouse lengan balon putih L msh ada?",tanya_produk,Customer
+"ada celana yg ukuran M ga mimin?",tanya_produk,Customer
+"dress floral midi putih motif M udh restock blm kak?",tanya_produk,Customer
+"kemeja kotak2 item XL msh kosong ya min?",tanya_produk,Customer
+"cari baju atasan warna putih buat ukuran L ada apa aja?",tanya_produk,Customer
+"katalog outerwear jaket atau cardigan yang ready apa aja kak?",tanya_produk,Customer
+"msh ada stok rok warna cokelat ga sis?",tanya_produk,Customer
+"min punya koleksi dress buat ukuran S yg msh tersedia?",tanya_produk,Customer
+"apakah blouse krem masih ada di rak toko?",tanya_produk,Customer
+"kemeja warna biru ukuran M ready brp biji kak?",tanya_produk,Customer
+"baju yg cocok buat mahasiswi ukuran M yg ready apa min?",tanya_produk,Customer
+"tolong cekin ketersediaan jaket denim biru ukuran L",tanya_produk,Customer
+"ada produk ukuran semua ukuran ga kak?",tanya_produk,Customer
+"min cariin atasan blouse warna krem atau putih dong",tanya_produk,Customer
+"rok plisketnya tinggal berapa pcs skrg kak?",tanya_produk,Customer
+"cardigan rajut abu-abu masuk stok baru kapan ya?",tanya_produk,Customer
+"kemeja flanel merah sisa berapa pcs di gudang?",tanya_produk,Customer
+"dress polos hitam ukuran S masih aman stoknya?",tanya_produk,Customer
+"kak liat katalog kemeja yg masih tersedia sekarang",tanya_produk,Customer
+"ada celana panjang atau rok ukuran L ga min?",tanya_produk,Customer
+"baju thrift kategori blouse yg ready ukuran M apa aja?",tanya_produk,Customer
+"yg ukuran XL ada baju apa aja skrg kak?",tanya_produk,Customer
+"min sy kirim foto baju mirip gini ada ga stoknya?",tanya_produk,Customer
+"kak ada yg modelnya kayak di gambar ini warna biru?",tanya_produk,Customer
+"produk kategori jaket sisa stok berapa pcs ya?",tanya_produk,Customer
+"blouse lengan balon masih ada gak sih kak?",tanya_produk,Customer
+"koleksi dress yg baru masuk minggu ini apa aja?",tanya_produk,Customer
+"ada kemeja yg ga kotak-kotak ga min ukuran L?",tanya_produk,Customer
+"cardigan atau jaket ukuran L yang tersedia apa aja?",tanya_produk,Customer
+"stok blouse satin putih masih banyak kan kak?",tanya_produk,Customer
+"cek stok dress floral midi M dong mimin",tanya_produk,Customer
+"ada baju warna item ukuran S atau M ga?",tanya_produk,Customer
+"kak mau nanya ketersediaan celana ukuran XL",tanya_produk,Customer
+"min outfit kondangan dress midi masih ada yg ready?",tanya_produk,Customer
+"rekomendasi atasan santai ukuran M yang ready dong",tanya_produk,Customer
+"baju hangat rajut all size masih habis ya?",tanya_produk,Customer
+"kemeja flanel oversize cocok buat ukuran L ready ga?",tanya_produk,Customer
+"cara pesennya gmn kak klo mau beli?",info_pemesanan,Customer
+"bisa cod ga min klo kirim ke luar kota?",info_pemesanan,Customer
+"order lewat wa atau ig aja kak?",info_pemesanan,Customer
+"klo mau keep barang dulu gmn caranya min?",info_pemesanan,Customer
+"pengiriman paketnya pake ekspedisi apa aja kak?",info_pemesanan,Customer
+"bisa ambil langsung di toko offline ga abis pesan?",info_pemesanan,Customer
+"cara checkout barang dari instagram gimana mimin?",info_pemesanan,Customer
+"apakah bisa bayar di tempat pas kurir datang?",info_pemesanan,Customer
+"min nomer whatsapp buat order brp ya?",info_pemesanan,Customer
+"klo sy pesan hari ini dikirimnya kapan kak?",info_pemesanan,Customer
+"prosedur pemesanan untuk pelanggan luar kota gmn?",info_pemesanan,Customer
+"bisa kirim ke bandung atau surabaya ga sis?",info_pemesanan,Customer
+"pembayarannya lewat transfer bank atau ewallet kak?",info_pemesanan,Customer
+"mau order blouse satin putih caranya gmn ya?",info_pemesanan,Customer
+"apakah harus daftar akun dulu buat pesan?",info_pemesanan,Customer
+"klo beli lewat whatsapp format pesannya apa aja?",info_pemesanan,Customer
+"berapa lama estimasi pengiriman kalau ke luar pulau?",info_pemesanan,Customer
+"bisa titip pesan lewat dm instagram gak min?",info_pemesanan,Customer
+"cara konfirmasi setelah transfer gimana kak?",info_pemesanan,Customer
+"order maksimal jam berapa biar ikut pengiriman hari ini?",info_pemesanan,Customer
+"klo mau beli banyak sekaligus caranya sama ya?",info_pemesanan,Customer
+"bisa request bungkus kado pas pemesanan ga kak?",info_pemesanan,Customer
+"apakah pemesanan bisa dibatalkan sebelum dikirim?",info_pemesanan,Customer
+"nomor admin whatsapp yg resmi yang mana min?",info_pemesanan,Customer
+"mau keep jaket denim sampe besok sore bisa ga?",info_pemesanan,Customer
+"link pesan whatsapp royal thrift store apa kak?",info_pemesanan,Customer
+"sistem booking barangnya berlaku berapa jam?",info_pemesanan,Customer
+"ongkos kirim ke daerah jakarta ditanggung pembeli ya?",info_pemesanan,Customer
+"klo pesan di toko offline langsung bawa pulang kan?",info_pemesanan,Customer
+"gimana alur order dari awal sampe barang dikirim?",info_pemesanan,Customer
+"alamat toko offline nya dmn sih min?",info_toko,Customer
+"buka jam brp sampe jam brp tiap hari kak?",info_toko,Customer
+"hari minggu toko fisiknya tetep buka ga mimin?",info_toko,Customer
+"baju thrift di sini udh dicuci bersih blm kak?",info_toko,Customer
+"royal thrift store jual pakaian apa aja ya?",info_toko,Customer
+"apakah semua produknya pakaian impor bekas pilihan?",info_toko,Customer
+"lokasi royal thrift store sebelah mana ya kak?",info_toko,Customer
+"klo ukuran kekecilan bisa tuker barang gak min?",info_toko,Customer
+"kondisi baju thriftnya disetrika dan wangi ga?",info_toko,Customer
+"jam operasional admin whatsapp mulai jam berapa?",info_toko,Customer
+"nama instagram resmi royal thrift store apa kak?",info_toko,Customer
+"apakah ada ruang pas atau fitting room di toko?",info_toko,Customer
+"kebijakan retur kalau ada cacat tersembunyi gmn min?",info_toko,Customer
+"toko buka tiap hari atau ada hari liburnya?",info_toko,Customer
+"baju yg dijual khusus cewek atau ada unisex juga?",info_toko,Customer
+"apakah barang thrift di sini cuma satu stok per item?",info_toko,Customer
+"kapan jadwal restock barang baru biasanya kak?",info_toko,Customer
+"boleh coba dulu pakaiannya kalau datang ke toko?",info_toko,Customer
+"royal thrift store menerima titip jual baju ga?",info_toko,Customer
+"info kontak pemilik atau admin toko yg bisa dihubungi",info_toko,Customer
+"apakah stok di web sama persis dgn stok di toko offline?",info_toko,Customer
+"tanggal merah toko tetap buka seperti biasa gak?",info_toko,Customer
+"kriteria kurasi baju thrift di royal store seperti apa?",info_toko,Customer
+"apakah semua pakaian sudah melalui sortir kualitas?",info_toko,Customer
+"dimana patokan jalan menuju royal thrift store?",info_toko,Customer
+"min baju yg kmrn dateng robek di bagian lengan!",keluhan,Customer
+"kak sy kecewa pesen uk M yg dateng malah XL",keluhan,Customer
+"parah sih kemejanya ada noda kuning ga bisa ilang",keluhan,Customer
+"udah transfer dr kemaren tp paket blm dikirim2 jg",keluhan,Customer
+"barang ga sesuai foto min ada bagian yg bolong",keluhan,Customer
+"mau komplain nih kancing blouse nya copot dua biji",keluhan,Customer
+"resi pengiriman error terus dr pagi ga bisa dilacak",keluhan,Customer
+"admin bales chatnya lama banget padahal butuh cepet",keluhan,Customer
+"paket yg sy terima kurang satu item rok plisketnya ga ada",keluhan,Customer
+"baju pas dibuka bau apek banget kayak belum dicuci",keluhan,Customer
+"salah kirim warna kak sy pesen krem malah dikasih item",keluhan,Customer
+"resleting jaket denimnya macet total ga bisa ditarik",keluhan,Customer
+"tolong dong ini jahitan dressnya lepas semua pas dicoba",keluhan,Customer
+"sy mau ajukan komplain karena barang cacat parah",keluhan,Customer
+"kemasan paket sobek pas nyampe dan bajunya kotor kena debu",keluhan,Customer
+"kok pesanan sy dibatalin sepihak tanpa konfirmasi min?",keluhan,Customer
+"kualitas barang kali ini mengecewakan beda sama yg dijelasin",keluhan,Customer
+"pesen dress midi tp yg nyampe malah kemeja flanel",keluhan,Customer
+"sudah dua kali chat tapi belum ada kejelasan soal retur",keluhan,Customer
+"kain cardigannya melar parah pas baru diterima",keluhan,Customer
+"tolong bikinin script python buat web scraping dong",oot,Customer
+"siapa presiden indonesia yang pertama?",oot,Customer
+"resep nasi goreng kampung yang enak gimana caranya?",oot,Customer
+"hasil dari 25 dikali 48 ditambah 120 berapa?",oot,Customer
+"prediksi cuaca besok di jakarta hujan atau cerah?",oot,Customer
+"ceritain ringkasan sejarah perang dunia kedua dong",oot,Customer
+"rekomendasi film horor netflix terbaru apa ya?",oot,Customer
+"cara install docker di ubuntu 22.04 gimana?",oot,Customer
+"siapa juara piala dunia tahun 2022?",oot,Customer
+"tolong terjemahkan kalimat ini ke bahasa jepang",oot,Customer
+"apakah bumi itu bulat atau datar menurut sains?",oot,Customer
+"kasih ide judul skripsi teknik informatika dong",oot,Customer
+"gimana cara merawat tanaman hias monstera biar subur?",oot,Customer
+"jelasin perbedaan machine learning dan deep learning",oot,Customer
+"chord gitar lagu pop indonesia yang gampang apa aja?",oot,Customer
+"rekomendasi laptop gaming paling kencang tahun ini",oot,Customer
+"kenapa langit berwarna biru di siang hari?",oot,Customer
+"tolong buatkan puisi tentang senja di pantai",oot,Customer
+"apa ibu kota negara australia sekarang?",oot,Customer
+"bagaimana cara mengatasi error null pointer di java?",oot,Customer
+"jadwal pertandingan liga inggris malam ini jam berapa?",oot,Customer
+"resep kue bolu kukus tanpa mixer dong",oot,Customer
+"arti mimpi dikejar ular menurut psikologi apa ya?",oot,Customer
+"cara daftar npwp online lewat hp gimana?",oot,Customer
+"siapa penemu lampu pijar pertama kali?",oot,Customer
+"jelaskan rumus hukum newton kedua secara singkat",oot,Customer
+"rekomendasi tempat wisata alam di bandung selatan",oot,Customer
+"cara membuat database postgresql di docker compose",oot,Customer
+"apa makanan khas daerah yogyakarta yang terkenal?",oot,Customer
+"tolong buatkan email lamaran kerja bahasa inggris",oot,Customer
+"halo min",sapaan_umum,Customer
+"assalamualaikum kak",sapaan_umum,Customer
+"pagi mimin",sapaan_umum,Customer
+"selamat siang kak",sapaan_umum,Customer
+"permisi admin mau nanya",sapaan_umum,Customer
+"p",sapaan_umum,Customer
+"hai kak",sapaan_umum,Customer
+"halooo min masih on?",sapaan_umum,Customer
+"selamat sore royal store",sapaan_umum,Customer
+"malam kak admin",sapaan_umum,Customer
+"halo selamat pagi mimin",sapaan_umum,Customer
+"tes admin",sapaan_umum,Customer
+"hi kak admin",sapaan_umum,Customer
+"permisi kak",sapaan_umum,Customer
+"punten min",sapaan_umum,Customer
+"selamat malam kak",sapaan_umum,Customer
+"halo asisten royal thrift store",sapaan_umum,Customer
+"makasih banyak ya kak infonya",sapaan_umum,Customer
+"oke siap terima kasih mimin",sapaan_umum,Customer
+"ringkasan stok yg menipis minggu ini apa aja?",permintaan_owner,Owner
+"cek barang apa aja yg stoknya habis skrg",permintaan_owner,Owner
+"buatin narasi restock mingguan buat laporan toko",permintaan_owner,Owner
+"produk paling kritis yg harus segera ditambah apa aja?",permintaan_owner,Owner
+"kategori pakaian mana yg paling laris minggu ini?",permintaan_owner,Owner
+"rekap jumlah stok tersisa untuk semua produk blouse",permintaan_owner,Owner
+"tolong buatkan insight bisnis mingguan dari data penjualan",permintaan_owner,Owner
+"saran tambah pcs untuk jaket dan kemeja minggu depan berapa?",permintaan_owner,Owner
+"daftar notifikasi stok kritis yang belum ditangani apa aja?",permintaan_owner,Owner
+"tampilkan analisis produk dengan stok 0 pcs",permintaan_owner,Owner
+"butuh rekomendasi prioritas restock kategori dress dan rok",permintaan_owner,Owner
+"gimana status persediaan gudang per hari ini?",permintaan_owner,Owner
+"buatkan poin evaluasi stok masuk dan keluar minggu lalu",permintaan_owner,Owner
+"produk mana yang diprediksi cepat habis 7 hari ke depan?",permintaan_owner,Owner
+"siapkan ringkasan stok untuk pengingat mingguan owner",permintaan_owner,Owner
+"analisis tren kategori terlaris bulan ini untuk owner",permintaan_owner,Owner
+"tolong cek item yang sisa 1 sampai 3 pcs",permintaan_owner,Owner
+"berapa saran penambahan unit untuk cardigan rajut?",permintaan_owner,Owner
+
+"min kemeja katun warna putih ukuran M ada gak?",tanya_produk,Customer
+"kak ada rok span hitam uk L msh ready?",tanya_produk,Customer
+"jaket parka atau jaket denim yg size XL ada ga min?",tanya_produk,Customer
+"blouse motif bunga warna krem ready berapa pcs?",tanya_produk,Customer
+"mimin cardigan rajut warna cokelat ukuran semua ukuran ada?",tanya_produk,Customer
+"celana kulot hitam uk M masih tersedia gk kak?",tanya_produk,Customer
+"dress midi polos warna abu-abu ukuran S ada gak?",tanya_produk,Customer
+"min spil stok kemeja oversize ukuran L yg ready",tanya_produk,Customer
+"kemeja flanel kotak merah msh sisa brp pcs ya?",tanya_produk,Customer
+"ada blouse putih lengan panjang uk M ga sis?",tanya_produk,Customer
+"klo beli via ig dm balesnya cepet ga min?",info_pemesanan,Customer
+"format order lewat whatsapp gimana kak?",info_pemesanan,Customer
+"bisa bayar transfer bca atau qris pas checkout?",info_pemesanan,Customer
+"pengiriman dari toko ke semarang pake jne atau jnt kak?",info_pemesanan,Customer
+"klo mau pesan dua baju sekaligus ongkirnya dihitung satu paket?",info_pemesanan,Customer
+"apakah bisa titip keep barang sampe gajian min?",info_pemesanan,Customer
+"jam batas transfer biar dikirim hari ini jam brp ya?",info_pemesanan,Customer
+"cara ambil pesanan langsung di toko offline gimana?",info_pemesanan,Customer
+"toko royal thrift store lokasinya deket kampus mana min?",info_toko,Customer
+"jam tutup toko offline hari sabtu jam brp kak?",info_toko,Customer
+"apakah semua baju di royal store udah di laundry?",info_toko,Customer
+"sistem retur barang kalau ada bolong kecil gimana ketentuannya?",info_toko,Customer
+"hari jumat toko buka dari jam berapa sampai jam berapa?",info_toko,Customer
+"baju thriftnya kondisi layak pakai semua kan min?",info_toko,Customer
+"sosial media resmi royal thrift store selain ig ada tiktok ga?",info_toko,Customer
+"apakah boleh langsung datang lihat koleksi ke toko offline?",info_toko,Customer
+"kak baju yang dikirim warnanya pudar banget beda sama foto",keluhan,Customer
+"min paket saya nyasar ke alamat lain tolong dicek",keluhan,Customer
+"kecewa bgt kemeja nya bolong di bagian kerah pas dibuka",keluhan,Customer
+"sy komplain ya krn ukuran celana yg dikirim salah",keluhan,Customer
+"jahitan rok plisketnya berantakan dan lepas benangnya min",keluhan,Customer
+"kok resi dari kemarin statusnya masih manifest terus kak?",keluhan,Customer
+"baju dateng dalam keadaan lembab dan bau apek parah",keluhan,Customer
+"admin lama respon pas sy mau tanya kendala paket rusak",keluhan,Customer
+"kenapa kancing jaket denimnya patah pas baru dicoba?",keluhan,Customer
+"barang yang diterima kurang lengkap satu blouse belum masuk",keluhan,Customer
+"min pesenan sy ketuker sama pesanan orang lain nih",keluhan,Customer
+"tolong tanggung jawab dong ini dressnya robek di ketiak",keluhan,Customer
+"bagaimana cara membuat kue brownies kukus lumer?",oot,Customer
+"tolong jelaskan teori relativitas einstein secara sederhana",oot,Customer
+"apa perbedaan antara react dan vue js di frontend?",oot,Customer
+"siapa pencetak gol terbanyak sepanjang masa di liga champions?",oot,Customer
+"kasih rekomendasi buku pengembangan diri yang bagus dong",oot,Customer
+"berapa jarak dari bumi ke bulan dalam kilometer?",oot,Customer
+"cara memperbaiki laptop yang sering blue screen gimana?",oot,Customer
+"tuliskan doa sebelum tidur beserta artinya",oot,Customer
+"rekomendasi drama korea romantis rating tinggi tahun ini",oot,Customer
+"gimana cara menghitung luas permukaan tabung di matematika?",oot,Customer
+"halo kak admin",sapaan_umum,Customer
+"selamat pagi min",sapaan_umum,Customer
+"assalamualaikum mimin",sapaan_umum,Customer
+"permisi kak mau tanya dong",sapaan_umum,Customer
+"hai mimin royal store",sapaan_umum,Customer
+"siang kak",sapaan_umum,Customer
+"sore admin",sapaan_umum,Customer
+"makasih ya min bantuannya",sapaan_umum,Customer
+"terima kasih banyak kak",sapaan_umum,Customer
+"oke sip min makasih",sapaan_umum,Customer
+"buatkan laporan stok produk yang menipis untuk owner",permintaan_owner,Owner
+"item mana saja yang stoknya 0 pcs hari ini?",permintaan_owner,Owner
+"tolong tampilkan rekomendasi saran tambah stok minggu depan",permintaan_owner,Owner
+"rekap jumlah stok tiap kategori pakaian di gudang sekarang",permintaan_owner,Owner
+"siapkan narasi insight bisnis mingguan dari hasil prediksi demand",permintaan_owner,Owner
+"produk kategori jaket dan blouse mana yang paling kritis stoknya?",permintaan_owner,Owner
+"cek daftar barang prioritas restock kategori kritis",permintaan_owner,Owner
+"ringkasan performa mutasi barang keluar 7 hari terakhir",permintaan_owner,Owner
+"tolong susun laporan stok aman vs menipis untuk egi",permintaan_owner,Owner
+"prediksi kebutuhan restock untuk cardigan dan dress minggu ini",permintaan_owner,Owner
+"nilai tukar dolar amerika ke rupiah hari ini berapa?",oot,Customer
+"berapa kurs mata uang euro dan yen hari ini?",oot,Customer
+"pergerakan indeks saham ihsg hari ini gimana?",oot,Customer
+"berita politik terkini di indonesia hari ini apa ya?",oot,Customer
