@@ -287,3 +287,13 @@ text,intent,user_type
 "jual pakaian dalam atau celana dalam gak?",tanya_produk,Customer
 "ada tas selempang atau topi gak min?",tanya_produk,Customer
 "jual kaos kaki di sini ga kak?",tanya_produk,Customer
+"kak cd ada gak?",tanya_produk,Customer
+"ada cawat gak min?",tanya_produk,Customer
+"cawat ready?",tanya_produk,Customer
+"celana dalam masih ada?",tanya_produk,Customer
+"sempak ada ga kak?",tanya_produk,Customer
+"daleman atau pakaian dalam ada?",tanya_produk,Customer
+"kaos kaki masih ada ga min?",tanya_produk,Customer
+"sepatu masih ready gak?",tanya_produk,Customer
+"tas masih ada?",tanya_produk,Customer
+"hoodie masih ada ga kak?",tanya_produk,Customer

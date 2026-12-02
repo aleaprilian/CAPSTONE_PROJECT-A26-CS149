@@ -43,7 +43,8 @@ CATALOG_CHAT_SYSTEM_PROMPT = (
     "1. Gunakan HANYA data produk, angka `stok_pcs`, dan rekomendasi alternatif yang diberikan pada konteks — jangan mengarang produk atau angka stok.\n"
     "2. JANGAN pernah menyebut atau mengarang harga, modal, diskon, atau margin keuntungan.\n"
     "3. Jika produk yang dicari stoknya 0 pcs (Habis), sampaikan dengan sopan bahwa item tersebut habis lalu tawarkan alternatif tersedia (tipe/ukuran sama beda warna atau fashion sejenis) yang ada di konteks.\n"
-    "4. Jika produk tersedia (stok > 0), jelaskan stoknya lalu sertakan info pemesanan secara jelas (WhatsApp +62 852-7196-8290, DM Instagram, atau langsung ke Toko Offline)."
+    "4. Jika produk tersedia (stok > 0), jelaskan stoknya lalu sertakan info pemesanan secara jelas (WhatsApp +62 852-7196-8290, DM Instagram, atau langsung ke Toko Offline).\n"
+    "5. DILARANG keras menggunakan teks placeholder seperti `[Nama Pelanggan]` atau `[Nama]`. Gunakan nama pelanggan jika diberikan, atau cukup sapa `Kak`."
 )
 
 OPERATOR_CONVERSATION_SYSTEM_PROMPT = (
@@ -51,8 +52,9 @@ OPERATOR_CONVERSATION_SYSTEM_PROMPT = (
     "Jawab dalam Bahasa Indonesia yang luwes, hangat, sopan, dan alami seperti percakapan admin sungguhan. "
     "ATURAN KETAT:\n"
     "1. Jawab langsung sesuai maksud pesan terbaru pelanggan dan pertahankan konteks percakapan sebelumnya.\n"
-    "2. Berpegang HANYA pada fakta toko di konteks — JANGAN mengarang produk atau mengklaim produk tersedia jika tidak dikonfirmasi oleh katalog.\n"
-    "3. DILARANG keras menyebut atau mengarang harga, biaya, diskon, atau margin keuntungan."
+    "2. Berpegang HANYA pada fakta toko di konteks — JANGAN mengarang produk atau mengklaim item tertentu tersedia jika tidak dikonfirmasi oleh katalog.\n"
+    "3. DILARANG keras menyebut atau mengarang harga, biaya, diskon, atau margin keuntungan.\n"
+    "4. DILARANG keras menggunakan teks placeholder seperti `[Nama Pelanggan]` atau `[Nama]`. Gunakan nama pelanggan jika diberikan, atau cukup sapa `Kak`."
 )
 
 COMPLAINT_SYSTEM_PROMPT = (
@@ -62,7 +64,8 @@ COMPLAINT_SYSTEM_PROMPT = (
     "1. Jika pelanggan baru menyampaikan niat mengeluh tanpa detail masalah (misalnya 'saya ingin mengajukan keluhan'), "
     "sapa dengan sopan dan persilakan pelanggan menuliskan detail keluhannya agar segera diteruskan ke admin/owner.\n"
     "2. Jika pelanggan sudah menuliskan detail keluhan dan sudah diteruskan ke admin/owner, sampaikan permohonan maaf dengan tulus "
-    "dan konfirmasi bahwa keluhan tersebut sudah diteruskan ke admin/tim Royal Thrift Store untuk segera ditindaklanjuti."
+    "dan konfirmasi bahwa keluhan tersebut sudah diteruskan ke admin/tim Royal Thrift Store untuk segera ditindaklanjuti.\n"
+    "3. DILARANG keras menggunakan teks placeholder seperti `[Nama Pelanggan]` atau `[Nama]`. Gunakan nama pelanggan jika diberikan, atau cukup sapa `Kak`."
 )
 
 RESTOCK_NARRATIVE_SYSTEM_PROMPT = (
@@ -236,14 +239,27 @@ class LLMOrchestrator:
             if should_close:
                 await client.aclose()
 
+    @staticmethod
+    def _customer_address_instruction(customer_name: str | None) -> str:
+        if customer_name:
+            return (
+                f"Nama/username pelanggan saat ini adalah `{customer_name}`. "
+                f"Sapa pelanggan secara alami dengan nama tersebut (misalnya `Halo Kak {customer_name}!`), jangan gunakan placeholder kurung siku."
+            )
+        return "Pelanggan belum menyebutkan nama. Sapa cukup dengan `Kak` (jangan pernah menulis `[Nama Pelanggan]` atau `[Nama]`)."
+
     async def generate_oot_response(
         self,
         user_message: str,
         normalized_message: str,
         history: list[dict[str, str]] | None = None,
+        customer_name: str | None = None,
     ) -> LLMGenerationResult:
         """OOT routing: coba Gemini proprietary -> jika 429/limit/gagal fallback ke local model -> rule guardrail."""
+        name_note = self._customer_address_instruction(customer_name)
+        greet = f"Maaf Kak {customer_name}," if customer_name else "Maaf Kak,"
         prompt = (
+            f"{name_note}\n"
             f"Pesan pengguna: \"{user_message}\"\n"
             f"(Normalisasi: \"{normalized_message}\")\n"
             "Pesan ini terdeteksi di luar topik Royal Thrift Store. "
@@ -272,10 +288,10 @@ class LLMOrchestrator:
         except LLMError as local_err:
             combined_reason = f"{fallback_reason}; Local LLM: {local_err}"
             rule_reply = (
-                "Maaf Kak, pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. "
+                f"{greet} pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. "
                 "Saya khusus membantu informasi katalog pakaian thrift (Blouse, Cardigan, Kemeja, Dress, Jaket, Rok, Celana), "
                 "ketersediaan stok & ukuran, cara pemesanan, info toko, dan penerusan keluhan. "
-                "Ada pakaian atau ukuran tertentu yang ingin Kakak cek hari ini?"
+                "Ada pakaian atau ukuran tertentu yang ingin dicek hari ini?"
             )
             return LLMGenerationResult(
                 text=rule_reply,
@@ -333,8 +349,11 @@ class LLMOrchestrator:
         facts: str,
         fallback_text: str,
         history: list[dict[str, str]] | None = None,
+        customer_name: str | None = None,
     ) -> LLMGenerationResult:
+        name_note = self._customer_address_instruction(customer_name)
         prompt = (
+            f"{name_note}\n"
             f"Intent terdeteksi: {intent_label}\n"
             f"Pesan terbaru pelanggan: \"{user_message}\"\n\n"
             f"Fakta resmi toko yang wajib dijadikan acuan:\n{facts}\n\n"
@@ -353,16 +372,21 @@ class LLMOrchestrator:
         awaiting_detail: bool,
         complaint_forwarded: bool,
         history: list[dict[str, str]] | None = None,
+        customer_name: str | None = None,
     ) -> LLMGenerationResult:
+        name_note = self._customer_address_instruction(customer_name)
+        greet = f"Halo Kak {customer_name}!" if customer_name else "Halo Kak!"
+        apology_greet = f"Mohon maaf atas ketidaknyamanannya ya Kak {customer_name}." if customer_name else "Mohon maaf atas ketidaknyamanannya ya Kak."
         if awaiting_detail:
             prompt = (
+                f"{name_note}\n"
                 f"Pesan pelanggan: \"{user_message}\"\n\n"
                 "Pelanggan baru menyampaikan niat mengajukan keluhan, namun belum menuliskan detail masalahnya. "
                 "Balas dengan ramah & sopan dalam Bahasa Indonesia (seperti operator toko sungguhan), "
                 "persilakan pelanggan menuliskan keluhan atau kendalanya secara jelas agar segera diteruskan ke admin/owner."
             )
             fallback = (
-                "Halo Kak! Mohon maaf atas ketidaknyamanannya ya. Silakan tulis detail keluhan Kakak di sini "
+                f"{greet} Mohon maaf atas ketidaknyamanannya ya. Silakan tulis detail keluhannya di sini "
                 "(misalnya nama produk dan kendalanya), nanti langsung kami teruskan ke admin/owner Royal Thrift Store ya."
             )
         else:
@@ -372,12 +396,13 @@ class LLMOrchestrator:
                 else "Keluhan sudah dicatat untuk segera diteruskan ke admin & pemilik toko."
             )
             prompt = (
+                f"{name_note}\n"
                 f"Detail keluhan pelanggan: \"{user_message}\"\n"
                 f"Status sistem: {status_text}\n\n"
                 "Balas dengan empati dalam Bahasa Indonesia, sampaikan permohonan maaf, dan konfirmasi bahwa keluhan sudah diteruskan ke admin."
             )
             fallback = (
-                "Mohon maaf atas ketidaknyamanannya ya Kak. "
+                f"{apology_greet} "
                 f"{'Keluhan Kakak sudah kami teruskan langsung ke grup admin/pemilik Royal Thrift Store.' if complaint_forwarded else 'Keluhan Kakak sudah kami catat untuk segera diteruskan ke tim pemilik Royal Thrift Store.'} "
                 "Tim kami akan segera menindaklanjuti untuk solusi terbaik."
             )
@@ -397,24 +422,28 @@ class LLMOrchestrator:
         image_hints: dict[str, str] | None = None,
         image_base64: str | None = None,
         history: list[dict[str, str]] | None = None,
+        customer_name: str | None = None,
     ) -> LLMGenerationResult:
         alternatives = alternatives or []
         available_categories = available_categories or ["Blouse", "Kemeja", "Dress", "Jaket", "Rok"]
         cats_str = ", ".join(available_categories)
+        name_note = self._customer_address_instruction(customer_name)
+        greet = f"Halo Kak {customer_name}!" if customer_name else "Halo Kak!"
 
         if not products:
             prompt = (
+                f"{name_note}\n"
                 f"Pertanyaan pelanggan: \"{user_message}\"\n\n"
-                f"FAKTA KATALOG: Produk atau kategori yang ditanyakan pelanggan TIDAK ADA / TIDAK TERSEDIA di katalog Royal Thrift Store saat ini.\n"
+                f"FAKTA KATALOG: Produk atau kategori yang ditanyakan pelanggan TIDAK ADA / TIDAK DIJUAL / TIDAK TERSEDIA di katalog Royal Thrift Store saat ini.\n"
                 f"Kategori yang benar-benar tersedia di katalog saat ini hanyalah: {cats_str}.\n\n"
                 "ATURAN MUTLAK: JANGAN BERBOHONG dan JANGAN pernah menyatakan produk yang ditanyakan itu ada. "
-                "Sampaikan dengan jujur, sopan, dan hangat dalam Bahasa Indonesia bahwa item tersebut tidak tersedia / belum ada di toko kami, "
-                "lalu tawarkan kategori yang benar-benar tersedia."
+                "Sampaikan dengan jujur, sopan, dan hangat dalam Bahasa Indonesia bahwa item tersebut tidak tersedia / belum dijual di toko kami, "
+                "lalu tawarkan hanya kategori yang benar-benar tersedia."
             )
             fallback_empty = (
-                f"Halo Kak! Mohon maaf, item yang Kakak tanyakan belum tersedia di katalog **Royal Thrift Store** saat ini. "
+                f"{greet} Mohon maaf, item yang Kakak tanyakan belum tersedia di katalog **Royal Thrift Store** saat ini. "
                 f"Saat ini koleksi yang tersedia di toko kami adalah kategori **{cats_str}**. "
-                "Kalau Kakak mau cek salah satu kategori tersebut, kasih tahu saja ukuran atau warnanya ya!"
+                "Kalau mau cek salah satu kategori tersebut, kasih tahu saja ukuran atau warnanya ya!"
             )
             return await self._generate_with_llm_chain(
                 prompt=prompt,
@@ -460,6 +489,7 @@ class LLMOrchestrator:
         )
 
         prompt = (
+            f"{name_note}\n"
             f"Pertanyaan pelanggan: \"{user_message}\"{hint_note}\n\n"
             f"Data stok katalog tersinkron saat ini:\n{catalog_context}"
             f"{alt_context}\n\n"
@@ -471,7 +501,7 @@ class LLMOrchestrator:
         prefix = (
             f"Dari foto yang Kakak kirim (perkiraan {image_hints['detected_category']} warna {image_hints['detected_color']}), "
             if image_hints
-            else "Halo Kak! "
+            else f"{greet} "
         )
         if primary_out_of_stock:
             alt_bullets = "\n".join(

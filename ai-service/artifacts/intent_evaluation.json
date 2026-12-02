@@ -1,11 +1,11 @@
 {
   "dataset": {
     "path": "data/intent_dataset.csv",
-    "total_samples": 287,
-    "train_samples": 229,
-    "test_samples": 58,
+    "total_samples": 297,
+    "train_samples": 237,
+    "test_samples": 60,
     "intent_distribution": {
-      "tanya_produk": 75,
+      "tanya_produk": 85,
       "oot": 44,
       "keluhan": 40,
       "info_pemesanan": 38,
@@ -14,49 +14,49 @@
       "permintaan_owner": 28
     },
     "user_type_distribution": {
-      "Customer": 259,
+      "Customer": 269,
       "Owner": 28
     },
-    "imbalance_ratio": 2.68,
+    "imbalance_ratio": 3.04,
     "imbalance_handling": "Stratified train-test split + class_weight='balanced' pada classifier."
   },
   "intent_model_comparison": [
     {
       "model": "Model B: Slang-Norm + Word/Char TF-IDF + Calibrated LinearSVC (balanced, C=0.5)",
-      "macro_f1": 0.8709,
-      "weighted_f1": 0.8793,
-      "accuracy": 0.8793,
-      "avg_latency_ms": 0.535,
+      "macro_f1": 0.904,
+      "weighted_f1": 0.9151,
+      "accuracy": 0.9167,
+      "avg_latency_ms": 0.516,
       "per_class_f1": {
-        "info_pemesanan": 0.75,
+        "info_pemesanan": 0.8889,
         "info_toko": 0.8333,
         "keluhan": 0.9333,
-        "oot": 0.8,
+        "oot": 0.8889,
         "permintaan_owner": 0.8889,
         "sapaan_umum": 0.9231,
-        "tanya_produk": 0.9677
+        "tanya_produk": 0.9714
       }
     },
     {
       "model": "Model A: Baseline Raw TF-IDF + LogisticRegression",
-      "macro_f1": 0.717,
-      "weighted_f1": 0.7399,
-      "accuracy": 0.7586,
-      "avg_latency_ms": 0.11,
+      "macro_f1": 0.6939,
+      "weighted_f1": 0.7182,
+      "accuracy": 0.7333,
+      "avg_latency_ms": 0.441,
       "per_class_f1": {
         "info_pemesanan": 0.75,
         "info_toko": 0.6,
         "keluhan": 0.8571,
-        "oot": 0.8,
+        "oot": 0.7778,
         "permintaan_owner": 0.3333,
-        "sapaan_umum": 0.9091,
-        "tanya_produk": 0.7692
+        "sapaan_umum": 0.8,
+        "tanya_produk": 0.7391
       }
     }
   ],
   "selected_model": "Model B: Slang-Norm + Word/Char TF-IDF + Calibrated LinearSVC (balanced, C=0.5)",
   "user_type_classifier": {
-    "macro_f1": 0.9398,
-    "accuracy": 0.9828
+    "macro_f1": 0.9399,
+    "accuracy": 0.9833
   }
 }

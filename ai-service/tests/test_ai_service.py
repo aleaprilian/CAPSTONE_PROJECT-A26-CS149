@@ -553,3 +553,68 @@ def test_multiturn_complaint_and_memory_with_finetuned_indobertweet(tmp_path: Pa
     assert r_cd.status_code == 200
     assert r_cd.json()["data"]["intent"] == "tanya_produk"
     assert r_cd.json()["data"]["matched_products"] == []
+
+
+def test_cd_cawat_slang_and_sender_username_personalization(tmp_path: Path, monkeypatch):
+    if not (FINETUNED_INDOBERTWEET_DIR / "config.json").exists():
+        pytest.skip("Fine-tuned indobertweet-base-uncased checkpoint belum tersedia.")
+
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    llm_requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "localhost:11434/api/chat" in str(request.url):
+            body = json.loads(request.content.decode())
+            llm_requests.append(body)
+            return httpx.Response(
+                200,
+                json={
+                    "message": {
+                        "role": "assistant",
+                        "content": "Halo Kak yanuar_thrift! Maaf item tersebut belum tersedia di Royal Thrift Store.",
+                    }
+                },
+            )
+        return httpx.Response(404)
+
+    cfg = Settings(
+        artifacts_dir=str(ROOT_DIR / "artifacts"),
+        vector_store_dir=str(tmp_path / "vector_store"),
+        use_transformer_embeddings=True,
+        intent_finetuned_dir=str(FINETUNED_INDOBERTWEET_DIR),
+        intent_apply_slang_norm=False,
+        seed_catalog_on_startup=False,
+        gemini_api_key="",
+        local_llm_base_url="http://localhost:11434",
+    )
+    app = create_app(
+        settings_override=cfg,
+        http_client_override=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        mount_ui=False,
+    )
+    client = TestClient(app)
+
+    for q in ["CD masih ada?", "cawat", "ada cawat?", "cd ready ga min?"]:
+        resp = client.post(
+            "/api/v1/rag/chat",
+            json={"message": q, "session_id": "sess-cd-test", "sender_username": "@yanuar_thrift"},
+        )
+        assert resp.status_code == 200
+        d = resp.json()["data"]
+        assert d["intent"] == "tanya_produk", f"Expected tanya_produk for '{q}', got {d['intent']}"
+        assert d["matched_products"] == []
+        last_prompt = llm_requests[-1]["messages"][-1]["content"]
+        assert "TIDAK ADA" in last_prompt
+        assert "yanuar_thrift" in last_prompt
+
+    # User memperkenalkan nama sendiri -> harus mengalahkan sender_username
+    intro_resp = client.post(
+        "/api/v1/rag/chat",
+        json={
+            "message": "halo min nama saya Budi, ada blouse krem?",
+            "session_id": "sess-cd-test",
+            "sender_username": "@yanuar_thrift",
+        },
+    )
+    assert intro_resp.status_code == 200
+    assert "Budi" in llm_requests[-1]["messages"][-1]["content"]

@@ -115,6 +115,11 @@ class RoyalStoreChatPipeline:
 
         session = self.memory_store.get_session(session_id)
         conv_history = self.memory_store.get_history(session_id, external_history=history)
+        customer_name = self.memory_store.resolve_customer_name(
+            session_id=session_id,
+            latest_message=message,
+            sender_username=sender_username,
+        )
 
         prediction = self.intent_service.predict(message, has_image=(pil_img is not None))
         intent = prediction.intent
@@ -146,6 +151,7 @@ class RoyalStoreChatPipeline:
                     awaiting_detail=True,
                     complaint_forwarded=False,
                     history=conv_history,
+                    customer_name=customer_name,
                 )
                 reply = gen.text
                 provider_used = gen.provider_used
@@ -156,7 +162,7 @@ class RoyalStoreChatPipeline:
                 complaint_forwarded = await self.telegram_service.forward_complaint(
                     message_text=message,
                     channel=channel,
-                    sender_username=sender_username,
+                    sender_username=customer_name or sender_username,
                     session_id=session_id,
                 )
                 gen = await self.llm_service.generate_complaint_reply(
@@ -164,6 +170,7 @@ class RoyalStoreChatPipeline:
                     awaiting_detail=False,
                     complaint_forwarded=complaint_forwarded,
                     history=conv_history,
+                    customer_name=customer_name,
                 )
                 reply = gen.text
                 provider_used = gen.provider_used
@@ -177,6 +184,7 @@ class RoyalStoreChatPipeline:
                 facts=ORDER_INFO_REPLY,
                 fallback_text=ORDER_INFO_REPLY,
                 history=conv_history,
+                customer_name=customer_name,
             )
             reply = gen.text
             provider_used = gen.provider_used
@@ -192,6 +200,7 @@ class RoyalStoreChatPipeline:
                 facts=store_facts,
                 fallback_text=STORE_INFO_REPLY,
                 history=conv_history,
+                customer_name=customer_name,
             )
             reply = gen.text
             provider_used = gen.provider_used
@@ -205,6 +214,7 @@ class RoyalStoreChatPipeline:
                 facts=GREETING_REPLY,
                 fallback_text=GREETING_REPLY,
                 history=conv_history,
+                customer_name=customer_name,
             )
             reply = gen.text
             provider_used = gen.provider_used
@@ -271,6 +281,7 @@ class RoyalStoreChatPipeline:
                 image_hints=image_hints,
                 image_base64=image_base64,
                 history=conv_history,
+                customer_name=customer_name,
             )
             reply = gen.text
             provider_used = gen.provider_used
@@ -282,6 +293,7 @@ class RoyalStoreChatPipeline:
                 user_message=message,
                 normalized_message=prediction.normalized_text,
                 history=conv_history,
+                customer_name=customer_name,
             )
             reply = gen.text
             provider_used = gen.provider_used

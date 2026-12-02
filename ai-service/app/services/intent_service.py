@@ -8,7 +8,14 @@ import joblib
 import torch
 
 from app.schemas import IntentLabel, UserType
+from app.services.rag_store import NON_CATALOG_ITEM_PHRASES
 from app.services.text_normalization import normalize_indonesian_text
+
+_PRODUCT_INQUIRY_NOUNS = {
+    "blouse", "cardigan", "kemeja", "dress", "jaket", "rok", "celana",
+    "flanel", "denim", "rajut", "plisket", "satin", "hoodie", "kaos",
+    "celana dalam", "pakaian dalam", "kaos kaki", "sepatu", "sandal", "tas", "topi",
+}
 
 ROUTE_MAP: dict[IntentLabel, str] = {
     IntentLabel.TANYA_PRODUK: "multimodal_rag",
@@ -191,6 +198,21 @@ class IntentClassifierService:
         if intent is None:
             intent, confidence = self._heuristic_fallback(normalized)
             model_used = "heuristic-slang-fallback"
+
+        # Guard untuk query ketersediaan produk/non-katalog ber-confidence rendah (mis. "CD masih ada?", "cawat")
+        if confidence < 0.65:
+            has_product_noun = any(p in normalized for p in NON_CATALOG_ITEM_PHRASES) or any(
+                n in normalized for n in _PRODUCT_INQUIRY_NOUNS
+            )
+            has_availability_phrase = any(
+                k in normalized for k in ("masih ada", "tersedia", "stok", "ukuran", "jual")
+            )
+            has_non_product_cue = any(
+                k in normalized for k in ("cara", "ongkos kirim", "bayar", "jam", "alamat", "lokasi", "keluhan", "robek", "noda", "rusak", "salah kirim")
+            )
+            if (has_product_noun or has_availability_phrase) and not has_non_product_cue:
+                intent = IntentLabel.TANYA_PRODUK
+                confidence = max(confidence, 0.72)
 
         if has_image and intent in {IntentLabel.OOT, IntentLabel.SAPAAN_UMUM}:
             intent = IntentLabel.TANYA_PRODUK

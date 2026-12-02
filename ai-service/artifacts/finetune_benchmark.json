@@ -1,7 +1,7 @@
 {
-  "train_samples": 243,
-  "val_samples": 44,
-  "test_samples": 56,
+  "train_samples": 252,
+  "val_samples": 45,
+  "test_samples": 59,
   "labels": [
     "info_pemesanan",
     "info_toko",
@@ -17,89 +17,71 @@
       "hf_id": "indolem/indobertweet-base-uncased",
       "use_slang_norm": false,
       "notes": "Indonesian social-media & slang pretrained BERT (prioritas pertama).",
-      "train_seconds": 247.29,
-      "best_val_macro_f1": 0.8484,
-      "test_macro_f1": 0.9071,
-      "test_weighted_f1": 0.9089,
-      "test_accuracy": 0.9107,
-      "avg_e2e_latency_ms": 26.03,
+      "train_seconds": 269.53,
+      "best_val_macro_f1": 0.8642,
+      "test_macro_f1": 0.9603,
+      "test_weighted_f1": 0.9652,
+      "test_accuracy": 0.9661,
+      "avg_e2e_latency_ms": 34.14,
       "per_class_f1": {
         "info_pemesanan": 0.8889,
-        "info_toko": 0.7692,
-        "keluhan": 0.875,
-        "oot": 0.9333,
+        "info_toko": 0.8333,
+        "keluhan": 1.0,
+        "oot": 1.0,
         "permintaan_owner": 1.0,
-        "sapaan_umum": 0.9231,
-        "tanya_produk": 0.96
+        "sapaan_umum": 1.0,
+        "tanya_produk": 1.0
       },
       "key_cases": [
         {
           "text": "Pesan Flanel Oversize",
           "expected": "tanya_produk",
           "predicted": "tanya_produk",
-          "confidence": 0.7773,
+          "confidence": 0.8556,
           "correct": true
         },
         {
           "text": "Order Jaket Denim Vintage L",
           "expected": "tanya_produk",
           "predicted": "tanya_produk",
-          "confidence": 0.8004,
+          "confidence": 0.9081,
           "correct": true
         },
         {
           "text": "Mau beli Blouse Satin Putih",
           "expected": "tanya_produk",
           "predicted": "tanya_produk",
-          "confidence": 0.7664,
+          "confidence": 0.8468,
           "correct": true
         },
         {
           "text": "cara ordernya gimana sih kak?",
           "expected": "info_pemesanan",
           "predicted": "info_pemesanan",
-          "confidence": 0.6328,
+          "confidence": 0.7946,
           "correct": true
         },
         {
           "text": "pesen uk S malah dikasih ukuran XL parah",
           "expected": "keluhan",
           "predicted": "keluhan",
-          "confidence": 0.3675,
+          "confidence": 0.6607,
           "correct": true
         }
       ],
-      "misclassified_count": 5,
+      "misclassified_count": 2,
       "misclassified": [
         {
           "text": "klo ukuran ga muat boleh tukar ga kak?",
           "expected": "info_toko",
           "predicted": "info_pemesanan",
-          "confidence": 0.3435
+          "confidence": 0.3832
         },
         {
           "text": "jam aktif admin balas chat mulai jam brp?",
           "expected": "info_toko",
           "predicted": "info_pemesanan",
-          "confidence": 0.4038
-        },
-        {
-          "text": "kemejanya bau apek dan ada noda di kerah",
-          "expected": "keluhan",
-          "predicted": "tanya_produk",
-          "confidence": 0.331
-        },
-        {
-          "text": "jadwal timnas indonesia main kapan ya?",
-          "expected": "oot",
-          "predicted": "info_toko",
-          "confidence": 0.2984
-        },
-        {
-          "text": "kak sy mau komplain nih",
-          "expected": "keluhan",
-          "predicted": "sapaan_umum",
-          "confidence": 0.5977
+          "confidence": 0.4941
         }
       ]
     },

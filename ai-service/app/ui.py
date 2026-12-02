@@ -21,7 +21,12 @@ def create_gradio_interface(
             return pd.DataFrame(columns=["id", "nama_produk", "nama_kategori", "warna", "ukuran", "stok_pcs", "status_stok"])
         return pd.DataFrame(rows)[["id", "nama_produk", "nama_kategori", "warna", "ukuran", "stok_pcs", "status_stok"]]
 
-    async def handle_web_chat(message: str, image: Image.Image | None, history: list[dict] | None):
+    async def handle_web_chat(
+        message: str,
+        sender_username: str,
+        image: Image.Image | None,
+        history: list[dict] | None,
+    ):
         history = history or []
         if not message or not message.strip():
             return history, "", None, "Masukkan pesan terlebih dahulu.", pd.DataFrame()
@@ -31,6 +36,7 @@ def create_gradio_interface(
             image_pil=image,
             channel="web",
             session_id="gradio-web-ui",
+            sender_username=sender_username.strip() or None,
         )
         history = history + [
             {"role": "user", "content": message.strip()},
@@ -147,6 +153,11 @@ def create_gradio_interface(
                     placeholder="Contoh: min, jaket denim uk L msh ready ga?",
                     scale=3,
                 )
+                sender_box = gr.Textbox(
+                    label="Username Pengirim (Opsional)",
+                    placeholder="Contoh: @budi_thrift",
+                    scale=1,
+                )
                 img_input = gr.Image(label="Upload Foto Pakaian (Opsional)", type="pil", scale=1)
             with gr.Row():
                 send_btn = gr.Button("Kirim Pesan", variant="primary")
@@ -154,10 +165,10 @@ def create_gradio_interface(
             gr.Examples(
                 examples=[
                     ["min blouse krem uk M msh ready ga?", None],
-                    ["ada celana dalam?", None],
+                    ["CD masih ada?", None],
+                    ["cawat", None],
                     ["saya ingin mengajukan keluhan", None],
                     ["cara pesennya gmn kak klo ke luar kota?", None],
-                    ["toko buka jam brp min?", None],
                     ["tolong bikinin script python buat scraping dong", None],
                 ],
                 inputs=[msg_box, img_input],
@@ -171,12 +182,12 @@ def create_gradio_interface(
 
             send_btn.click(
                 handle_web_chat,
-                inputs=[msg_box, img_input, chatbot],
+                inputs=[msg_box, sender_box, img_input, chatbot],
                 outputs=[chatbot, msg_box, img_input, meta_md, matched_tbl],
             )
             msg_box.submit(
                 handle_web_chat,
-                inputs=[msg_box, img_input, chatbot],
+                inputs=[msg_box, sender_box, img_input, chatbot],
                 outputs=[chatbot, msg_box, img_input, meta_md, matched_tbl],
             )
             reset_btn.click(

@@ -55,3 +55,6 @@ text,intent,user_type,note
 "kak sy mau komplain nih",keluhan,Customer,meta_complaint_slang
 "ada celana dalam?",tanya_produk,Customer,non_catalog_item_check
 "jual topi atau tas gak min?",tanya_produk,Customer,non_catalog_accessories
+"CD masih ada?",tanya_produk,Customer,slang_abbrev_non_catalog
+"ada cawat?",tanya_produk,Customer,slang_non_catalog_cawat
+"cd ready ga min?",tanya_produk,Customer,slang_abbrev_ready

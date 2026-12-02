@@ -201,6 +201,14 @@ INDONESIAN_SLANG_MAP: dict[str, str] = {
     "kecewa": "kecewa",
     "komplain": "keluhan",
     "komplen": "keluhan",
+    "cd": "celana dalam",
+    "cawat": "celana dalam",
+    "sempak": "celana dalam",
+    "daleman": "pakaian dalam",
+    "dalaman": "pakaian dalam",
+    "kutang": "pakaian dalam",
+    "bh": "pakaian dalam",
+    "kolor": "celana pendek",
 }
 
 _MULTIWORD_REPLACEMENTS: list[tuple[str, str]] = [
