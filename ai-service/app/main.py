@@ -185,11 +185,21 @@ def create_app(
             session_id=payload.session_id,
             channel=payload.channel,
             sender_username=payload.sender_username,
+            history=[h.model_dump() for h in payload.history] if payload.history else None,
         )
         return RagChatResponse(
             message="Respons chat berhasil dibuat.",
             data=data,
         )
+
+    @application.post("/api/v1/rag/reset-session", tags=["Multimodal RAG"])
+    async def reset_chat_session(session_id: str = "default"):
+        pipeline.memory_store.reset_session(session_id)
+        return {
+            "success": True,
+            "message": f"Memori percakapan untuk session '{session_id}' berhasil direset.",
+            "data": {"session_id": session_id},
+        }
 
     @application.get("/api/v1/rag/products", tags=["Catalog & Stock Sync"])
     async def list_synced_products():

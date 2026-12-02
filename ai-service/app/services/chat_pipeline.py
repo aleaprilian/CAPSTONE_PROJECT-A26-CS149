@@ -9,13 +9,54 @@ from PIL import Image
 from app.schemas import IntentLabel, LLMProviderUsed, RagChatData, RetrievedProductItem
 from app.services.intent_service import IntentClassifierService
 from app.services.llm_service import LLMOrchestrator
+from app.services.memory_store import ConversationMemoryStore
 from app.services.rag_store import MultimodalCatalogRAGStore, decode_image_from_input
 from app.services.store_knowledge import GREETING_REPLY, ORDER_INFO_REPLY, STORE_INFO_REPLY
 from app.services.telegram_service import TelegramService
+from app.services.text_normalization import normalize_indonesian_text
+
+_COMPLAINT_DETAIL_KEYWORDS = {
+    "robek",
+    "rusak",
+    "noda",
+    "berlubang",
+    "cacat",
+    "salah",
+    "ketuker",
+    "kurang",
+    "lama",
+    "macet",
+    "copot",
+    "patah",
+    "apek",
+    "bau",
+    "pudar",
+    "nyasar",
+    "kecewa",
+    "error",
+    "hilang",
+    "batal",
+    "lepas",
+    "melar",
+    "lembab",
+    "kotor",
+    "belum",
+    "kecil",
+    "besar",
+    "tidak sesuai",
+}
+
+
+def _is_meta_complaint_without_details(normalized_text: str) -> bool:
+    """Mendeteksi jika user baru bilang 'ingin mengajukan keluhan' tanpa detail masalahnya."""
+    if any(kw in normalized_text for kw in _COMPLAINT_DETAIL_KEYWORDS):
+        return False
+    words = normalized_text.split()
+    return len(words) <= 7
 
 
 class RoyalStoreChatPipeline:
-    """Orkestrator terpadu untuk Intent Routing, Multimodal RAG, Fallback LLM, dan Eskalasi Keluhan."""
+    """Orkestrator terpadu untuk Intent Routing, Memory, Multimodal RAG, Fallback LLM, dan Eskalasi Keluhan."""
 
     def __init__(
         self,
@@ -23,11 +64,13 @@ class RoyalStoreChatPipeline:
         rag_store: MultimodalCatalogRAGStore,
         llm_service: LLMOrchestrator,
         telegram_service: TelegramService,
+        memory_store: ConversationMemoryStore | None = None,
     ) -> None:
         self.intent_service = intent_service
         self.rag_store = rag_store
         self.llm_service = llm_service
         self.telegram_service = telegram_service
+        self.memory_store = memory_store or ConversationMemoryStore()
 
     def _build_owner_stock_summary(self) -> str:
         products = self.rag_store.list_products()
@@ -56,6 +99,7 @@ class RoyalStoreChatPipeline:
         session_id: str | None = None,
         channel: str = "web",
         sender_username: str | None = None,
+        history: list[dict[str, str]] | None = None,
     ) -> RagChatData:
         pil_img = image_pil
         if pil_img is None and (image_base64 or image_url):
@@ -69,8 +113,22 @@ class RoyalStoreChatPipeline:
             pil_img.convert("RGB").save(buf, format="JPEG")
             image_base64 = base64.b64encode(buf.getvalue()).decode("ascii")
 
+        session = self.memory_store.get_session(session_id)
+        conv_history = self.memory_store.get_history(session_id, external_history=history)
+
         prediction = self.intent_service.predict(message, has_image=(pil_img is not None))
         intent = prediction.intent
+        norm_msg = normalize_indonesian_text(message)
+
+        # Jika turn sebelumnya admin meminta detail keluhan, anggap pesan lanjutan sebagai detail keluhan
+        # apabila mengandung indikator keluhan atau bukan pertanyaan stok/OOT yang eksplisit.
+        if session.awaiting_complaint_detail:
+            has_complaint_cue = any(kw in norm_msg for kw in _COMPLAINT_DETAIL_KEYWORDS)
+            is_explicit_stock_switch = intent == IntentLabel.TANYA_PRODUK and not has_complaint_cue and any(
+                w in norm_msg for w in {"tersedia", "stok", "katalog", "berapa", "harga"}
+            )
+            if has_complaint_cue or (intent != IntentLabel.OOT and not is_explicit_stock_switch):
+                intent = IntentLabel.KELUHAN
 
         matched_items: list[RetrievedProductItem] = []
         recommended_items: list[RetrievedProductItem] = []
@@ -80,21 +138,37 @@ class RoyalStoreChatPipeline:
         complaint_forwarded = False
 
         if intent == IntentLabel.KELUHAN:
-            complaint_forwarded = await self.telegram_service.forward_complaint(
-                message_text=message,
-                channel=channel,
-                sender_username=sender_username,
-                session_id=session_id,
-            )
-            status_note = (
-                "Keluhan Kakak sudah kami teruskan langsung ke grup admin/pemilik Royal Thrift Store."
-                if complaint_forwarded
-                else "Keluhan Kakak sudah kami catat untuk segera diteruskan ke tim pemilik Royal Thrift Store."
-            )
-            reply = (
-                "Mohon maaf atas ketidaknyamanannya ya Kak. "
-                f"{status_note} Tim kami akan segera menghubungi Kakak untuk solusi terbaik (pengecekan/retur)."
-            )
+            is_meta_only = (not session.awaiting_complaint_detail) and _is_meta_complaint_without_details(norm_msg)
+            if is_meta_only:
+                self.memory_store.set_awaiting_complaint(session_id, True)
+                gen = await self.llm_service.generate_complaint_reply(
+                    user_message=message,
+                    awaiting_detail=True,
+                    complaint_forwarded=False,
+                    history=conv_history,
+                )
+                reply = gen.text
+                provider_used = gen.provider_used
+                fallback_triggered = gen.fallback_triggered
+                fallback_reason = gen.fallback_reason
+            else:
+                self.memory_store.set_awaiting_complaint(session_id, False)
+                complaint_forwarded = await self.telegram_service.forward_complaint(
+                    message_text=message,
+                    channel=channel,
+                    sender_username=sender_username,
+                    session_id=session_id,
+                )
+                gen = await self.llm_service.generate_complaint_reply(
+                    user_message=message,
+                    awaiting_detail=False,
+                    complaint_forwarded=complaint_forwarded,
+                    history=conv_history,
+                )
+                reply = gen.text
+                provider_used = gen.provider_used
+                fallback_triggered = gen.fallback_triggered
+                fallback_reason = gen.fallback_reason
 
         elif intent == IntentLabel.INFO_PEMESANAN:
             gen = await self.llm_service.generate_conversational_reply(
@@ -102,6 +176,7 @@ class RoyalStoreChatPipeline:
                 user_message=message,
                 facts=ORDER_INFO_REPLY,
                 fallback_text=ORDER_INFO_REPLY,
+                history=conv_history,
             )
             reply = gen.text
             provider_used = gen.provider_used
@@ -109,11 +184,14 @@ class RoyalStoreChatPipeline:
             fallback_reason = gen.fallback_reason
 
         elif intent == IntentLabel.INFO_TOKO:
+            avail_cats = ", ".join(self.rag_store.list_available_categories())
+            store_facts = f"{STORE_INFO_REPLY}\nKategori aktif di katalog saat ini: {avail_cats}."
             gen = await self.llm_service.generate_conversational_reply(
                 intent_label=intent.value,
                 user_message=message,
-                facts=STORE_INFO_REPLY,
+                facts=store_facts,
                 fallback_text=STORE_INFO_REPLY,
+                history=conv_history,
             )
             reply = gen.text
             provider_used = gen.provider_used
@@ -126,6 +204,7 @@ class RoyalStoreChatPipeline:
                 user_message=message,
                 facts=GREETING_REPLY,
                 fallback_text=GREETING_REPLY,
+                history=conv_history,
             )
             reply = gen.text
             provider_used = gen.provider_used
@@ -136,14 +215,24 @@ class RoyalStoreChatPipeline:
             reply = self._build_owner_stock_summary()
 
         elif intent == IntentLabel.TANYA_PRODUK:
+            search_query = message
+            if (
+                session.last_product_context
+                and len(message.split()) <= 4
+                and any(w in message.lower() for w in {"ukuran", "size", "warna", "stok", "ready", "brp", "berapa", "itu", "nya"})
+            ):
+                search_query = f"{session.last_product_context} {message}"
+
             raw_matches, image_hints = self.rag_store.search_products(
-                query_text=message,
+                query_text=search_query,
                 image=pil_img,
                 top_k=5,
             )
             raw_alternatives: list[dict[str, Any]] = []
-            if raw_matches and int(raw_matches[0]["stok_pcs"]) <= 0:
-                raw_alternatives = self.rag_store.find_stock_alternatives(raw_matches[0], max_alternatives=3)
+            if raw_matches:
+                self.memory_store.set_last_product_context(session_id, raw_matches[0]["nama_produk"])
+                if int(raw_matches[0]["stok_pcs"]) <= 0:
+                    raw_alternatives = self.rag_store.find_stock_alternatives(raw_matches[0], max_alternatives=3)
 
             matched_items = [
                 RetrievedProductItem(
@@ -178,8 +267,10 @@ class RoyalStoreChatPipeline:
                 user_message=message,
                 products=raw_matches,
                 alternatives=raw_alternatives,
+                available_categories=self.rag_store.list_available_categories(),
                 image_hints=image_hints,
                 image_base64=image_base64,
+                history=conv_history,
             )
             reply = gen.text
             provider_used = gen.provider_used
@@ -190,11 +281,14 @@ class RoyalStoreChatPipeline:
             gen = await self.llm_service.generate_oot_response(
                 user_message=message,
                 normalized_message=prediction.normalized_text,
+                history=conv_history,
             )
             reply = gen.text
             provider_used = gen.provider_used
             fallback_triggered = gen.fallback_triggered
             fallback_reason = gen.fallback_reason
+
+        self.memory_store.append_turn(session_id, message, reply)
 
         return RagChatData(
             reply=reply,
@@ -208,4 +302,3 @@ class RoyalStoreChatPipeline:
             matched_products=matched_items,
             recommended_alternatives=recommended_items,
         )
-

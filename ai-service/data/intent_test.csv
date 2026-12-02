@@ -51,3 +51,7 @@ text,intent,user_type,note
 "rekap kategori terlaris minggu ini untuk egi",permintaan_owner,Owner,owner_top_category
 "laporan stok kritis yang harus segera ditambah",permintaan_owner,Owner,owner_critical_report
 "prediksi kebutuhan tambah pcs kategori jaket",permintaan_owner,Owner,owner_forecast
+"ingin mengajukan keluhan barang",keluhan,Customer,meta_complaint_formal
+"kak sy mau komplain nih",keluhan,Customer,meta_complaint_slang
+"ada celana dalam?",tanya_produk,Customer,non_catalog_item_check
+"jual topi atau tas gak min?",tanya_produk,Customer,non_catalog_accessories

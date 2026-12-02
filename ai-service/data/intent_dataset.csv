@@ -271,3 +271,19 @@ text,intent,user_type
 "mau ambil blouse lengan balon putih L",tanya_produk,Customer
 "cek stok jaket denim vintage",tanya_produk,Customer
 "dress floral midi size M ada?",tanya_produk,Customer
+"saya ingin mengajukan keluhan",keluhan,Customer
+"mau komplain dong min",keluhan,Customer
+"kak aku mau mengajukan komplain",keluhan,Customer
+"min ada keluhan soal pesanan saya",keluhan,Customer
+"ingin melapor masalah barang yang diterima",keluhan,Customer
+"halo min saya mau komplain barang",keluhan,Customer
+"tolong bantu saya ada keluhan produk",keluhan,Customer
+"saya mau komplain pelayanan toko",keluhan,Customer
+"ada celana?",tanya_produk,Customer
+"jual sepatu atau sandal gak min?",tanya_produk,Customer
+"ada hoodie warna hitam gak kak?",tanya_produk,Customer
+"punya rok mini gak sis?",tanya_produk,Customer
+"ada kaos polos ukuran M?",tanya_produk,Customer
+"jual pakaian dalam atau celana dalam gak?",tanya_produk,Customer
+"ada tas selempang atau topi gak min?",tanya_produk,Customer
+"jual kaos kaki di sini ga kak?",tanya_produk,Customer

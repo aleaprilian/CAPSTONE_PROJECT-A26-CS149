@@ -41,6 +41,31 @@ RELATED_FASHION_CATEGORIES: dict[str, list[str]] = {
     "Celana": ["Rok"],
 }
 
+# Frasa item yang memang sering ditanyakan tetapi bukan kategori pakaian utama di katalog thrift (agar tidak salah cocok ke 'Celana' / 'Kaos')
+NON_CATALOG_ITEM_PHRASES: tuple[str, ...] = (
+    "celana dalam",
+    "pakaian dalam",
+    "baju dalam",
+    "underwear",
+    "kaos kaki",
+    "kaus kaki",
+    "bra",
+    "lingerie",
+    "sepatu",
+    "sandal",
+    "sendal",
+    "tas",
+    "topi",
+    "dompet",
+    "ikat pinggang",
+    "gesper",
+    "kacamata",
+    "jam tangan",
+    "parfum",
+    "skincare",
+    "kosmetik",
+)
+
 
 def compute_stock_status(stok_pcs: int, batas_menipis: int = 3) -> str:
     if stok_pcs <= 0:
@@ -263,13 +288,21 @@ class MultimodalCatalogRAGStore:
             conf = 0.71
         return detected_category, detected_color, conf
 
+    def list_available_categories(self) -> list[str]:
+        """Mengembalikan daftar kategori unik yang benar-benar ada (stok > 0) di katalog tersinkron."""
+        with self._lock:
+            cats = sorted({p["nama_kategori"] for p in self._catalog.values() if int(p.get("stok_pcs", 0)) > 0})
+            if not cats:
+                cats = sorted({p["nama_kategori"] for p in self._catalog.values()})
+            return cats
+
     def search_products(
         self,
         query_text: str,
         image: Image.Image | None = None,
         top_k: int = 5,
     ) -> tuple[list[dict[str, Any]], dict[str, str] | None]:
-        """Pencarian multimodal RAG (teks + slang + konteks visual gambar) pada indeks FAISS."""
+        """Pencarian multimodal RAG (teks + slang + konteks visual gambar) pada indeks FAISS dengan filter relevansi ketat."""
         with self._lock:
             if not self._ordered_ids or self._index is None:
                 return [], None
@@ -282,12 +315,39 @@ class MultimodalCatalogRAGStore:
                 image_hints = {"detected_category": det_cat, "detected_color": det_color}
                 normalized_query = f"{normalized_query} {det_cat.lower()} {det_color.lower()}".strip()
 
+            # Cek frasa item non-katalog (kecuali user mengirim gambar untuk pencocokan visual)
+            if image is None and any(phrase in normalized_query for phrase in NON_CATALOG_ITEM_PHRASES):
+                return [], None
+
+            known_categories = {"blouse", "cardigan", "kemeja", "dress", "jaket", "rok", "celana"}
+            requested_cats = set(normalized_query.split()) & known_categories
+            if image is None and requested_cats:
+                existing_cats = {p["nama_kategori"].lower() for p in self._catalog.values()}
+                if not (requested_cats & existing_cats):
+                    return [], None
+
             q_vec = self._embed_texts([normalized_query])
             k = min(top_k, len(self._ordered_ids))
             scores, indices = self._index.search(q_vec, k)
 
-            # Bonus skor ringan untuk pencocokan eksak ukuran / kategori / warna dari query
             q_tokens = set(normalized_query.split())
+            catalog_vocab: set[str] = set()
+            for p in self._catalog.values():
+                catalog_vocab.update(normalize_indonesian_text(p["nama_produk"]).split())
+                catalog_vocab.update(normalize_indonesian_text(p["nama_kategori"]).split())
+                catalog_vocab.update(normalize_indonesian_text(p["warna"]).split())
+
+            # Apakah query menyebut kategori yang tidak punya 1 item pun di katalog (mis. "celana", "hoodie")?
+            stop_words = {
+                "ada", "apakah", "apa", "aja", "tidak", "masih", "tersedia", "stok", "ukuran",
+                "warna", "katalog", "barang", "admin", "kakak", "tolong", "periksa", "lihat",
+                "tampilkan", "pesan", "beli", "cari", "yang", "untuk", "buat", "di", "ke",
+                "s", "m", "l", "xl", "semua", "pcs", "berapa", "sisa", "tinggal", "punya", "jual",
+                "koleksi", "baju", "pakaian", "atasan", "bawahan", "outerwear", "thrift",
+            }
+            content_tokens = {t for t in q_tokens if len(t) > 1 and t not in stop_words}
+            has_domain_overlap = bool(content_tokens & catalog_vocab)
+
             results: list[tuple[float, dict[str, Any]]] = []
             for raw_score, idx in zip(scores[0], indices[0]):
                 if idx < 0 or idx >= len(self._ordered_ids):
@@ -301,17 +361,25 @@ class MultimodalCatalogRAGStore:
                 ):
                     bonus += 0.15
                 if prod["nama_kategori"].lower() in normalized_query:
-                    bonus += 0.15
+                    bonus += 0.18
                 if any(w in normalized_query for w in prod["warna"].lower().split()):
-                    bonus += 0.12
-                if any(w in normalized_query for w in prod["nama_produk"].lower().split()):
-                    bonus += 0.15
+                    bonus += 0.14
+                if any(w in normalized_query for w in prod["nama_produk"].lower().split() if len(w) > 2):
+                    bonus += 0.18
 
                 final_score = max(0.0, min(1.0, float(raw_score) * 0.65 + bonus))
                 prod["score"] = round(final_score, 4)
                 results.append((final_score, prod))
 
             results.sort(key=lambda x: x[0], reverse=True)
+            if not results:
+                return [], image_hints
+
+            top_score = results[0][0]
+            # Jika tidak ada kecocokan kata katalog sama sekali dan skor vektor rendah -> item tidak tersedia di katalog
+            if image is None and not has_domain_overlap and top_score < 0.45:
+                return [], None
+
             return [item for _, item in results], image_hints
 
     def find_stock_alternatives(

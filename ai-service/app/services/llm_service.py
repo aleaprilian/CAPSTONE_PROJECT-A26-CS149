@@ -48,8 +48,21 @@ CATALOG_CHAT_SYSTEM_PROMPT = (
 
 OPERATOR_CONVERSATION_SYSTEM_PROMPT = (
     "Kamu adalah operator admin manusia yang ramah dan membantu di **Royal Thrift Store**. "
-    "Jawab dalam Bahasa Indonesia yang luwes, hangat, dan tidak kaku seperti bot, namun tetap berpegang HANYA pada fakta toko di konteks. "
-    "DILARANG keras mengarang atau menyebut harga/keuntungan."
+    "Jawab dalam Bahasa Indonesia yang luwes, hangat, sopan, dan alami seperti percakapan admin sungguhan. "
+    "ATURAN KETAT:\n"
+    "1. Jawab langsung sesuai maksud pesan terbaru pelanggan dan pertahankan konteks percakapan sebelumnya.\n"
+    "2. Berpegang HANYA pada fakta toko di konteks — JANGAN mengarang produk atau mengklaim produk tersedia jika tidak dikonfirmasi oleh katalog.\n"
+    "3. DILARANG keras menyebut atau mengarang harga, biaya, diskon, atau margin keuntungan."
+)
+
+COMPLAINT_SYSTEM_PROMPT = (
+    "Kamu adalah operator admin manusia yang empatik dan sigap di **Royal Thrift Store**. "
+    "Balas dalam Bahasa Indonesia yang ramah, menenangkan, dan natural seperti operator toko sungguhan. "
+    "ATURAN WAJIB:\n"
+    "1. Jika pelanggan baru menyampaikan niat mengeluh tanpa detail masalah (misalnya 'saya ingin mengajukan keluhan'), "
+    "sapa dengan sopan dan persilakan pelanggan menuliskan detail keluhannya agar segera diteruskan ke admin/owner.\n"
+    "2. Jika pelanggan sudah menuliskan detail keluhan dan sudah diteruskan ke admin/owner, sampaikan permohonan maaf dengan tulus "
+    "dan konfirmasi bahwa keluhan tersebut sudah diteruskan ke admin/tim Royal Thrift Store untuk segera ditindaklanjuti."
 )
 
 RESTOCK_NARRATIVE_SYSTEM_PROMPT = (
@@ -81,6 +94,7 @@ class LLMOrchestrator:
         prompt: str,
         system_instruction: str,
         image_base64: str | None = None,
+        history: list[dict[str, str]] | None = None,
     ) -> str:
         api_key = self.settings.gemini_api_key.strip()
         if not api_key:
@@ -90,14 +104,22 @@ class LLMOrchestrator:
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{self.settings.gemini_model}:generateContent"
         )
+        contents: list[dict[str, Any]] = []
+        for h in (history or [])[-8:]:
+            role = "model" if h.get("role") == "assistant" else "user"
+            content_text = str(h.get("content", "")).strip()
+            if content_text:
+                contents.append({"role": role, "parts": [{"text": content_text}]})
+
         parts: list[dict[str, Any]] = [{"text": prompt}]
         if image_base64:
             raw_b64 = image_base64.split(",", 1)[1] if "," in image_base64 and image_base64.startswith("data:") else image_base64
             parts.append({"inline_data": {"mime_type": "image/jpeg", "data": raw_b64.strip()}})
+        contents.append({"role": "user", "parts": parts})
 
         body = {
             "system_instruction": {"parts": [{"text": system_instruction}]},
-            "contents": [{"role": "user", "parts": parts}],
+            "contents": contents,
             "generationConfig": {"temperature": 0.3, "maxOutputTokens": 512},
         }
 
@@ -135,7 +157,12 @@ class LLMOrchestrator:
             if should_close:
                 await client.aclose()
 
-    async def call_local_llm(self, prompt: str, system_instruction: str) -> str:
+    async def call_local_llm(
+        self,
+        prompt: str,
+        system_instruction: str,
+        history: list[dict[str, str]] | None = None,
+    ) -> str:
         base_url = self.settings.local_llm_base_url.strip().rstrip("/")
         if not base_url:
             raise LLMError("LOCAL_LLM_BASE_URL belum dikonfigurasi.")
@@ -144,16 +171,21 @@ class LLMOrchestrator:
             timeout=self.settings.local_llm_timeout_seconds,
             connect=5.0,
         )
+        messages: list[dict[str, str]] = [{"role": "system", "content": system_instruction}]
+        for h in (history or [])[-8:]:
+            role = "assistant" if h.get("role") == "assistant" else "user"
+            content_text = str(h.get("content", "")).strip()
+            if content_text:
+                messages.append({"role": role, "content": content_text})
+        messages.append({"role": "user", "content": prompt})
+
         client, should_close = await self._get_client()
         try:
             # Coba format Ollama (/api/chat), lalu OpenAI-compatible (/v1/chat/completions)
             ollama_url = f"{base_url}/api/chat"
             payload = {
                 "model": self.settings.local_llm_model,
-                "messages": [
-                    {"role": "system", "content": system_instruction},
-                    {"role": "user", "content": prompt},
-                ],
+                "messages": messages,
                 "stream": False,
                 "options": {"num_predict": 256, "temperature": 0.3},
             }
@@ -204,7 +236,12 @@ class LLMOrchestrator:
             if should_close:
                 await client.aclose()
 
-    async def generate_oot_response(self, user_message: str, normalized_message: str) -> LLMGenerationResult:
+    async def generate_oot_response(
+        self,
+        user_message: str,
+        normalized_message: str,
+        history: list[dict[str, str]] | None = None,
+    ) -> LLMGenerationResult:
         """OOT routing: coba Gemini proprietary -> jika 429/limit/gagal fallback ke local model -> rule guardrail."""
         prompt = (
             f"Pesan pengguna: \"{user_message}\"\n"
@@ -215,7 +252,7 @@ class LLMOrchestrator:
         )
         fallback_reason: str | None = None
         try:
-            text = await self.call_gemini(prompt, STORE_GUARDRAIL_SYSTEM_PROMPT)
+            text = await self.call_gemini(prompt, STORE_GUARDRAIL_SYSTEM_PROMPT, history=history)
             return LLMGenerationResult(
                 text=text,
                 provider_used=LLMProviderUsed.GEMINI_PROPRIETARY,
@@ -225,7 +262,7 @@ class LLMOrchestrator:
             fallback_reason = str(gem_err)
 
         try:
-            text = await self.call_local_llm(prompt, STORE_GUARDRAIL_SYSTEM_PROMPT)
+            text = await self.call_local_llm(prompt, STORE_GUARDRAIL_SYSTEM_PROMPT, history=history)
             return LLMGenerationResult(
                 text=text,
                 provider_used=LLMProviderUsed.LOCAL_MODEL,
@@ -253,6 +290,7 @@ class LLMOrchestrator:
         system_instruction: str,
         fallback_text: str,
         image_base64: str | None = None,
+        history: list[dict[str, str]] | None = None,
     ) -> LLMGenerationResult:
         """Coba Gemini (jika key terisi) -> fallback ke Local LLM -> fallback rule deterministik."""
         fallback_reason: str | None = None
@@ -260,7 +298,7 @@ class LLMOrchestrator:
 
         if gemini_attempted:
             try:
-                text = await self.call_gemini(prompt, system_instruction, image_base64=image_base64)
+                text = await self.call_gemini(prompt, system_instruction, image_base64=image_base64, history=history)
                 return LLMGenerationResult(
                     text=text,
                     provider_used=LLMProviderUsed.GEMINI_PROPRIETARY,
@@ -271,7 +309,7 @@ class LLMOrchestrator:
 
         if self.settings.local_llm_base_url.strip():
             try:
-                text = await self.call_local_llm(prompt, system_instruction)
+                text = await self.call_local_llm(prompt, system_instruction, history=history)
                 return LLMGenerationResult(
                     text=text,
                     provider_used=LLMProviderUsed.LOCAL_MODEL,
@@ -294,17 +332,60 @@ class LLMOrchestrator:
         user_message: str,
         facts: str,
         fallback_text: str,
+        history: list[dict[str, str]] | None = None,
     ) -> LLMGenerationResult:
         prompt = (
             f"Intent terdeteksi: {intent_label}\n"
-            f"Pesan pelanggan: \"{user_message}\"\n\n"
+            f"Pesan terbaru pelanggan: \"{user_message}\"\n\n"
             f"Fakta resmi toko yang wajib dijadikan acuan:\n{facts}\n\n"
-            "Balas dengan gaya bahasa operator toko yang ramah, alami, dan ringkas dalam Bahasa Indonesia."
+            "Balas langsung pesan terbaru pelanggan dengan gaya bahasa operator toko yang ramah, alami, dan ringkas dalam Bahasa Indonesia."
         )
         return await self._generate_with_llm_chain(
             prompt=prompt,
             system_instruction=OPERATOR_CONVERSATION_SYSTEM_PROMPT,
             fallback_text=fallback_text,
+            history=history,
+        )
+
+    async def generate_complaint_reply(
+        self,
+        user_message: str,
+        awaiting_detail: bool,
+        complaint_forwarded: bool,
+        history: list[dict[str, str]] | None = None,
+    ) -> LLMGenerationResult:
+        if awaiting_detail:
+            prompt = (
+                f"Pesan pelanggan: \"{user_message}\"\n\n"
+                "Pelanggan baru menyampaikan niat mengajukan keluhan, namun belum menuliskan detail masalahnya. "
+                "Balas dengan ramah & sopan dalam Bahasa Indonesia (seperti operator toko sungguhan), "
+                "persilakan pelanggan menuliskan keluhan atau kendalanya secara jelas agar segera diteruskan ke admin/owner."
+            )
+            fallback = (
+                "Halo Kak! Mohon maaf atas ketidaknyamanannya ya. Silakan tulis detail keluhan Kakak di sini "
+                "(misalnya nama produk dan kendalanya), nanti langsung kami teruskan ke admin/owner Royal Thrift Store ya."
+            )
+        else:
+            status_text = (
+                "Keluhan sudah langsung diteruskan ke grup/channel Telegram privat admin & pemilik toko."
+                if complaint_forwarded
+                else "Keluhan sudah dicatat untuk segera diteruskan ke admin & pemilik toko."
+            )
+            prompt = (
+                f"Detail keluhan pelanggan: \"{user_message}\"\n"
+                f"Status sistem: {status_text}\n\n"
+                "Balas dengan empati dalam Bahasa Indonesia, sampaikan permohonan maaf, dan konfirmasi bahwa keluhan sudah diteruskan ke admin."
+            )
+            fallback = (
+                "Mohon maaf atas ketidaknyamanannya ya Kak. "
+                f"{'Keluhan Kakak sudah kami teruskan langsung ke grup admin/pemilik Royal Thrift Store.' if complaint_forwarded else 'Keluhan Kakak sudah kami catat untuk segera diteruskan ke tim pemilik Royal Thrift Store.'} "
+                "Tim kami akan segera menindaklanjuti untuk solusi terbaik."
+            )
+        return await self._generate_with_llm_chain(
+            prompt=prompt,
+            system_instruction=COMPLAINT_SYSTEM_PROMPT,
+            fallback_text=fallback,
+            history=history,
         )
 
     async def generate_catalog_reply(
@@ -312,20 +393,35 @@ class LLMOrchestrator:
         user_message: str,
         products: list[dict[str, Any]],
         alternatives: list[dict[str, Any]] | None = None,
+        available_categories: list[str] | None = None,
         image_hints: dict[str, str] | None = None,
         image_base64: str | None = None,
+        history: list[dict[str, str]] | None = None,
     ) -> LLMGenerationResult:
         alternatives = alternatives or []
+        available_categories = available_categories or ["Blouse", "Kemeja", "Dress", "Jaket", "Rok"]
+        cats_str = ", ".join(available_categories)
+
         if not products:
-            fallback_empty = (
-                "Halo Kak! Maaf banget, di katalog kami belum ketemu item yang pas sama pencarian Kakak. "
-                "Boleh infoin kategori (Blouse, Cardigan, Kemeja, Dress, Jaket, Rok, Celana) "
-                "atau ukuran (`S`, `M`, `L`, `XL`, `Semua Ukuran`) yang lagi dicari biar aku bantu cek ya?"
+            prompt = (
+                f"Pertanyaan pelanggan: \"{user_message}\"\n\n"
+                f"FAKTA KATALOG: Produk atau kategori yang ditanyakan pelanggan TIDAK ADA / TIDAK TERSEDIA di katalog Royal Thrift Store saat ini.\n"
+                f"Kategori yang benar-benar tersedia di katalog saat ini hanyalah: {cats_str}.\n\n"
+                "ATURAN MUTLAK: JANGAN BERBOHONG dan JANGAN pernah menyatakan produk yang ditanyakan itu ada. "
+                "Sampaikan dengan jujur, sopan, dan hangat dalam Bahasa Indonesia bahwa item tersebut tidak tersedia / belum ada di toko kami, "
+                "lalu tawarkan kategori yang benar-benar tersedia."
             )
-            return LLMGenerationResult(
-                text=fallback_empty,
-                provider_used=LLMProviderUsed.FALLBACK_RULE,
-                fallback_triggered=False,
+            fallback_empty = (
+                f"Halo Kak! Mohon maaf, item yang Kakak tanyakan belum tersedia di katalog **Royal Thrift Store** saat ini. "
+                f"Saat ini koleksi yang tersedia di toko kami adalah kategori **{cats_str}**. "
+                "Kalau Kakak mau cek salah satu kategori tersebut, kasih tahu saja ukuran atau warnanya ya!"
+            )
+            return await self._generate_with_llm_chain(
+                prompt=prompt,
+                system_instruction=CATALOG_CHAT_SYSTEM_PROMPT,
+                fallback_text=fallback_empty,
+                image_base64=image_base64,
+                history=history,
             )
 
         primary = products[0]
@@ -419,6 +515,7 @@ class LLMOrchestrator:
             system_instruction=CATALOG_CHAT_SYSTEM_PROMPT,
             fallback_text=fallback_reply,
             image_base64=image_base64,
+            history=history,
         )
 
     async def generate_restock_narrative(

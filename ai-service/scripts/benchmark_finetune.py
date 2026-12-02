@@ -4,6 +4,7 @@ pada held-out test set terpisah (termasuk uji kasus 'Pesan Flanel Oversize')."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
@@ -279,6 +280,10 @@ def fine_tune_and_evaluate(
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--slug", default="", help="Opsional: hanya jalankan satu kandidat slug.")
+    args = parser.parse_args()
+
     torch.set_num_threads(min(8, os.cpu_count() or 4))
     CANDIDATES_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -300,8 +305,9 @@ def main() -> None:
     label2id = {lbl: i for i, lbl in enumerate(labels_sorted)}
     id2label = {i: lbl for i, lbl in enumerate(labels_sorted)}
 
+    selected_specs = [s for s in CANDIDATE_MODELS if not args.slug or s["slug"] == args.slug]
     results = []
-    for spec in CANDIDATE_MODELS:
+    for spec in selected_specs:
         try:
             res = fine_tune_and_evaluate(spec, train_df, val_df, test_df, label2id, id2label)
             results.append(res)
@@ -309,14 +315,23 @@ def main() -> None:
             print(f"[ERROR] Gagal benchmark {spec['hf_id']}: {exc}")
             results.append({"slug": spec["slug"], "hf_id": spec["hf_id"], "error": str(exc)})
 
+    out_file = ARTIFACTS_DIR / "finetune_benchmark.json"
+    if args.slug and out_file.exists():
+        existing = json.loads(out_file.read_text(encoding="utf-8")).get("results", [])
+        merged = {r["slug"]: r for r in existing}
+        for r in results:
+            merged[r["slug"]] = r
+        final_results = list(merged.values())
+    else:
+        final_results = results
+
     out_payload = {
         "train_samples": len(train_df),
         "val_samples": len(val_df),
         "test_samples": len(test_df),
         "labels": labels_sorted,
-        "results": results,
+        "results": final_results,
     }
-    out_file = ARTIFACTS_DIR / "finetune_benchmark.json"
     out_file.write_text(json.dumps(out_payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print("\n=== RINGKASAN BENCHMARK FINE-TUNED MODELS (UNSEEN TEST SET) ===")

@@ -36,6 +36,8 @@ def create_gradio_interface(
             {"role": "user", "content": message.strip()},
             {"role": "assistant", "content": res.reply},
         ]
+        # Sinkronkan riwayat jika UI dan pipeline berjalan bersama
+        _ = history
         meta_info = (
             f"**Intent:** `{res.intent.value}` (conf: `{res.confidence:.2f}`) | "
             f"**User Type:** `{res.user_type.value}` | "
@@ -146,19 +148,26 @@ def create_gradio_interface(
                     scale=3,
                 )
                 img_input = gr.Image(label="Upload Foto Pakaian (Opsional)", type="pil", scale=1)
-            send_btn = gr.Button("Kirim Pesan", variant="primary")
+            with gr.Row():
+                send_btn = gr.Button("Kirim Pesan", variant="primary")
+                reset_btn = gr.Button("Reset Percakapan", variant="secondary")
             gr.Examples(
                 examples=[
                     ["min blouse krem uk M msh ready ga?", None],
+                    ["ada celana dalam?", None],
+                    ["saya ingin mengajukan keluhan", None],
                     ["cara pesennya gmn kak klo ke luar kota?", None],
                     ["toko buka jam brp min?", None],
-                    ["kak baju yg kmrn dateng robek bagian lengan!", None],
                     ["tolong bikinin script python buat scraping dong", None],
                 ],
                 inputs=[msg_box, img_input],
             )
             meta_md = gr.Markdown(label="Info Routing & Intent")
             matched_tbl = gr.Dataframe(label="Produk Katalog Cocok (Stok Tersinkron)")
+
+            def handle_reset_chat():
+                pipeline.memory_store.reset_session("gradio-web-ui")
+                return [], "", None, "Riwayat percakapan direset.", pd.DataFrame()
 
             send_btn.click(
                 handle_web_chat,
@@ -168,6 +177,10 @@ def create_gradio_interface(
             msg_box.submit(
                 handle_web_chat,
                 inputs=[msg_box, img_input, chatbot],
+                outputs=[chatbot, msg_box, img_input, meta_md, matched_tbl],
+            )
+            reset_btn.click(
+                handle_reset_chat,
                 outputs=[chatbot, msg_box, img_input, meta_md, matched_tbl],
             )
 

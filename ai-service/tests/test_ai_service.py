@@ -439,3 +439,117 @@ def test_finetuned_indobertweet_pesan_flanel_and_slang_end_to_end(tmp_path: Path
     assert d_chat["matched_products"][0]["nama_produk"] == "Kemeja Flanel Oversize"
     assert d_chat["matched_products"][0]["stok_pcs"] == 1
     assert "whatsapp" in d_chat["reply"].lower()
+
+
+def test_non_catalog_item_celana_dalam_does_not_hallucinate_or_match_wrong_products(tmp_path: Path):
+    captured_prompts = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "localhost:11434/api/chat" in str(request.url):
+            body = json.loads(request.content.decode())
+            captured_prompts.append(body)
+            return httpx.Response(
+                200,
+                json={
+                    "message": {
+                        "role": "assistant",
+                        "content": "Mohon maaf Kak, celana dalam tidak tersedia di Royal Thrift Store. Kami hanya menjual Blouse, Kemeja, Dress, Jaket, dan Rok.",
+                    }
+                },
+            )
+        return httpx.Response(404)
+
+    client = _build_test_client(
+        tmp_path,
+        mock_transport=httpx.MockTransport(handler),
+        gemini_api_key="",
+        local_llm_base_url="http://localhost:11434",
+    )
+    resp = client.post("/api/v1/rag/chat", json={"message": "ada celana dalam?"})
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["intent"] == "tanya_produk"
+    assert data["matched_products"] == []
+    assert len(captured_prompts) == 1
+    user_prompt = captured_prompts[0]["messages"][-1]["content"]
+    assert "TIDAK ADA" in user_prompt
+    assert "tidak tersedia" in data["reply"].lower()
+
+
+def test_multiturn_complaint_and_memory_with_finetuned_indobertweet(tmp_path: Path, monkeypatch):
+    if not (FINETUNED_INDOBERTWEET_DIR / "config.json").exists():
+        pytest.skip("Fine-tuned indobertweet-base-uncased checkpoint belum tersedia.")
+
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    sent_tg = []
+    llm_requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "/sendMessage" in url:
+            sent_tg.append(json.loads(request.content.decode()))
+            return httpx.Response(200, json={"ok": True, "result": {"message_id": 10}})
+        if "localhost:11434/api/chat" in url:
+            body = json.loads(request.content.decode())
+            llm_requests.append(body)
+            return httpx.Response(
+                200,
+                json={"message": {"role": "assistant", "content": "Baik Kak, keluhannya kami catat dan teruskan ya."}},
+            )
+        return httpx.Response(404)
+
+    cfg = Settings(
+        artifacts_dir=str(ROOT_DIR / "artifacts"),
+        vector_store_dir=str(tmp_path / "vector_store"),
+        use_transformer_embeddings=True,
+        intent_finetuned_dir=str(FINETUNED_INDOBERTWEET_DIR),
+        intent_apply_slang_norm=False,
+        seed_catalog_on_startup=False,
+        gemini_api_key="",
+        local_llm_base_url="http://localhost:11434",
+        telegram_bot_token="123:TG",
+        telegram_complaint_chat_id="-100111",
+    )
+    app = create_app(
+        settings_override=cfg,
+        http_client_override=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        mount_ui=False,
+    )
+    client = TestClient(app)
+
+    # Turn 1: "saya ingin mengajukan keluhan" -> harus jadi keluhan, tanya detail dulu (belum forward keluhan kosong)
+    t1 = client.post(
+        "/api/v1/rag/chat",
+        json={"message": "saya ingin mengajukan keluhan", "session_id": "sess-complaint-1"},
+    )
+    assert t1.status_code == 200
+    d1 = t1.json()["data"]
+    assert d1["intent"] == "keluhan"
+    assert d1["complaint_forwarded"] is False
+    assert len(sent_tg) == 0
+
+    # Turn 2: detail keluhan -> memori percakapan terkirim ke LLM dan keluhan diteruskan ke Telegram
+    t2 = client.post(
+        "/api/v1/rag/chat",
+        json={"message": "kemeja flanelnya ada noda kuning di lengan", "session_id": "sess-complaint-1"},
+    )
+    assert t2.status_code == 200
+    d2 = t2.json()["data"]
+    assert d2["intent"] == "keluhan"
+    assert d2["complaint_forwarded"] is True
+    assert len(sent_tg) == 1
+    assert "noda kuning" in sent_tg[0]["text"]
+    # Pastikan riwayat turn 1 ikut masuk ke messages LLM di turn 2
+    assert len(llm_requests) == 2
+    history_contents = [m["content"] for m in llm_requests[1]["messages"]]
+    assert "saya ingin mengajukan keluhan" in history_contents
+    assert "ada celana dalam?" not in history_contents
+
+    # Cek "ada celana dalam?" dengan fine-tuned IndoBERTweet -> tanya_produk, bukan info_toko
+    r_cd = client.post(
+        "/api/v1/rag/chat",
+        json={"message": "ada celana dalam?", "session_id": "sess-product-2"},
+    )
+    assert r_cd.status_code == 200
+    assert r_cd.json()["data"]["intent"] == "tanya_produk"
+    assert r_cd.json()["data"]["matched_products"] == []

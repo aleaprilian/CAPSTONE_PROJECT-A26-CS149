@@ -1,78 +1,62 @@
 {
   "dataset": {
     "path": "data/intent_dataset.csv",
-    "total_samples": 259,
-    "train_samples": 207,
-    "test_samples": 52,
+    "total_samples": 287,
+    "train_samples": 229,
+    "test_samples": 58,
     "intent_distribution": {
-      "tanya_produk": 55,
+      "tanya_produk": 75,
       "oot": 44,
+      "keluhan": 40,
       "info_pemesanan": 38,
       "info_toko": 33,
-      "keluhan": 32,
       "sapaan_umum": 29,
       "permintaan_owner": 28
     },
     "user_type_distribution": {
-      "Customer": 231,
+      "Customer": 259,
       "Owner": 28
     },
-    "imbalance_ratio": 1.96,
+    "imbalance_ratio": 2.68,
     "imbalance_handling": "Stratified train-test split + class_weight='balanced' pada classifier."
   },
   "intent_model_comparison": [
     {
-      "model": "Model C: Multilingual-MiniLM Embeddings + Balanced LR (C=3.0)",
-      "macro_f1": 0.9149,
-      "weighted_f1": 0.9226,
-      "accuracy": 0.9231,
-      "avg_latency_ms": 0.006,
-      "per_class_f1": {
-        "info_pemesanan": 1.0,
-        "info_toko": 0.7692,
-        "keluhan": 0.7692,
-        "oot": 1.0,
-        "permintaan_owner": 1.0,
-        "sapaan_umum": 0.9091,
-        "tanya_produk": 0.9565
-      }
-    },
-    {
       "model": "Model B: Slang-Norm + Word/Char TF-IDF + Calibrated LinearSVC (balanced, C=0.5)",
-      "macro_f1": 0.8984,
-      "weighted_f1": 0.902,
-      "accuracy": 0.9038,
-      "avg_latency_ms": 0.518,
+      "macro_f1": 0.8709,
+      "weighted_f1": 0.8793,
+      "accuracy": 0.8793,
+      "avg_latency_ms": 0.535,
       "per_class_f1": {
-        "info_pemesanan": 0.8889,
+        "info_pemesanan": 0.75,
         "info_toko": 0.8333,
-        "keluhan": 0.9091,
-        "oot": 0.8889,
+        "keluhan": 0.9333,
+        "oot": 0.8,
         "permintaan_owner": 0.8889,
         "sapaan_umum": 0.9231,
-        "tanya_produk": 0.9565
+        "tanya_produk": 0.9677
       }
     },
     {
       "model": "Model A: Baseline Raw TF-IDF + LogisticRegression",
-      "macro_f1": 0.7578,
-      "weighted_f1": 0.7693,
-      "accuracy": 0.7885,
-      "avg_latency_ms": 0.219,
+      "macro_f1": 0.717,
+      "weighted_f1": 0.7399,
+      "accuracy": 0.7586,
+      "avg_latency_ms": 0.11,
       "per_class_f1": {
-        "info_pemesanan": 0.8235,
+        "info_pemesanan": 0.75,
         "info_toko": 0.6,
-        "keluhan": 0.6667,
-        "oot": 0.8571,
-        "permintaan_owner": 0.5714,
-        "sapaan_umum": 1.0,
-        "tanya_produk": 0.7857
+        "keluhan": 0.8571,
+        "oot": 0.8,
+        "permintaan_owner": 0.3333,
+        "sapaan_umum": 0.9091,
+        "tanya_produk": 0.7692
       }
     }
   ],
-  "selected_model": "Model C: Multilingual-MiniLM Embeddings + Balanced LR (C=3.0)",
+  "selected_model": "Model B: Slang-Norm + Word/Char TF-IDF + Calibrated LinearSVC (balanced, C=0.5)",
   "user_type_classifier": {
-    "macro_f1": 0.9392,
-    "accuracy": 0.9808
+    "macro_f1": 0.9398,
+    "accuracy": 0.9828
   }
 }
