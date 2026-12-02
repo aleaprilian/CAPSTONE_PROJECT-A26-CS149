@@ -343,3 +343,55 @@ def test_telegram_webhook_replies_and_forwards_complaint(tmp_path: Path):
     assert body["reply_sent"] is True
     assert len(sent_messages) == 2  # 1 ke grup keluhan, 1 balasan ke user
 
+
+
+def test_out_of_stock_recommends_same_type_different_color_or_related(tmp_path: Path):
+    client = _build_test_client(tmp_path)
+    # Kemeja Kotak-kotak Hitam XL (id=6) memiliki stok_pcs=0
+    resp = client.post(
+        "/api/v1/rag/chat",
+        json={"message": "min kemeja kotak hitam ukuran XL masih ada gak?"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["intent"] == "tanya_produk"
+    assert data["matched_products"][0]["stok_pcs"] == 0
+    assert len(data["recommended_alternatives"]) >= 1
+    assert any(a["stok_pcs"] > 0 and a["nama_kategori"] == "Kemeja" for a in data["recommended_alternatives"])
+    assert "habis" in data["reply"].lower()
+
+
+def test_in_stock_product_includes_info_pemesanan_and_uses_local_llm_when_available(tmp_path: Path):
+    local_calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "localhost:11434/api/chat" in str(request.url):
+            body = json.loads(request.content.decode())
+            local_calls.append(body)
+            return httpx.Response(
+                200,
+                json={
+                    "message": {
+                        "role": "assistant",
+                        "content": "Halo Kak! Kemeja Flanel Oversize (L) ready 1 pcs nih. Untuk order bisa langsung chat WhatsApp +62 852-7196-8290 ya!",
+                    }
+                },
+            )
+        return httpx.Response(404)
+
+    client = _build_test_client(
+        tmp_path,
+        mock_transport=httpx.MockTransport(handler),
+        gemini_api_key="",
+        local_llm_base_url="http://localhost:11434",
+    )
+    resp = client.post(
+        "/api/v1/rag/chat",
+        json={"message": "min kemeja flanel oversize ukuran L ready ga?"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["intent"] == "tanya_produk"
+    assert data["provider_used"] == "local_model"
+    assert len(local_calls) == 1
+    assert "whatsapp" in data["reply"].lower()
