@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     use_transformer_embeddings: bool = True
     vector_store_dir: str = str(AI_SERVICE_ROOT / "data" / "vector_store")
     artifacts_dir: str = str(AI_SERVICE_ROOT / "artifacts")
+    intent_finetuned_dir: str = str(AI_SERVICE_ROOT / "artifacts" / "candidates" / "indobertweet-base-uncased")
+    intent_hf_repo_id: str = ""
+    intent_apply_slang_norm: bool = False
     seed_catalog_on_startup: bool = True
 
     # Backend / Supabase / Sync Security

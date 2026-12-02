@@ -395,3 +395,47 @@ def test_in_stock_product_includes_info_pemesanan_and_uses_local_llm_when_availa
     assert data["provider_used"] == "local_model"
     assert len(local_calls) == 1
     assert "whatsapp" in data["reply"].lower()
+
+
+FINETUNED_INDOBERTWEET_DIR = ROOT_DIR / "artifacts" / "candidates" / "indobertweet-base-uncased"
+
+
+@pytest.mark.skipif(
+    not (FINETUNED_INDOBERTWEET_DIR / "config.json").exists(),
+    reason="Fine-tuned indobertweet-base-uncased checkpoint belum tersedia di lokal.",
+)
+def test_finetuned_indobertweet_pesan_flanel_and_slang_end_to_end(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    cfg = Settings(
+        artifacts_dir=str(ROOT_DIR / "artifacts"),
+        vector_store_dir=str(tmp_path / "vector_store"),
+        use_transformer_embeddings=True,
+        intent_finetuned_dir=str(FINETUNED_INDOBERTWEET_DIR),
+        intent_apply_slang_norm=False,
+        seed_catalog_on_startup=False,
+        gemini_api_key="",
+        local_llm_base_url="",
+    )
+    app = create_app(settings_override=cfg, mount_ui=False)
+    client = TestClient(app)
+
+    # 1. Uji kasus yang sebelumnya gagal: "Pesan Flanel Oversize"
+    r_intent = client.post("/api/v1/intent/classify", json={"text": "Pesan Flanel Oversize"})
+    assert r_intent.status_code == 200
+    d_intent = r_intent.json()["data"]
+    assert d_intent["intent"] == "tanya_produk"
+    assert "indobertweet-base-uncased" in d_intent["model_used"]
+
+    # 2. Uji keluhan slang yang sempat gagal di model lain
+    r_keluhan = client.post("/api/v1/intent/classify", json={"text": "pesen uk S malah dikasih ukuran XL parah"})
+    assert r_keluhan.status_code == 200
+    assert r_keluhan.json()["data"]["intent"] == "keluhan"
+
+    # 3. Uji end-to-end RAG chat untuk "Pesan Flanel Oversize": harus cek stok + info_pemesanan
+    r_chat = client.post("/api/v1/rag/chat", json={"message": "Pesan Flanel Oversize"})
+    assert r_chat.status_code == 200
+    d_chat = r_chat.json()["data"]
+    assert d_chat["intent"] == "tanya_produk"
+    assert d_chat["matched_products"][0]["nama_produk"] == "Kemeja Flanel Oversize"
+    assert d_chat["matched_products"][0]["stok_pcs"] == 1
+    assert "whatsapp" in d_chat["reply"].lower()

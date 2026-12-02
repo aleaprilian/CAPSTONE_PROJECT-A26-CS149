@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import joblib
+import torch
 
 from app.schemas import IntentLabel, UserType
 from app.services.text_normalization import normalize_indonesian_text
@@ -32,17 +33,63 @@ class IntentPrediction:
 
 
 class IntentClassifierService:
-    """Memuat model terlatih dari artifacts/ dan melakukan klasifikasi intent + user type."""
+    """Memuat model fine-tuned IndoBERTweet (atau HF Repo / fallback fast joblib) untuk klasifikasi intent & user type."""
 
-    def __init__(self, artifacts_dir: str | Path, allow_transformer: bool = True) -> None:
+    def __init__(
+        self,
+        artifacts_dir: str | Path,
+        allow_transformer: bool = True,
+        intent_finetuned_dir: str | Path | None = None,
+        intent_hf_repo_id: str = "",
+        intent_apply_slang_norm: bool = False,
+    ) -> None:
         self.artifacts_dir = Path(artifacts_dir)
         self.allow_transformer = allow_transformer
+        self.intent_finetuned_dir = Path(intent_finetuned_dir) if intent_finetuned_dir else None
+        self.intent_hf_repo_id = intent_hf_repo_id.strip()
+        self.intent_apply_slang_norm = intent_apply_slang_norm
+
+        self._hf_tokenizer: Any | None = None
+        self._hf_model: Any | None = None
+        self._hf_model_label: str = ""
         self._intent_bundle: dict[str, Any] | None = None
         self._user_type_model: Any | None = None
         self._st_encoder: Any | None = None
         self._load_models()
 
+    def _try_load_finetuned_hf(self) -> bool:
+        if not self.allow_transformer:
+            return False
+
+        source: str | None = None
+        label: str = ""
+        if self.intent_finetuned_dir and (self.intent_finetuned_dir / "config.json").exists():
+            source = str(self.intent_finetuned_dir)
+            label = f"indolem/{self.intent_finetuned_dir.name} (fine-tuned)"
+        elif self.intent_hf_repo_id:
+            source = self.intent_hf_repo_id
+            label = f"{self.intent_hf_repo_id} (fine-tuned)"
+
+        if not source:
+            return False
+
+        try:
+            from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+            self._hf_tokenizer = AutoTokenizer.from_pretrained(source)
+            self._hf_model = AutoModelForSequenceClassification.from_pretrained(source)
+            self._hf_model.eval()
+            self._hf_model_label = label
+            return True
+        except Exception:
+            self._hf_tokenizer = None
+            self._hf_model = None
+            self._hf_model_label = ""
+            return False
+
     def _load_models(self) -> None:
+        self._try_load_finetuned_hf()
+
         primary_path = self.artifacts_dir / "intent_model.joblib"
         fast_path = self.artifacts_dir / "intent_fast_model.joblib"
         ut_path = self.artifacts_dir / "user_type_model.joblib"
@@ -71,11 +118,11 @@ class IntentClassifierService:
             return IntentLabel.KELUHAN, 0.88
         if any(k in normalized for k in ["restock", "ringkasan", "menipis", "insight", "rekap", "evaluasi", "diprediksi"]):
             return IntentLabel.PERMINTAAN_OWNER, 0.84
-        if any(k in normalized for k in ["pesan", "order", "beli", "checkout", "ongkos kirim", "bayar di tempat", "whatsapp", "transfer", "keep"]):
+        if any(k in normalized for k in ["cara pesan", "bayar di tempat", "ongkos kirim", "transfer", "ekspedisi"]):
             return IntentLabel.INFO_PEMESANAN, 0.84
         if any(k in normalized for k in ["jam", "alamat", "lokasi", "dimana", "toko", "buka", "dicuci", "retur", "tukar", "sortir"]):
             return IntentLabel.INFO_TOKO, 0.84
-        if any(k in normalized for k in ["stok", "tersedia", "ukuran", "baju", "kemeja", "jaket", "blouse", "dress", "rok", "celana", "cardigan", "warna", "katalog", "foto", "gambar"]):
+        if any(k in normalized for k in ["stok", "tersedia", "ukuran", "baju", "kemeja", "jaket", "blouse", "dress", "rok", "celana", "cardigan", "warna", "katalog", "foto", "gambar", "flanel", "pesan", "beli", "order"]):
             return IntentLabel.TANYA_PRODUK, 0.86
         if normalized in {"halo", "hai", "selamat pagi", "selamat siang", "selamat sore", "selamat malam", "permisi", "tes"} or any(
             normalized.startswith(p) for p in ["halo ", "hai ", "permisi ", "selamat pagi", "selamat siang", "selamat sore", "selamat malam", "terima kasih"]
@@ -90,7 +137,30 @@ class IntentClassifierService:
         confidence = 0.75
         model_used = "heuristic-slang-fallback"
 
-        if self._intent_bundle is not None:
+        # 1. Prioritaskan fine-tuned Hugging Face Transformer (indolem/indobertweet-base-uncased)
+        if self._hf_model is not None and self._hf_tokenizer is not None:
+            try:
+                hf_input = normalized if self.intent_apply_slang_norm else text.strip().lower()
+                enc = self._hf_tokenizer(
+                    hf_input,
+                    truncation=True,
+                    max_length=48,
+                    return_tensors="pt",
+                )
+                with torch.no_grad():
+                    logits = self._hf_model(**enc).logits
+                    probs = torch.softmax(logits, dim=-1)[0]
+                best_idx = int(probs.argmax().item())
+                id2label = self._hf_model.config.id2label
+                raw_label = id2label.get(best_idx) or id2label.get(str(best_idx))
+                intent = IntentLabel(str(raw_label))
+                confidence = float(probs[best_idx].item())
+                model_used = self._hf_model_label
+            except Exception:
+                intent = None
+
+        # 2. Fallback ke model joblib (TF-IDF fast fallback saat test / offline)
+        if intent is None and self._intent_bundle is not None:
             kind = self._intent_bundle.get("kind")
             artifact = self._intent_bundle.get("artifact")
             model_used = self._intent_bundle.get("model_name", "trained-intent-model")
@@ -122,7 +192,6 @@ class IntentClassifierService:
             intent, confidence = self._heuristic_fallback(normalized)
             model_used = "heuristic-slang-fallback"
 
-        # Jika user mengirim gambar pakaian dan teks tidak jelas/singkat, arahkan ke tanya_produk
         if has_image and intent in {IntentLabel.OOT, IntentLabel.SAPAAN_UMUM}:
             intent = IntentLabel.TANYA_PRODUK
             confidence = max(confidence, 0.80)
@@ -149,4 +218,3 @@ class IntentClassifierService:
             model_used=model_used,
             route_target=ROUTE_MAP[intent],
         )
-

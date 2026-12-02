@@ -42,15 +42,27 @@ Layanan AI ini menyelesaikan tiga masalah inti tersebut melalui:
 
 ## 3. Perbandingan Model Klasifikasi Intent (Main Quest)
 
-Evaluasi dilakukan pada **held-out test set yang sama (52 sampel)** dengan skrip [`scripts/train_intent.py`](./scripts/train_intent.py) (hasil tersimpan di [`artifacts/intent_evaluation.json`](./artifacts/intent_evaluation.json)):
+### A. Benchmark Fine-Tuned Pretrained Indonesian Transformers (`scripts/benchmark_finetune.py`)
+
+Untuk menghindari kelemahan *frozen sentence embeddings*, dilakukan *fine-tuning* penuh (`AutoModelForSequenceClassification`) dan evaluasi pada **52 sampel unseen held-out test set** ([`data/intent_test.csv`](./data/intent_test.csv), 0% tumpang tindih dengan data latih; hasil tersimpan di [`artifacts/finetune_benchmark.json`](./artifacts/finetune_benchmark.json)):
+
+| Model Fine-Tuned | Slang Norm | Macro F1 | Weighted F1 | Accuracy | Errors (52) | E2E CPU Latency | Kasus `"Pesan Flanel Oversize"` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`indolem/indobertweet-base-uncased`** *(Dipilih untuk Produksi)* | Tidak | 0.9603 | 0.9605 | 96.15% | 2 | 33.74 ms | `tanya_produk` (**0.84**) |
+| **`indobenchmark/indobert-base-p1`** | Ya | **0.9822** | **0.9805** | **98.08%** | **1** | 32.42 ms | `tanya_produk` (0.68) |
+| **`cahya/distilbert-base-indonesian`** | Ya | 0.9650 | 0.9618 | 96.15% | 2 | **17.06 ms** | `tanya_produk` (0.46) |
+
+- **Alasan Pemilihan `indolem/indobertweet-base-uncased`:**
+  - Mencapai **`1.0000` F1** pada kelas krusial **`tanya_produk`** dan **`keluhan`** (menangkap keluhan slang seperti `"pesen uk S malah dikasih ukuran XL parah"` yang gagal dideteksi `indobert-base-p1` & `distilbert-base-indonesian`), serta memperoleh confidence tertinggi (`0.8433`) pada query pendek `"Pesan Flanel Oversize"` tanpa perlu distorsi normalisasi slang.
+
+### B. Baseline Klasik & Cadangan Ringan (`scripts/train_intent.py`)
 
 | Model / Konfigurasi | Macro F1 | Weighted F1 | Accuracy | Avg Latency (Classifier) | Catatan |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Model C: Multilingual-MiniLM Embeddings + Balanced LR (`C=3.0`)** *(Terpilih)* | **0.9149** | **0.9226** | **0.9231** | `0.009 ms` *(head)* | Semantik lintas variasi slang terbaik (`info_pemesanan`, `oot`, `permintaan_owner` = `1.00`). |
+| **Model C: Frozen Multilingual-MiniLM + Balanced LR (`C=3.0`)** | 0.9149 | 0.9226 | 0.9231 | `0.009 ms` *(head)* | Kurang akurat pada query pendek domain spesifik (`"Pesan Flanel Oversize"`). |
 | **Model B: Slang-Norm + Word/Char TF-IDF + Calibrated LinearSVC (`balanced, C=0.5`)** | 0.8984 | 0.9020 | 0.9038 | `0.443 ms` | Disimpan sebagai model cadangan ringan/offline (`intent_fast_model.joblib`). |
-| **Model A: Baseline Raw TF-IDF + LogisticRegression** | 0.7578 | 0.7693 | 0.7885 | `0.044 ms` | Tanpa normalisasi slang & tanpa `class_weight='balanced'`; lemah pada slang & kelas minoritas. |
+| **Model A: Baseline Raw TF-IDF + LogisticRegression** | 0.7578 | 0.7693 | 0.7885 | `0.044 ms` | Tanpa normalisasi slang & tanpa `class_weight='balanced'`. |
 
-- **Alasan Pemilihan Model C:** Memberikan **Macro F1 tertinggi (`0.9149`)** dan **Accuracy (`92.31%`)**, meningkat `+0.1571` Macro F1 dibanding baseline Model A, serta tetap tangguh terhadap variasi kalimat slang yang tidak persis sama dengan kata di data latih.
 - **Klasifikasi User Type (`Owner` vs `Customer`):** `TfidfVectorizer` (word + char_wb) + `LogisticRegression (class_weight='balanced', C=3.0)` mencapai **Macro F1 = `0.9392`** dan **Accuracy = `0.9808`**.
 
 ---
@@ -78,7 +90,8 @@ Dijalankan via [`scripts/test_guardrails.py`](./scripts/test_guardrails.py) (`ar
 
 ## 5. Sumber Data, API, Model, & Pustaka yang Digunakan
 
-- **Embedding Model:** [`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2)
+- **Intent Classifier (Fine-Tuned Production):** [`indolem/indobertweet-base-uncased`](https://huggingface.co/indolem/indobertweet-base-uncased) (dibandingkan dengan [`indobenchmark/indobert-base-p1`](https://huggingface.co/indobenchmark/indobert-base-p1) dan [`cahya/distilbert-base-indonesian`](https://huggingface.co/cahya/distilbert-base-indonesian))
+- **Embedding Model (RAG):** [`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2)
 - **Proprietary Generative AI API:** Google Gemini API (`gemini-2.5-flash` via REST `generativelanguage.googleapis.com`)
 - **Local Open-Source LLM Fallback:** Ollama / OpenAI-compatible local server (mis. `qwen2.5:3b`) saat Gemini terkena `HTTP 429` / timeout
 - **Vector Database:** `faiss-cpu` (indeks persisten + metadata JSON katalog tersinkron)
@@ -93,13 +106,14 @@ Dijalankan via [`scripts/test_guardrails.py`](./scripts/test_guardrails.py) (`ar
 ### Lokal (Virtualenv)
 ```bash
 cd ai-service
-./.venv/bin/python scripts/train_intent.py       # latih & bandingkan model
-./.venv/bin/python scripts/test_guardrails.py    # uji 12 prompt OOT
-./.venv/bin/pytest tests/test_ai_service.py -v   # jalankan unit/integration tests
-./.venv/bin/uvicorn app.main:app --reload --port 8000
+./.venv/bin/python scripts/benchmark_finetune.py  # fine-tune & benchmark Transformer Indonesia
+./.venv/bin/python scripts/train_intent.py        # latih baseline klasik & user-type classifier
+./.venv/bin/python scripts/test_guardrails.py     # uji 12 prompt OOT
+./.venv/bin/pytest tests/test_ai_service.py -v    # jalankan unit/integration tests
+./.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
-- **Gradio Web UI (Bahasa Indonesia):** `http://localhost:8000/`
-- **Swagger UI Interaktif:** `http://localhost:8000/docs`
+- **Gradio Web UI (Bahasa Indonesia):** `http://127.0.0.1:8000/`
+- **Swagger UI Interaktif:** `http://127.0.0.1:8000/docs`
 - **Telegram Polling Lokal (tanpa HTTPS webhook):** `./.venv/bin/python scripts/run_telegram_polling.py`
 
 ### Docker Compose (dari root repositori)
@@ -107,6 +121,15 @@ cd ai-service
 cp .env.example .env
 docker compose up --build
 ```
+
+### Deployment ke Hugging Face Spaces
+1. Buat Space baru di Hugging Face dengan SDK **`Docker`** (`app_port: 7860`).
+2. Push isi folder `ai-service/` ke repository Space (file `.safetensors` tidak di-commit ke GitHub; unggah folder `artifacts/candidates/indobertweet-base-uncased` ke Hugging Face Model Repo Anda).
+3. Tambahkan **Repository Secrets** di Space Settings:
+   - `INTENT_HF_REPO_ID` (mis. `username/royalstore-indobertweet-intent` agar Space otomatis memuat checkpoint fine-tuned)
+   - `GEMINI_API_KEY`, `LOCAL_LLM_BASE_URL`, `LOCAL_LLM_MODEL` (opsional)
+   - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_COMPLAINT_CHAT_ID` (opsional)
+   - `AI_SYNC_API_KEY` (opsional)
 
 ---
 

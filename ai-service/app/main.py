@@ -69,6 +69,9 @@ def create_app(
     intent_service = IntentClassifierService(
         artifacts_dir=cfg.artifacts_dir,
         allow_transformer=cfg.use_transformer_embeddings,
+        intent_finetuned_dir=cfg.intent_finetuned_dir,
+        intent_hf_repo_id=cfg.intent_hf_repo_id,
+        intent_apply_slang_norm=cfg.intent_apply_slang_norm,
     )
     rag_store = MultimodalCatalogRAGStore(
         vector_store_dir=cfg.vector_store_dir,
