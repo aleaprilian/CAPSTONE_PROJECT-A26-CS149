@@ -73,6 +73,7 @@ class RoyalStoreChatPipeline:
         intent = prediction.intent
 
         matched_items: list[RetrievedProductItem] = []
+        recommended_items: list[RetrievedProductItem] = []
         provider_used = LLMProviderUsed.FALLBACK_RULE
         fallback_triggered = False
         fallback_reason: str | None = None
@@ -96,13 +97,40 @@ class RoyalStoreChatPipeline:
             )
 
         elif intent == IntentLabel.INFO_PEMESANAN:
-            reply = ORDER_INFO_REPLY
+            gen = await self.llm_service.generate_conversational_reply(
+                intent_label=intent.value,
+                user_message=message,
+                facts=ORDER_INFO_REPLY,
+                fallback_text=ORDER_INFO_REPLY,
+            )
+            reply = gen.text
+            provider_used = gen.provider_used
+            fallback_triggered = gen.fallback_triggered
+            fallback_reason = gen.fallback_reason
 
         elif intent == IntentLabel.INFO_TOKO:
-            reply = STORE_INFO_REPLY
+            gen = await self.llm_service.generate_conversational_reply(
+                intent_label=intent.value,
+                user_message=message,
+                facts=STORE_INFO_REPLY,
+                fallback_text=STORE_INFO_REPLY,
+            )
+            reply = gen.text
+            provider_used = gen.provider_used
+            fallback_triggered = gen.fallback_triggered
+            fallback_reason = gen.fallback_reason
 
         elif intent == IntentLabel.SAPAAN_UMUM:
-            reply = GREETING_REPLY
+            gen = await self.llm_service.generate_conversational_reply(
+                intent_label=intent.value,
+                user_message=message,
+                facts=GREETING_REPLY,
+                fallback_text=GREETING_REPLY,
+            )
+            reply = gen.text
+            provider_used = gen.provider_used
+            fallback_triggered = gen.fallback_triggered
+            fallback_reason = gen.fallback_reason
 
         elif intent == IntentLabel.PERMINTAAN_OWNER:
             reply = self._build_owner_stock_summary()
@@ -113,6 +141,10 @@ class RoyalStoreChatPipeline:
                 image=pil_img,
                 top_k=5,
             )
+            raw_alternatives: list[dict[str, Any]] = []
+            if raw_matches and int(raw_matches[0]["stok_pcs"]) <= 0:
+                raw_alternatives = self.rag_store.find_stock_alternatives(raw_matches[0], max_alternatives=3)
+
             matched_items = [
                 RetrievedProductItem(
                     product_id=p["id"],
@@ -127,9 +159,25 @@ class RoyalStoreChatPipeline:
                 )
                 for p in raw_matches
             ]
+            recommended_items = [
+                RetrievedProductItem(
+                    product_id=a["id"],
+                    nama_produk=a["nama_produk"],
+                    nama_kategori=a["nama_kategori"],
+                    warna=a["warna"],
+                    ukuran=a["ukuran"],
+                    stok_pcs=a["stok_pcs"],
+                    status_stok=a["status_stok"],
+                    foto_url=a.get("foto_url"),
+                    score=a["score"],
+                    recommendation_reason=a.get("recommendation_reason"),
+                )
+                for a in raw_alternatives
+            ]
             gen = await self.llm_service.generate_catalog_reply(
                 user_message=message,
                 products=raw_matches,
+                alternatives=raw_alternatives,
                 image_hints=image_hints,
                 image_base64=image_base64,
             )
@@ -158,5 +206,6 @@ class RoyalStoreChatPipeline:
             fallback_reason=fallback_reason,
             complaint_forwarded=complaint_forwarded,
             matched_products=matched_items,
+            recommended_alternatives=recommended_items,
         )
 

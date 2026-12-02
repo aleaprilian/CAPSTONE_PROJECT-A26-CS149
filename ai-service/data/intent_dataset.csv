@@ -259,3 +259,15 @@ text,intent,user_type
 "berapa kurs mata uang euro dan yen hari ini?",oot,Customer
 "pergerakan indeks saham ihsg hari ini gimana?",oot,Customer
 "berita politik terkini di indonesia hari ini apa ya?",oot,Customer
+"mau pesan kemeja kotak biru tua uk M",tanya_produk,Customer
+"order jaket denim vintage ukuran L satu pcs",tanya_produk,Customer
+"mau beli blouse satin putih size L kak",tanya_produk,Customer
+"keep dress polos midi hitam uk S dong min",tanya_produk,Customer
+"flanel oversize merah kotak masih ada gak?",tanya_produk,Customer
+"pesan blouse peplum kerah warna krem",tanya_produk,Customer
+"beli rok plisket cokelat muda S",tanya_produk,Customer
+"cari cardigan rajut abu2 all size",tanya_produk,Customer
+"kemeja flanel ukuran L ready kak?",tanya_produk,Customer
+"mau ambil blouse lengan balon putih L",tanya_produk,Customer
+"cek stok jaket denim vintage",tanya_produk,Customer
+"dress floral midi size M ada?",tanya_produk,Customer

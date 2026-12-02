@@ -30,6 +30,17 @@ _COLOR_PALETTE_RGB: dict[str, tuple[int, int, int]] = {
     "Hijau": (62, 118, 78),
 }
 
+# Pemetaan kategori fashion sejenis untuk rekomendasi saat stok utama habis
+RELATED_FASHION_CATEGORIES: dict[str, list[str]] = {
+    "Blouse": ["Kemeja", "Cardigan"],
+    "Kemeja": ["Blouse", "Jaket"],
+    "Cardigan": ["Jaket", "Blouse"],
+    "Jaket": ["Cardigan", "Kemeja"],
+    "Dress": ["Rok", "Blouse"],
+    "Rok": ["Dress", "Celana"],
+    "Celana": ["Rok"],
+}
+
 
 def compute_stock_status(stok_pcs: int, batas_menipis: int = 3) -> str:
     if stok_pcs <= 0:
@@ -302,4 +313,51 @@ class MultimodalCatalogRAGStore:
 
             results.sort(key=lambda x: x[0], reverse=True)
             return [item for _, item in results], image_hints
+
+    def find_stock_alternatives(
+        self,
+        target_product: dict[str, Any],
+        max_alternatives: int = 3,
+    ) -> list[dict[str, Any]]:
+        """Mencari alternatif tersedia saat produk target habis (prioritas: tipe & ukuran sama beda warna -> tipe sama -> fashion sejenis)."""
+        with self._lock:
+            target_id = int(target_product["id"])
+            target_cat = target_product["nama_kategori"]
+            target_size = target_product["ukuran"]
+            target_color = target_product["warna"]
+            target_name = target_product["nama_produk"]
+            related_cats = set(RELATED_FASHION_CATEGORIES.get(target_cat, []))
+
+            candidates: list[tuple[float, dict[str, Any]]] = []
+            for pid, raw in self._catalog.items():
+                if pid == target_id or int(raw.get("stok_pcs", 0)) <= 0:
+                    continue
+
+                item = dict(raw)
+                same_cat = item["nama_kategori"] == target_cat
+                same_size = item["ukuran"] == target_size or item["ukuran"] == "Semua Ukuran" or target_size == "Semua Ukuran"
+                diff_color = item["warna"].lower() != target_color.lower()
+                same_name_base = item["nama_produk"].lower() == target_name.lower()
+
+                if same_cat and same_size:
+                    score = 0.95 if (same_name_base and diff_color) else (0.90 if diff_color else 0.85)
+                    reason = "Tipe & ukuran sama, beda warna" if diff_color else "Tipe & ukuran sama yang tersedia"
+                elif same_cat:
+                    score = 0.78 if same_name_base else 0.72
+                    reason = "Kategori sama, ukuran berbeda tersedia"
+                elif item["nama_kategori"] in related_cats and same_size:
+                    score = 0.65
+                    reason = f"Fashion sejenis ({item['nama_kategori']}) ukuran cocok"
+                elif item["nama_kategori"] in related_cats:
+                    score = 0.55
+                    reason = f"Fashion sejenis ({item['nama_kategori']}) tersedia"
+                else:
+                    continue
+
+                item["score"] = round(score, 4)
+                item["recommendation_reason"] = reason
+                candidates.append((score, item))
+
+            candidates.sort(key=lambda x: (x[0], int(x[1]["stok_pcs"])), reverse=True)
+            return [item for _, item in candidates[:max_alternatives]]
 

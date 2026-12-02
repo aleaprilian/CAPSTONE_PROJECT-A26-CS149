@@ -148,6 +148,7 @@ class RetrievedProductItem(BaseModel):
     status_stok: Literal["Habis", "Menipis", "Tersedia"]
     foto_url: str | None = None
     score: float = Field(..., ge=0.0, le=1.0)
+    recommendation_reason: str | None = None
 
 
 class RagChatData(BaseModel):
@@ -160,6 +161,7 @@ class RagChatData(BaseModel):
     fallback_reason: str | None = None
     complaint_forwarded: bool = False
     matched_products: list[RetrievedProductItem] = Field(default_factory=list)
+    recommended_alternatives: list[RetrievedProductItem] = Field(default_factory=list)
 
 
 class RagChatResponse(BaseModel):

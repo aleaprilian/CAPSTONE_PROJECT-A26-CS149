@@ -6,4 +6,5 @@ data/vector_store/
 .env
 .env.*
 !.env.example
-
+artifacts/candidates/
+*.safetensors

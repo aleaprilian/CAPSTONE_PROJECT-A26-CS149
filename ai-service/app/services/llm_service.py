@@ -9,6 +9,7 @@ import httpx
 
 from app.config import Settings
 from app.schemas import LLMProviderUsed, NarrativePoint, RestockForecastInput
+from app.services.store_knowledge import ORDER_INFO_REPLY
 
 
 class LLMError(Exception):
@@ -36,9 +37,19 @@ STORE_GUARDRAIL_SYSTEM_PROMPT = (
 )
 
 CATALOG_CHAT_SYSTEM_PROMPT = (
-    "Kamu adalah asisten katalog **Royal Thrift Store**. Jawab dalam Bahasa Indonesia yang ramah dan ringkas (maksimal 5 baris/poin). "
-    "Gunakan HANYA data produk dan jumlah `stok_pcs` yang diberikan pada konteks. "
-    "Jangan pernah mengarang produk, jangan mengubah angka stok, dan jangan menyebutkan harga atau keuntungan."
+    "Kamu adalah operator admin manusia yang ramah di **Royal Thrift Store**. "
+    "Jawab dalam Bahasa Indonesia yang luwes, hangat, tidak kaku, dan terasa seperti chat admin sungguhan (maksimal 6 baris). "
+    "ATURAN WAJIB:\n"
+    "1. Gunakan HANYA data produk, angka `stok_pcs`, dan rekomendasi alternatif yang diberikan pada konteks — jangan mengarang produk atau angka stok.\n"
+    "2. JANGAN pernah menyebut atau mengarang harga, modal, diskon, atau margin keuntungan.\n"
+    "3. Jika produk yang dicari stoknya 0 pcs (Habis), sampaikan dengan sopan bahwa item tersebut habis lalu tawarkan alternatif tersedia (tipe/ukuran sama beda warna atau fashion sejenis) yang ada di konteks.\n"
+    "4. Jika produk tersedia (stok > 0), jelaskan stoknya lalu sertakan info pemesanan secara jelas (WhatsApp +62 852-7196-8290, DM Instagram, atau langsung ke Toko Offline)."
+)
+
+OPERATOR_CONVERSATION_SYSTEM_PROMPT = (
+    "Kamu adalah operator admin manusia yang ramah dan membantu di **Royal Thrift Store**. "
+    "Jawab dalam Bahasa Indonesia yang luwes, hangat, dan tidak kaku seperti bot, namun tetap berpegang HANYA pada fakta toko di konteks. "
+    "DILARANG keras mengarang atau menyebut harga/keuntungan."
 )
 
 RESTOCK_NARRATIVE_SYSTEM_PROMPT = (
@@ -236,48 +247,20 @@ class LLMOrchestrator:
                 fallback_reason=combined_reason,
             )
 
-    async def generate_catalog_reply(
+    async def _generate_with_llm_chain(
         self,
-        user_message: str,
-        products: list[dict[str, Any]],
-        image_hints: dict[str, str] | None = None,
+        prompt: str,
+        system_instruction: str,
+        fallback_text: str,
         image_base64: str | None = None,
     ) -> LLMGenerationResult:
-        if not products:
-            return LLMGenerationResult(
-                text=(
-                    "Maaf Kak, saat ini belum ada produk yang cocok di katalog kami. "
-                    "Boleh sebutkan kategori (Blouse, Cardigan, Kemeja, Dress, Jaket, Rok, Celana) "
-                    "atau ukuran (`S`, `M`, `L`, `XL`, `Semua Ukuran`) yang Kakak cari?"
-                ),
-                provider_used=LLMProviderUsed.FALLBACK_RULE,
-                fallback_triggered=False,
-            )
-
-        lines = []
-        for p in products:
-            lines.append(
-                f"- {p['nama_produk']} | Kategori: {p['nama_kategori']} | Warna: {p['warna']} "
-                f"| Ukuran: {p['ukuran']} | Stok: {p['stok_pcs']} pcs ({p['status_stok']})"
-            )
-        catalog_context = "\n".join(lines)
-        hint_note = ""
-        if image_hints:
-            hint_note = (
-                f"\nPetunjuk gambar unggahan pengguna: perkiraan kategori={image_hints['detected_category']}, "
-                f"warna dominan={image_hints['detected_color']}."
-            )
-
-        prompt = (
-            f"Pertanyaan pelanggan: \"{user_message}\"{hint_note}\n\n"
-            f"Data stok katalog tersinkron saat ini:\n{catalog_context}\n\n"
-            "Berikan jawaban ramah dalam Bahasa Indonesia dengan mencantumkan produk paling relevan dan jumlah stok tepatnya."
-        )
-
+        """Coba Gemini (jika key terisi) -> fallback ke Local LLM -> fallback rule deterministik."""
         fallback_reason: str | None = None
-        if self.settings.gemini_api_key.strip():
+        gemini_attempted = bool(self.settings.gemini_api_key.strip())
+
+        if gemini_attempted:
             try:
-                text = await self.call_gemini(prompt, CATALOG_CHAT_SYSTEM_PROMPT, image_base64=image_base64)
+                text = await self.call_gemini(prompt, system_instruction, image_base64=image_base64)
                 return LLMGenerationResult(
                     text=text,
                     provider_used=LLMProviderUsed.GEMINI_PROPRIETARY,
@@ -286,39 +269,156 @@ class LLMOrchestrator:
             except LLMError as exc:
                 fallback_reason = str(exc)
 
+        if self.settings.local_llm_base_url.strip():
             try:
-                text = await self.call_local_llm(prompt, CATALOG_CHAT_SYSTEM_PROMPT)
+                text = await self.call_local_llm(prompt, system_instruction)
                 return LLMGenerationResult(
                     text=text,
                     provider_used=LLMProviderUsed.LOCAL_MODEL,
-                    fallback_triggered=True,
+                    fallback_triggered=gemini_attempted,
                     fallback_reason=fallback_reason,
                 )
             except LLMError as local_exc:
-                fallback_reason = f"{fallback_reason}; Local LLM: {local_exc}"
+                fallback_reason = f"{fallback_reason}; Local LLM: {local_exc}" if fallback_reason else f"Local LLM: {local_exc}"
 
-        # Deterministic Bahasa Indonesia formatter berbasis data sinkron
-        formatted_items = []
-        for p in products[:3]:
-            formatted_items.append(
-                f"• **{p['nama_produk']}** ({p['nama_kategori']}, warna {p['warna']}, ukuran {p['ukuran']}) — "
-                f"stok **{p['stok_pcs']} pcs** (*{p['status_stok']}*)"
-            )
-        prefix = (
-            f"Dari gambar yang Kakak kirim (perkiraan {image_hints['detected_category']} warna {image_hints['detected_color']}), "
-            if image_hints
-            else "Halo Kak! "
-        )
-        reply = (
-            f"{prefix}berikut produk yang paling cocok dari katalog **Royal Thrift Store**:\n"
-            + "\n".join(formatted_items)
-            + "\nJika ingin memesan, Kakak bisa sebutkan nama produk, warna, dan ukurannya ya!"
-        )
         return LLMGenerationResult(
-            text=reply,
+            text=fallback_text,
             provider_used=LLMProviderUsed.FALLBACK_RULE,
             fallback_triggered=bool(fallback_reason),
             fallback_reason=fallback_reason,
+        )
+
+    async def generate_conversational_reply(
+        self,
+        intent_label: str,
+        user_message: str,
+        facts: str,
+        fallback_text: str,
+    ) -> LLMGenerationResult:
+        prompt = (
+            f"Intent terdeteksi: {intent_label}\n"
+            f"Pesan pelanggan: \"{user_message}\"\n\n"
+            f"Fakta resmi toko yang wajib dijadikan acuan:\n{facts}\n\n"
+            "Balas dengan gaya bahasa operator toko yang ramah, alami, dan ringkas dalam Bahasa Indonesia."
+        )
+        return await self._generate_with_llm_chain(
+            prompt=prompt,
+            system_instruction=OPERATOR_CONVERSATION_SYSTEM_PROMPT,
+            fallback_text=fallback_text,
+        )
+
+    async def generate_catalog_reply(
+        self,
+        user_message: str,
+        products: list[dict[str, Any]],
+        alternatives: list[dict[str, Any]] | None = None,
+        image_hints: dict[str, str] | None = None,
+        image_base64: str | None = None,
+    ) -> LLMGenerationResult:
+        alternatives = alternatives or []
+        if not products:
+            fallback_empty = (
+                "Halo Kak! Maaf banget, di katalog kami belum ketemu item yang pas sama pencarian Kakak. "
+                "Boleh infoin kategori (Blouse, Cardigan, Kemeja, Dress, Jaket, Rok, Celana) "
+                "atau ukuran (`S`, `M`, `L`, `XL`, `Semua Ukuran`) yang lagi dicari biar aku bantu cek ya?"
+            )
+            return LLMGenerationResult(
+                text=fallback_empty,
+                provider_used=LLMProviderUsed.FALLBACK_RULE,
+                fallback_triggered=False,
+            )
+
+        primary = products[0]
+        primary_out_of_stock = int(primary["stok_pcs"]) <= 0
+
+        lines = [
+            f"- {p['nama_produk']} | Kategori: {p['nama_kategori']} | Warna: {p['warna']} "
+            f"| Ukuran: {p['ukuran']} | Stok: {p['stok_pcs']} pcs ({p['status_stok']})"
+            for p in products
+        ]
+        catalog_context = "\n".join(lines)
+
+        alt_context = ""
+        if alternatives:
+            alt_lines = [
+                f"- {a['nama_produk']} | Kategori: {a['nama_kategori']} | Warna: {a['warna']} "
+                f"| Ukuran: {a['ukuran']} | Stok: {a['stok_pcs']} pcs ({a['status_stok']}) "
+                f"[Alasan: {a.get('recommendation_reason', 'Alternatif tersedia')}]"
+                for a in alternatives
+            ]
+            alt_context = "\n\nRekomendasi alternatif tersedia (karena item utama habis):\n" + "\n".join(alt_lines)
+
+        hint_note = ""
+        if image_hints:
+            hint_note = (
+                f"\nPetunjuk gambar unggahan pengguna: perkiraan kategori={image_hints['detected_category']}, "
+                f"warna dominan={image_hints['detected_color']}."
+            )
+
+        stock_instruction = (
+            "STATUS UTAMA: Produk yang paling sesuai sedang HABIS (0 pcs). "
+            "Sampaikan dengan sopan bahwa stoknya habis, lalu rekomendasikan alternatif tersedia di atas beserta jumlah stoknya, dan sertakan info pemesanan jika berminat."
+            if primary_out_of_stock
+            else "STATUS UTAMA: Produk TERSEDIA/MENIPIS (stok > 0). "
+            "Sebutkan detail produk & jumlah stok tepatnya, lalu jelaskan cara pemesanan (info_pemesanan) dengan jelas."
+        )
+
+        prompt = (
+            f"Pertanyaan pelanggan: \"{user_message}\"{hint_note}\n\n"
+            f"Data stok katalog tersinkron saat ini:\n{catalog_context}"
+            f"{alt_context}\n\n"
+            f"{stock_instruction}\n\n"
+            f"Info Pemesanan Resmi Toko:\n{ORDER_INFO_REPLY}"
+        )
+
+        # Deterministic fallback formatter yang tetap natural & mengikuti aturan stok-pertama
+        prefix = (
+            f"Dari foto yang Kakak kirim (perkiraan {image_hints['detected_category']} warna {image_hints['detected_color']}), "
+            if image_hints
+            else "Halo Kak! "
+        )
+        if primary_out_of_stock:
+            alt_bullets = "\n".join(
+                f"• **{a['nama_produk']}** ({a['nama_kategori']}, warna {a['warna']}, ukuran {a['ukuran']}) — "
+                f"stok **{a['stok_pcs']} pcs** (*{a['status_stok']}*, {a.get('recommendation_reason', 'Alternatif tersedia')})"
+                for a in alternatives[:3]
+            )
+            alt_section = (
+                f"\n\nSebagai gantinya, Kakak bisa cek pilihan yang masih tersedia berikut ini:\n{alt_bullets}"
+                if alt_bullets
+                else ""
+            )
+            order_tail = (
+                "\n\nKalau tertarik dengan salah satu alternatif di atas, Kakak bisa langsung pesan lewat "
+                "**WhatsApp** (`+62 852-7196-8290`), DM **Instagram**, atau datang ke **Toko Offline** dengan menyebutkan nama produk, warna, dan ukurannya ya!"
+                if alt_bullets
+                else ""
+            )
+            fallback_reply = (
+                f"{prefix}mohon maaf ya Kak, untuk **{primary['nama_produk']}** ({primary['warna']}, ukuran {primary['ukuran']}) "
+                f"saat ini stoknya sedang **Habis (0 pcs)**."
+                f"{alt_section}{order_tail}"
+            )
+        else:
+            in_stock_items = [p for p in products if int(p["stok_pcs"]) > 0][:3] or products[:3]
+            formatted_items = "\n".join(
+                f"• **{p['nama_produk']}** ({p['nama_kategori']}, warna {p['warna']}, ukuran {p['ukuran']}) — "
+                f"stok **{p['stok_pcs']} pcs** (*{p['status_stok']}*)"
+                for p in in_stock_items
+            )
+            fallback_reply = (
+                f"{prefix}kabar baik nih Kak, produk yang Kakak cari masih ada:\n{formatted_items}\n\n"
+                "**Cara Pemesanan:**\n"
+                "1. Langsung pesan lewat **WhatsApp** (`+62 852-7196-8290`), DM **Instagram** resmi kami, atau datang ke **Toko Offline**.\n"
+                "2. Cukup sebutkan **nama produk, warna, dan ukuran** biar admin segera amankan stoknya.\n"
+                "3. Bisa kirim ke dalam maupun luar kota seluruh Indonesia ya Kak!"
+            )
+
+        return await self._generate_with_llm_chain(
+            prompt=prompt,
+            system_instruction=CATALOG_CHAT_SYSTEM_PROMPT,
+            fallback_text=fallback_reply,
+            image_base64=image_base64,
         )
 
     async def generate_restock_narrative(

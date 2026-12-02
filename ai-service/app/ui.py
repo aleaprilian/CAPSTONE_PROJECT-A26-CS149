@@ -46,12 +46,49 @@ def create_gradio_interface(
         if res.fallback_reason:
             meta_info += f"\n\n*Catatan Fallback:* {res.fallback_reason}"
 
+        matched_rows = [
+            {
+                "product_id": m.product_id,
+                "nama_produk": m.nama_produk,
+                "nama_kategori": m.nama_kategori,
+                "warna": m.warna,
+                "ukuran": m.ukuran.value,
+                "stok_pcs": m.stok_pcs,
+                "status_stok": m.status_stok,
+                "score": m.score,
+                "keterangan": "Cocok Katalog",
+            }
+            for m in res.matched_products
+        ] + [
+            {
+                "product_id": a.product_id,
+                "nama_produk": a.nama_produk,
+                "nama_kategori": a.nama_kategori,
+                "warna": a.warna,
+                "ukuran": a.ukuran.value,
+                "stok_pcs": a.stok_pcs,
+                "status_stok": a.status_stok,
+                "score": a.score,
+                "keterangan": a.recommendation_reason or "Alternatif Tersedia",
+            }
+            for a in res.recommended_alternatives
+        ]
         matched_df = (
-            pd.DataFrame([m.model_dump() for m in res.matched_products])[
-                ["product_id", "nama_produk", "nama_kategori", "warna", "ukuran", "stok_pcs", "status_stok", "score"]
-            ]
-            if res.matched_products
-            else pd.DataFrame(columns=["product_id", "nama_produk", "nama_kategori", "warna", "ukuran", "stok_pcs", "status_stok", "score"])
+            pd.DataFrame(matched_rows)
+            if matched_rows
+            else pd.DataFrame(
+                columns=[
+                    "product_id",
+                    "nama_produk",
+                    "nama_kategori",
+                    "warna",
+                    "ukuran",
+                    "stok_pcs",
+                    "status_stok",
+                    "score",
+                    "keterangan",
+                ]
+            )
         )
         return history, "", None, meta_info, matched_df
 
