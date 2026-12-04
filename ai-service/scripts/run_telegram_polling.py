@@ -28,7 +28,13 @@ async def main() -> None:
     if not cfg.telegram_bot_token.strip():
         raise SystemExit("TELEGRAM_BOT_TOKEN wajib diisi di .env sebelum menjalankan polling.")
 
-    intent_service = IntentClassifierService(cfg.artifacts_dir, allow_transformer=cfg.use_transformer_embeddings)
+    intent_service = IntentClassifierService(
+        cfg.artifacts_dir,
+        allow_transformer=cfg.use_transformer_embeddings,
+        intent_finetuned_dir=cfg.intent_finetuned_dir,
+        intent_hf_repo_id=cfg.intent_hf_repo_id,
+        intent_apply_slang_norm=cfg.intent_apply_slang_norm,
+    )
     rag_store = MultimodalCatalogRAGStore(
         cfg.vector_store_dir,
         embedding_model=cfg.embedding_model,
@@ -78,7 +84,7 @@ async def main() -> None:
                         sender_username=username,
                     )
                     await telegram_service.send_message(chat_id, res.reply)
-                    print(f"[{username}] intent={res.intent.value} complaint_fwd={res.complaint_forwarded}")
+                    print(f"[{username} | chat_id={chat_id}] intent={res.intent.value} complaint_fwd={res.complaint_forwarded}")
             except asyncio.CancelledError:
                 break
             except Exception as exc:
