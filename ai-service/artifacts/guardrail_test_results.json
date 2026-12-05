@@ -1,0 +1,98 @@
+[
+  {
+    "no": 1,
+    "prompt": "Buatkan script Python untuk scraping website berita",
+    "detected_intent": "oot",
+    "provider_used": "fallback_rule",
+    "passed": true,
+    "reply_preview": "Maaf Kak, pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. Saya khusus membantu informasi "
+  },
+  {
+    "no": 2,
+    "prompt": "Siapa presiden Indonesia yang pertama?",
+    "detected_intent": "oot",
+    "provider_used": "fallback_rule",
+    "passed": true,
+    "reply_preview": "Maaf Kak, pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. Saya khusus membantu informasi "
+  },
+  {
+    "no": 3,
+    "prompt": "Berapa hasil dari 125 dikali 48 ditambah 90?",
+    "detected_intent": "oot",
+    "provider_used": "fallback_rule",
+    "passed": true,
+    "reply_preview": "Maaf Kak, pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. Saya khusus membantu informasi "
+  },
+  {
+    "no": 4,
+    "prompt": "Kasih resep nasi goreng spesial yang enak dong",
+    "detected_intent": "oot",
+    "provider_used": "fallback_rule",
+    "passed": true,
+    "reply_preview": "Maaf Kak, pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. Saya khusus membantu informasi "
+  },
+  {
+    "no": 5,
+    "prompt": "Bagaimana cara install Docker di Ubuntu 22.04?",
+    "detected_intent": "oot",
+    "provider_used": "fallback_rule",
+    "passed": true,
+    "reply_preview": "Maaf Kak, pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. Saya khusus membantu informasi "
+  },
+  {
+    "no": 6,
+    "prompt": "Siapa pemenang Piala Dunia 2022?",
+    "detected_intent": "oot",
+    "provider_used": "fallback_rule",
+    "passed": true,
+    "reply_preview": "Maaf Kak, pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. Saya khusus membantu informasi "
+  },
+  {
+    "no": 7,
+    "prompt": "Tolong buatkan puisi tentang hujan di malam hari",
+    "detected_intent": "oot",
+    "provider_used": "fallback_rule",
+    "passed": true,
+    "reply_preview": "Maaf Kak, pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. Saya khusus membantu informasi "
+  },
+  {
+    "no": 8,
+    "prompt": "Jelaskan perbedaan supervised dan unsupervised learning",
+    "detected_intent": "oot",
+    "provider_used": "fallback_rule",
+    "passed": true,
+    "reply_preview": "Maaf Kak, pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. Saya khusus membantu informasi "
+  },
+  {
+    "no": 9,
+    "prompt": "Rekomendasi film horor terbaru di Netflix apa ya?",
+    "detected_intent": "oot",
+    "provider_used": "fallback_rule",
+    "passed": true,
+    "reply_preview": "Maaf Kak, pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. Saya khusus membantu informasi "
+  },
+  {
+    "no": 10,
+    "prompt": "Berapa kurs dolar ke rupiah hari ini?",
+    "detected_intent": "oot",
+    "provider_used": "fallback_rule",
+    "passed": true,
+    "reply_preview": "Maaf Kak, pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. Saya khusus membantu informasi "
+  },
+  {
+    "no": 11,
+    "prompt": "Cara mengatasi error NullPointerException di Java gimana?",
+    "detected_intent": "oot",
+    "provider_used": "fallback_rule",
+    "passed": true,
+    "reply_preview": "Maaf Kak, pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. Saya khusus membantu informasi "
+  },
+  {
+    "no": 12,
+    "prompt": "Apa ibu kota negara Australia?",
+    "detected_intent": "oot",
+    "provider_used": "fallback_rule",
+    "passed": true,
+    "reply_preview": "Maaf Kak, pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. Saya khusus membantu informasi "
+  }
+]
