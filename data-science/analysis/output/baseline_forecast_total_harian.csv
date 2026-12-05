@@ -1,0 +1,4 @@
+,MAE,RMSE,MAE_relatif_%
+Seasonal naive (hari yang sama minggu lalu),4.976,6.155,47.608
+Rata-rata 28 hari terakhir,4.333,5.298,41.458
+Rata-rata hari-yang-sama 8 minggu terakhir,3.622,4.441,34.653
