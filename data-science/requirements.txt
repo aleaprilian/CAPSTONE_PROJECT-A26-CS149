@@ -1,0 +1,10 @@
+# Versi yang dipakai saat pengembangan (Python 3.13). Rentang minimum cukup untuk menjalankan ulang.
+numpy>=2.0
+pandas>=2.2
+scipy>=1.13
+statsmodels>=0.14
+scikit-learn>=1.5
+matplotlib>=3.8
+nbformat>=5.10
+nbconvert>=7.16
+ipykernel>=6.29

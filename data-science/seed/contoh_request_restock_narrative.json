@@ -1,0 +1,17 @@
+{
+  "periode_label": "CONTOH-2026-W49",
+  "prefer_local_llm": false,
+  "items": [
+    {
+      "product_id": 212,
+      "nama_produk": "Jaket Denim",
+      "nama_kategori": "Jaket",
+      "warna": "Multicolor",
+      "ukuran": "S",
+      "stok_pcs": 0,
+      "prediksi_7_hari": 1,
+      "saran_tambah_pcs": 1,
+      "prioritas": "Tinggi"
+    }
+  ]
+}

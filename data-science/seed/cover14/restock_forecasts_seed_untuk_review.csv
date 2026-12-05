@@ -1,0 +1,83 @@
+product_id,prediksi_7_hari,saran_tambah_pcs,prioritas,kategori,ukuran,mae,rmse,nama_produk,warna,stok_pcs
+20,1,0,Sedang,Blouse,M,1.02,1.43,Blouse Puff Sleeve,Putih,2
+22,1,0,Sedang,Blouse,M,1.02,1.43,Blouse Lengan Balon,Hitam,1
+81,1,0,Sedang,Cardigan,L,1.02,1.43,Cardigan Oversize,Hijau,0
+90,1,0,Sedang,Kemeja,S,1.02,1.43,Kemeja Linen,Hitam,0
+96,1,0,Sedang,Kemeja,S,1.02,1.43,Kemeja Flanel Tartan,Abu-abu,0
+121,1,0,Sedang,Kemeja,M,1.02,1.43,Kemeja Polos,Putih,0
+141,1,0,Sedang,Dress,S,1.02,1.43,Dress Polos,Putih,1
+177,1,0,Sedang,Dress,L,1.02,1.43,Dress A-Line,Pink,3
+189,1,0,Sedang,Dress,XL,1.02,1.43,Dress Polos,Hitam,2
+212,1,1,Tinggi,Jaket,S,1.02,1.43,Jaket Denim,Multicolor,0
+219,1,0,Sedang,Jaket,M,1.02,1.43,Blazer Oversize,Hitam,0
+271,1,0,Sedang,Rok,M,1.02,1.43,Rok Mini,Krem,0
+278,1,0,Sedang,Rok,M,1.02,1.43,Rok Layer,Abu-abu,0
+299,1,0,Sedang,Celana,S,1.02,1.43,Celana Wide Leg,Hitam,0
+305,1,0,Sedang,Celana,M,1.02,1.43,Jeans Straight,Biru,2
+307,1,0,Sedang,Celana,M,1.02,1.43,Jeans Wide Leg,Biru,1
+317,1,0,Sedang,Celana,M,1.02,1.43,Jeans Baggy,Biru,1
+318,1,0,Sedang,Celana,M,1.02,1.43,Jeans Highwaist,Biru,4
+319,1,0,Sedang,Celana,M,1.02,1.43,Celana Pendek Chino,Merah,0
+333,1,0,Sedang,Celana,L,1.02,1.43,Jeans Straight,Navy,0
+357,1,0,Sedang,Celana,Semua Ukuran,1.02,1.43,Jeans Mom Fit,Biru,0
+361,1,0,Sedang,Celana,Semua Ukuran,1.02,1.43,Jeans Highwaist,Biru,0
+366,1,0,Sedang,Blouse,L,1.02,1.43,Blouse Lengan Balon,Hijau,1
+394,1,0,Sedang,Dress,S,1.02,1.43,Dress Kotak,Hitam,3
+398,1,0,Sedang,Dress,L,1.02,1.43,Dress Rajut,Hitam,2
+425,1,0,Sedang,Jaket,M,1.02,1.43,Bomber Jacket,Hitam,1
+429,1,0,Sedang,Celana,S,1.02,1.43,Jeans Wide Leg,Biru,1
+442,1,0,Sedang,Kemeja,XL,1.02,1.43,Kemeja Kotak-kotak,Abu-abu,3
+463,1,0,Sedang,Blouse,S,1.02,1.43,Blouse Puff Sleeve,Coklat,1
+494,1,0,Sedang,Blouse,S,1.02,1.43,Blouse Floral,Merah,0
+495,1,1,Sedang,Cardigan,S,1.02,1.43,Cardigan Oversize,Putih,0
+515,1,1,Sedang,Celana,L,1.02,1.43,Celana Wide Leg,Krem,0
+542,1,1,Sedang,Celana,L,1.02,1.43,Jeans Baggy,Biru,0
+563,1,0,Sedang,Kemeja,XL,1.02,1.43,Kemeja Flanel Kotak,Biru,0
+592,1,0,Sedang,Dress,L,1.02,1.43,Dress Polos,Hitam,4
+601,1,0,Sedang,Celana,S,1.02,1.43,Celana Pendek Chino,Hitam,0
+621,1,0,Sedang,Dress,M,1.02,1.43,Dress Rajut,Multicolor,0
+638,1,0,Sedang,Blouse,XL,1.02,1.43,Blouse Puff Sleeve,Hitam,3
+646,1,0,Sedang,Kemeja,M,1.02,1.43,Kemeja Oxford,Krem,0
+685,1,0,Sedang,Kemeja,M,1.02,1.43,Kemeja Linen,Putih,1
+686,1,0,Sedang,Kemeja,L,1.02,1.43,Kemeja Flanel Tartan,Hitam,1
+708,1,1,Sedang,Celana,L,1.02,1.43,Jeans Highwaist,Navy,0
+727,1,0,Sedang,Dress,L,1.02,1.43,Dress Midi Floral,Krem,0
+785,1,0,Sedang,Dress,M,1.02,1.43,Dress Denim,Abu-abu,0
+865,1,0,Sedang,Cardigan,M,1.02,1.43,Cardigan Rajut,Hitam,3
+867,1,0,Sedang,Cardigan,M,1.02,1.43,Cardigan Oversize,Hitam,0
+875,1,1,Tinggi,Jaket,S,1.02,1.43,Blazer Oversize,Hitam,0
+912,1,0,Sedang,Blouse,M,1.02,1.43,Blouse Floral,Hitam,2
+962,0,1,Kritis,Cardigan,Semua Ukuran,1.02,1.43,Cardigan Rajut,Hijau,0
+982,1,0,Sedang,Cardigan,L,1.02,1.43,Cardigan Crop,Hitam,2
+991,1,0,Sedang,Dress,Semua Ukuran,1.02,1.43,Dress Rajut,Abu-abu,1
+1028,1,0,Sedang,Dress,M,1.02,1.43,Dress Polos,Biru,0
+1050,1,0,Sedang,Dress,S,1.02,1.43,Dress Rajut,Biru,2
+1087,1,0,Sedang,Blouse,L,1.02,1.43,Blouse Peplum Kerah,Putih,1
+1095,1,0,Sedang,Kemeja,L,1.02,1.43,Kemeja Flanel Tartan,Hijau,1
+1118,1,0,Sedang,Kemeja,L,1.02,1.43,Kemeja Stripe,Abu-abu,0
+1129,1,0,Sedang,Jaket,L,1.02,1.43,Jaket Denim,Biru,1
+1136,1,0,Sedang,Celana,S,1.02,1.43,Celana Pendek Katun,Putih,0
+1211,1,0,Sedang,Jaket,L,1.02,1.43,Jaket Parasut,Biru,0
+1224,1,0,Sedang,Rok,S,1.02,1.43,Rok Mini,Biru,0
+1235,1,0,Sedang,Kemeja,M,1.02,1.43,Kemeja Flanel Kotak,Abu-abu,4
+1297,1,0,Sedang,Kemeja,L,1.02,1.43,Kemeja Oxford,Multicolor,1
+1308,1,0,Sedang,Dress,S,1.02,1.43,Dress Midi Floral,Putih,0
+1326,1,0,Sedang,Blouse,L,1.02,1.43,Blouse Floral,Putih,0
+1336,1,1,Sedang,Celana,L,1.02,1.43,Celana Pendek Chino,Merah,0
+1526,1,0,Sedang,Kemeja,S,1.02,1.43,Kemeja Flanel Kotak,Abu-abu,0
+1578,1,1,Sedang,Celana,L,1.02,1.43,Kulot Polos,Putih,1
+1605,1,1,Sedang,Celana,L,1.02,1.43,Celana Pendek Katun,Krem,2
+1624,1,0,Sedang,Jaket,Semua Ukuran,1.02,1.43,Jaket Parasut,Biru,1
+1694,1,0,Sedang,Celana,S,1.02,1.43,Celana Pendek Chino,Abu-abu,0
+1703,1,0,Sedang,Kemeja,S,1.02,1.43,Kemeja Polos,Putih,0
+1792,1,0,Sedang,Rok,L,1.02,1.43,Rok Denim,Multicolor,0
+1820,1,0,Sedang,Celana,M,1.02,1.43,Hot Pants Denim,Coklat,0
+1841,1,0,Sedang,Jaket,M,1.02,1.43,Varsity Jacket,Abu-abu,1
+1853,1,0,Sedang,Kemeja,M,1.02,1.43,Kemeja Flanel Tartan,Navy,0
+1860,1,0,Sedang,Jaket,L,1.02,1.43,Varsity Jacket,Abu-abu,1
+1862,1,0,Sedang,Jaket,XL,1.02,1.43,Jaket Denim,Merah,0
+1864,1,1,Sedang,Celana,XL,1.02,1.43,Jeans Straight,Biru,0
+1868,1,0,Sedang,Cardigan,XL,1.02,1.43,Cardigan Oversize,Navy,0
+1874,1,0,Sedang,Celana,XL,1.02,1.43,Hot Pants Denim,Coklat,0
+1878,1,1,Sedang,Kemeja,Semua Ukuran,1.02,1.43,Kemeja Flanel Tartan,Abu-abu,0
+1934,1,0,Sedang,Rok,L,1.02,1.43,Rok Mini,Krem,2
