@@ -1,4 +1,4 @@
-import { STATUS_STOK, getStatusStok } from '../utils/stock.js';
+import { STATUS_STOK, getStatusStok } from '../../utils/stock.js';
 
 const tampilan = {
   [STATUS_STOK.HABIS]: { label: 'Habis', kelas: 'bg-red-100 text-red-700' },
