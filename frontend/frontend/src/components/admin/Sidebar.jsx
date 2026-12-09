@@ -9,24 +9,23 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
+import Logo from '../ui/Logo.jsx';
 
 const menuUtama = [
-  { to: '/beranda', label: 'Beranda', icon: LayoutGrid },
-  { to: '/produk', label: 'Produk', icon: Package },
-  { to: '/transaksi', label: 'Transaksi', icon: ArrowLeftRight },
-  { to: '/analitik-penjualan', label: 'Analitik Penjualan', icon: ChartColumn },
-  { to: '/rekomendasi-restock', label: 'Rekomendasi Restock', icon: RefreshCw },
+  { to: '/admin/beranda', label: 'Beranda', icon: LayoutGrid },
+  { to: '/admin/produk', label: 'Produk', icon: Package },
+  { to: '/admin/transaksi', label: 'Transaksi', icon: ArrowLeftRight },
+  { to: '/admin/analitik-penjualan', label: 'Analitik Penjualan', icon: ChartColumn },
+  { to: '/admin/rekomendasi-restock', label: 'Rekomendasi Restock', icon: RefreshCw },
 ];
 
 const linkClass = ({ isActive }) =>
   [
     'flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
-    isActive
-      ? 'bg-blue-600 text-white'
-      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+    isActive ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
   ].join(' ');
 
-export default function Sidebar({ terbuka, onTutup }) {
+export default function Sidebar({ terbuka, onTutup, onKeluar }) {
   return (
     <>
       {/* Latar gelap untuk drawer di ponsel */}
@@ -44,10 +43,7 @@ export default function Sidebar({ terbuka, onTutup }) {
         }`}
       >
         <div className="flex h-[68px] items-center justify-between px-6">
-          <span className="text-xl font-extrabold tracking-tight">
-            <span className="text-blue-600">Royal</span>
-            <span className="text-slate-900">Store</span>
-          </span>
+          <Logo ukuran="text-xl" to="/admin/produk" />
           <button
             type="button"
             onClick={onTutup}
@@ -74,7 +70,7 @@ export default function Sidebar({ terbuka, onTutup }) {
 
           <ul className="space-y-1">
             <li>
-              <NavLink to="/pengaturan" className={linkClass} onClick={onTutup}>
+              <NavLink to="/admin/pengaturan" className={linkClass} onClick={onTutup}>
                 <SlidersHorizontal size={18} strokeWidth={1.8} />
                 Pengaturan
               </NavLink>
@@ -82,6 +78,7 @@ export default function Sidebar({ terbuka, onTutup }) {
             <li>
               <button
                 type="button"
+                onClick={onKeluar}
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               >
                 <LogOut size={18} strokeWidth={1.8} />

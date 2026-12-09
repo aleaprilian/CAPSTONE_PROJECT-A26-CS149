@@ -1,0 +1,113 @@
+import api, { AppError, normalisasiGalat } from './api.js';
+import { PENGATURAN_AWAL } from '../constants/pengaturan.js';
+import { daftarkanNamaPenggunaSimulasi } from './authService.js';
+
+const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
+const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
+const KUNCI = 'royalstore_pengaturan_v1';
+
+// Kontrak API yang diusulkan (sepakati dengan tim backend):
+//   GET /settings                -> { profil, toko, pengaturan }
+//   PUT /profile                 { nama_lengkap, nama_pengguna, foto_url }
+//   PUT /store/channels          { kanal_aktif: ["Toko Offline", ...] }
+//   PUT /settings                { batas_menipis, notifikasi_aplikasi, pengingat_restock, hari_pengingat, jam_pengingat, ... }
+//   PUT /profile/password        (lihat authService.ubahKataSandi)
+
+const salinAwal = () => JSON.parse(JSON.stringify(PENGATURAN_AWAL));
+
+function baca() {
+  try {
+    const mentah = localStorage.getItem(KUNCI);
+    if (mentah) {
+      const data = JSON.parse(mentah);
+      const awal = salinAwal();
+      return {
+        profil: { ...awal.profil, ...data.profil },
+        toko: { ...awal.toko, ...data.toko },
+        pengaturan: { ...awal.pengaturan, ...data.pengaturan },
+      };
+    }
+  } catch {
+    /* jatuh ke nilai awal */
+  }
+  return salinAwal();
+}
+
+function tulis(data) {
+  try {
+    localStorage.setItem(KUNCI, JSON.stringify(data));
+  } catch {
+    /* penyimpanan penuh atau dinonaktifkan: perubahan tetap hidup di memori */
+  }
+}
+
+/**
+ * Memuat pengaturan. Pada mode simulasi dibaca langsung (sinkron) dari localStorage
+ * agar batas stok sudah benar sebelum halaman pertama dirender.
+ * Saat backend siap, panggil GET /settings sebelum merender aplikasi (mis. di main.jsx).
+ */
+export function muatPengaturan() {
+  return baca();
+}
+
+export async function simpanProfil(profil) {
+  try {
+    if (PAKAI_MOCK) {
+      await tunggu(600);
+      const data = baca();
+      data.profil = { ...data.profil, ...profil };
+      tulis(data);
+      daftarkanNamaPenggunaSimulasi(data.profil.namaPengguna);
+      return data.profil;
+    }
+    const { data } = await api.put('/profile', {
+      nama_lengkap: profil.namaLengkap,
+      nama_pengguna: profil.namaPengguna,
+      foto_url: profil.fotoUrl,
+    });
+    return data?.data ?? profil;
+  } catch (error) {
+    throw normalisasiGalat(error, 'Profil gagal disimpan.');
+  }
+}
+
+export async function simpanKanal(kanalAktif) {
+  try {
+    if (PAKAI_MOCK) {
+      await tunggu(300);
+      if (kanalAktif.length === 0) throw new AppError('Minimal harus ada satu kanal aktif.');
+      const data = baca();
+      data.toko = { ...data.toko, kanalAktif };
+      tulis(data);
+      return kanalAktif;
+    }
+    await api.put('/store/channels', { kanal_aktif: kanalAktif });
+    return kanalAktif;
+  } catch (error) {
+    throw normalisasiGalat(error, 'Kanal aktif gagal disimpan.');
+  }
+}
+
+export async function simpanPengaturan(pengaturan) {
+  try {
+    if (PAKAI_MOCK) {
+      await tunggu(700);
+      const data = baca();
+      data.pengaturan = { ...data.pengaturan, ...pengaturan };
+      tulis(data);
+      return data.pengaturan;
+    }
+    await api.put('/settings', {
+      batas_menipis: pengaturan.batasMenipis,
+      notifikasi_aplikasi: pengaturan.notifikasiAplikasi,
+      pengingat_restock: pengaturan.pengingatRestock,
+      hari_pengingat: pengaturan.hariPengingat,
+      jam_pengingat: pengaturan.jamPengingat,
+      bahasa: pengaturan.bahasa,
+      tema: pengaturan.tema,
+    });
+    return pengaturan;
+  } catch (error) {
+    throw normalisasiGalat(error, 'Pengaturan gagal disimpan.');
+  }
+}
