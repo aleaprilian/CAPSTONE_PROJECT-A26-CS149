@@ -1,0 +1,36 @@
+kategori,ukuran,prediksi_float,model,data_terakhir
+Blouse,S,2.0917,Gradient Boosting (Poisson),2026-11-26
+Blouse,M,2.6688,Gradient Boosting (Poisson),2026-11-26
+Blouse,L,2.6526,Gradient Boosting (Poisson),2026-11-26
+Blouse,XL,0.7983,Gradient Boosting (Poisson),2026-11-26
+Blouse,Semua Ukuran,0.4568,Gradient Boosting (Poisson),2026-11-26
+Cardigan,S,0.7736,Gradient Boosting (Poisson),2026-11-26
+Cardigan,M,2.1279,Gradient Boosting (Poisson),2026-11-26
+Cardigan,L,1.5263,Gradient Boosting (Poisson),2026-11-26
+Cardigan,XL,0.7776,Gradient Boosting (Poisson),2026-11-26
+Cardigan,Semua Ukuran,0.319,Gradient Boosting (Poisson),2026-11-26
+Kemeja,S,3.788,Gradient Boosting (Poisson),2026-11-26
+Kemeja,M,4.5935,Gradient Boosting (Poisson),2026-11-26
+Kemeja,L,4.0722,Gradient Boosting (Poisson),2026-11-26
+Kemeja,XL,1.5031,Gradient Boosting (Poisson),2026-11-26
+Kemeja,Semua Ukuran,1.3878,Gradient Boosting (Poisson),2026-11-26
+Dress,S,3.9027,Gradient Boosting (Poisson),2026-11-26
+Dress,M,3.3528,Gradient Boosting (Poisson),2026-11-26
+Dress,L,3.7799,Gradient Boosting (Poisson),2026-11-26
+Dress,XL,1.0106,Gradient Boosting (Poisson),2026-11-26
+Dress,Semua Ukuran,1.0332,Gradient Boosting (Poisson),2026-11-26
+Jaket,S,1.5626,Gradient Boosting (Poisson),2026-11-26
+Jaket,M,2.6268,Gradient Boosting (Poisson),2026-11-26
+Jaket,L,3.0197,Gradient Boosting (Poisson),2026-11-26
+Jaket,XL,0.8046,Gradient Boosting (Poisson),2026-11-26
+Jaket,Semua Ukuran,0.7521,Gradient Boosting (Poisson),2026-11-26
+Rok,S,0.967,Gradient Boosting (Poisson),2026-11-26
+Rok,M,1.6284,Gradient Boosting (Poisson),2026-11-26
+Rok,L,2.2546,Gradient Boosting (Poisson),2026-11-26
+Rok,XL,0.4741,Gradient Boosting (Poisson),2026-11-26
+Rok,Semua Ukuran,0.4186,Gradient Boosting (Poisson),2026-11-26
+Celana,S,4.937,Gradient Boosting (Poisson),2026-11-26
+Celana,M,6.1753,Gradient Boosting (Poisson),2026-11-26
+Celana,L,6.9944,Gradient Boosting (Poisson),2026-11-26
+Celana,XL,2.2779,Gradient Boosting (Poisson),2026-11-26
+Celana,Semua Ukuran,1.9493,Gradient Boosting (Poisson),2026-11-26

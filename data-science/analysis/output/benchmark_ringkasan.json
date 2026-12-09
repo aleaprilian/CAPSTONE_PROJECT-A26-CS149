@@ -1,0 +1,27 @@
+{
+  "model_terpilih_dari_validasi": "Gradient Boosting (Poisson)",
+  "hiperparameter": {
+    "learning_rate": 0.06,
+    "max_depth": 4,
+    "min_samples_leaf": 20,
+    "max_iter": 250,
+    "l2_regularization": 1.0
+  },
+  "uji": {
+    "MAE": 1.02,
+    "RMSE": 1.428,
+    "MAE_INT": 1.011,
+    "MAE_toko_mingguan": 13.11
+  },
+  "baseline_uji": {
+    "MAE": 1.136,
+    "RMSE": 1.529,
+    "MAE_toko_mingguan": 12.38
+  },
+  "n": {
+    "train": 2730,
+    "val": 175,
+    "test": 175
+  },
+  "data_terakhir": "2026-11-26"
+}
