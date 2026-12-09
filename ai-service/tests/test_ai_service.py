@@ -118,7 +118,7 @@ def test_stock_sync_updates_rag_immediately(tmp_path: Path):
     # Cek melalui chat RAG bahwa angka stok sudah berubah ke 15 pcs (Tersedia)
     chat_resp = client.post(
         "/api/v1/rag/chat",
-        json={"message": "min jaket denim vintage ukuran L msh ready brp?"},
+        json={"message": "min celana jeans highwaist ukuran L msh ready brp?"},
     )
     assert chat_resp.status_code == 200
     chat_data = chat_resp.json()["data"]
@@ -289,8 +289,8 @@ def test_restock_narrative_structured_and_fallback(tmp_path: Path):
             "items": [
                 {
                     "product_id": 10,
-                    "nama_produk": "Jaket Denim Vintage",
-                    "nama_kategori": "Jaket",
+                    "nama_produk": "Celana Jeans Highwaist",
+                    "nama_kategori": "Celana",
                     "warna": "Biru Denim",
                     "ukuran": "L",
                     "stok_pcs": 2,
@@ -453,7 +453,7 @@ def test_non_catalog_item_celana_dalam_does_not_hallucinate_or_match_wrong_produ
                 json={
                     "message": {
                         "role": "assistant",
-                        "content": "Mohon maaf Kak, celana dalam tidak tersedia di Royal Thrift Store. Kami hanya menjual Blouse, Kemeja, Dress, Jaket, dan Rok.",
+                        "content": "Mohon maaf Kak, celana dalam tidak tersedia di Royal Thrift Store. Kami hanya menjual Blouse, Cardigan, Kemeja, Dress, Rok, dan Celana.",
                     }
                 },
             )
@@ -618,3 +618,21 @@ def test_cd_cawat_slang_and_sender_username_personalization(tmp_path: Path, monk
     )
     assert intro_resp.status_code == 200
     assert "Budi" in llm_requests[-1]["messages"][-1]["content"]
+
+
+
+def test_frontend_compat_ai_classify_returns_official_6_categories(tmp_path: Path):
+    client = _build_test_client(tmp_path)
+    img = Image.new("RGB", (96, 120), color=(74, 108, 145))
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG")
+    buf.seek(0)
+    resp = client.post(
+        "/api/v1/ai/classify",
+        files={"foto": ("celana_denim.jpg", buf.getvalue(), "image/jpeg")},
+    )
+    assert resp.status_code == 200
+    payload = resp.json()["data"]
+    assert payload["kategori"] in {"Blouse", "Cardigan", "Kemeja", "Dress", "Rok", "Celana"}
+    assert payload["category_id"] in {1, 2, 3, 4, 5, 6}
+    assert payload["warna"]

@@ -274,6 +274,30 @@ def create_app(
             ),
         )
 
+    @application.post("/api/v1/ai/classify", tags=["Vision Auto-Fill"])
+    async def classify_clothing_frontend_compat(foto: UploadFile = File(...)):
+        """Alias endpoint yang kompatibel langsung dengan Frontend src/services/scanService.js."""
+        raw_bytes = await foto.read()
+        try:
+            pil_img = Image.open(io.BytesIO(raw_bytes))
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"File gambar tidak valid: {exc}") from exc
+
+        det_cat, det_color, conf = rag_store.classify_clothing_image(pil_img)
+        cat_map = {"Blouse": 1, "Cardigan": 2, "Kemeja": 3, "Dress": 4, "Rok": 5, "Celana": 6}
+        low_conf = conf < 0.60
+        return {
+            "success": True,
+            "message": "Klasifikasi gambar pakaian berhasil.",
+            "data": {
+                "kategori": None if low_conf else det_cat,
+                "category_id": None if low_conf else cat_map.get(det_cat),
+                "warna": det_color,
+                "confidence": conf,
+                "low_confidence_fallback": low_conf,
+            },
+        }
+
     @application.post("/api/v1/telegram/webhook", tags=["Telegram Bot"])
     async def telegram_webhook(
         request: Request,

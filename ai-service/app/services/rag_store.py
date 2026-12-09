@@ -33,9 +33,8 @@ _COLOR_PALETTE_RGB: dict[str, tuple[int, int, int]] = {
 # Pemetaan kategori fashion sejenis untuk rekomendasi saat stok utama habis
 RELATED_FASHION_CATEGORIES: dict[str, list[str]] = {
     "Blouse": ["Kemeja", "Cardigan"],
-    "Kemeja": ["Blouse", "Jaket"],
-    "Cardigan": ["Jaket", "Blouse"],
-    "Jaket": ["Cardigan", "Kemeja"],
+    "Kemeja": ["Blouse", "Cardigan"],
+    "Cardigan": ["Blouse", "Kemeja"],
     "Dress": ["Rok", "Blouse"],
     "Rok": ["Dress", "Celana"],
     "Celana": ["Rok"],
@@ -280,11 +279,47 @@ class MultimodalCatalogRAGStore:
         aspect = h / max(w, 1)
 
         # Jika encoder multimodal/CLIP atau teks tersedia, gunakan pencocokan deskriptif; default ke rasio + warna
+        # Coba inferensi CNN MobileNetV3 ONNX 6 kategori jika bobot model tersedia di artifacts/
+        onnx_candidates = [
+            Path(__file__).resolve().parents[2] / "artifacts" / "royalstore_mobilenetv3.onnx",
+            Path(__file__).resolve().parents[2] / "exported_model" / "royalstore_mobilenetv3.onnx",
+        ]
+        for onnx_file in onnx_candidates:
+            if onnx_file.exists():
+                try:
+                    import onnxruntime as ort
+
+                    sess = getattr(self, "_cv_ort_session", None)
+                    if sess is None:
+                        sess = ort.InferenceSession(str(onnx_file), providers=["CPUExecutionProvider"])
+                        self._cv_ort_session = sess
+                    rgb = image.convert("RGB")
+                    scale = 256.0 / min(rgb.size)
+                    nw, nh = int(round(rgb.width * scale)), int(round(rgb.height * scale))
+                    resized = rgb.resize((nw, nh), Image.Resampling.BILINEAR)
+                    left, top = (nw - 224) // 2, (nh - 224) // 2
+                    crop = resized.crop((left, top, left + 224, top + 224))
+                    arr = np.asarray(crop, dtype=np.float32) / 255.0
+                    arr = (arr - np.array([0.485, 0.456, 0.406], dtype=np.float32)) / np.array(
+                        [0.229, 0.224, 0.225], dtype=np.float32
+                    )
+                    inp = np.expand_dims(np.transpose(arr, (2, 0, 1)), axis=0)
+                    logits = sess.run(None, {sess.get_inputs()[0].name: inp})[0][0]
+                    probs = np.exp(logits - np.max(logits))
+                    probs = probs / np.sum(probs)
+                    classes_6 = ["Blouse", "Cardigan", "Kemeja", "Dress", "Rok", "Celana"]
+                    best_idx = int(np.argmax(probs))
+                    if best_idx < len(classes_6):
+                        return classes_6[best_idx], detected_color, round(float(probs[best_idx]), 4)
+                except Exception:
+                    pass
+
+        # Fallback ringan 6 kategori resmi (tanpa Jaket) bila bobot ONNX belum dimuat
         if aspect >= 1.35:
             detected_category = "Dress"
             conf = 0.72
         elif detected_color == "Biru Denim":
-            detected_category = "Jaket"
+            detected_category = "Celana"
             conf = 0.76
         elif aspect <= 0.95:
             detected_category = "Kemeja"
@@ -325,7 +360,7 @@ class MultimodalCatalogRAGStore:
             if image is None and any(phrase in normalized_query for phrase in NON_CATALOG_ITEM_PHRASES):
                 return [], None
 
-            known_categories = {"blouse", "cardigan", "kemeja", "dress", "jaket", "rok", "celana"}
+            known_categories = {"blouse", "cardigan", "kemeja", "dress", "rok", "celana"}
             requested_cats = set(normalized_query.split()) & known_categories
             if image is None and requested_cats:
                 existing_cats = {p["nama_kategori"].lower() for p in self._catalog.values()}

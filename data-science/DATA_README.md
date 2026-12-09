@@ -5,7 +5,7 @@
 ## Isi
 | File | Isi |
 |---|---|
-| `data/categories.csv` | 7 kategori seed skema: Blouse, Cardigan, Kemeja, Dress, Jaket, Rok, Celana |
+| `data/categories.csv` | 6 kategori seed skema: Blouse, Cardigan, Kemeja, Dress, Rok, Celana |
 | `data/products.csv` | 1.994 varian unik `(nama_produk, warna, ukuran)`; `stok_pcs` = stok saat ini |
 | `data/stock_mutations.csv` | 10.744 mutasi (`jenis`, `jumlah`, `kanal`, `catatan`, `waktu_transaksi`) |
 | `data/demand_harian_kategori.csv` | Turunan: unit per kategori-hari + stok akhir + fitur kalender |

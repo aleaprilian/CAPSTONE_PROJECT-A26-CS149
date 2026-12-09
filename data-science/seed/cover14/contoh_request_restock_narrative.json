@@ -3,10 +3,32 @@
   "prefer_local_llm": false,
   "items": [
     {
-      "product_id": 962,
-      "nama_produk": "Cardigan Rajut",
-      "nama_kategori": "Cardigan",
+      "product_id": 480,
+      "nama_produk": "Blouse Polos",
+      "nama_kategori": "Blouse",
       "warna": "Hijau",
+      "ukuran": "L",
+      "stok_pcs": 0,
+      "prediksi_7_hari": 0,
+      "saran_tambah_pcs": 1,
+      "prioritas": "Kritis"
+    },
+    {
+      "product_id": 1680,
+      "nama_produk": "Kemeja Flanel Kotak",
+      "nama_kategori": "Kemeja",
+      "warna": "Biru",
+      "ukuran": "XL",
+      "stok_pcs": 0,
+      "prediksi_7_hari": 0,
+      "saran_tambah_pcs": 1,
+      "prioritas": "Kritis"
+    },
+    {
+      "product_id": 1693,
+      "nama_produk": "Kemeja Flanel Oversize",
+      "nama_kategori": "Kemeja",
+      "warna": "Navy",
       "ukuran": "Semua Ukuran",
       "stok_pcs": 0,
       "prediksi_7_hari": 0,
@@ -14,52 +36,8 @@
       "prioritas": "Kritis"
     },
     {
-      "product_id": 212,
-      "nama_produk": "Jaket Denim",
-      "nama_kategori": "Jaket",
-      "warna": "Multicolor",
-      "ukuran": "S",
-      "stok_pcs": 0,
-      "prediksi_7_hari": 1,
-      "saran_tambah_pcs": 1,
-      "prioritas": "Tinggi"
-    },
-    {
-      "product_id": 875,
-      "nama_produk": "Blazer Oversize",
-      "nama_kategori": "Jaket",
-      "warna": "Hitam",
-      "ukuran": "S",
-      "stok_pcs": 0,
-      "prediksi_7_hari": 1,
-      "saran_tambah_pcs": 1,
-      "prioritas": "Tinggi"
-    },
-    {
-      "product_id": 495,
-      "nama_produk": "Cardigan Oversize",
-      "nama_kategori": "Cardigan",
-      "warna": "Putih",
-      "ukuran": "S",
-      "stok_pcs": 0,
-      "prediksi_7_hari": 1,
-      "saran_tambah_pcs": 1,
-      "prioritas": "Sedang"
-    },
-    {
-      "product_id": 515,
-      "nama_produk": "Celana Wide Leg",
-      "nama_kategori": "Celana",
-      "warna": "Krem",
-      "ukuran": "L",
-      "stok_pcs": 0,
-      "prediksi_7_hari": 1,
-      "saran_tambah_pcs": 1,
-      "prioritas": "Sedang"
-    },
-    {
-      "product_id": 542,
-      "nama_produk": "Jeans Baggy",
+      "product_id": 788,
+      "nama_produk": "Hot Pants Denim",
       "nama_kategori": "Celana",
       "warna": "Biru",
       "ukuran": "L",
@@ -69,8 +47,19 @@
       "prioritas": "Sedang"
     },
     {
-      "product_id": 708,
+      "product_id": 1195,
       "nama_produk": "Jeans Highwaist",
+      "nama_kategori": "Celana",
+      "warna": "Putih",
+      "ukuran": "L",
+      "stok_pcs": 0,
+      "prediksi_7_hari": 1,
+      "saran_tambah_pcs": 1,
+      "prioritas": "Sedang"
+    },
+    {
+      "product_id": 1267,
+      "nama_produk": "Cargo Pants",
       "nama_kategori": "Celana",
       "warna": "Navy",
       "ukuran": "L",
@@ -80,34 +69,12 @@
       "prioritas": "Sedang"
     },
     {
-      "product_id": 1336,
-      "nama_produk": "Celana Pendek Chino",
+      "product_id": 1712,
+      "nama_produk": "Celana Bahan",
       "nama_kategori": "Celana",
-      "warna": "Merah",
+      "warna": "Coklat",
       "ukuran": "L",
       "stok_pcs": 0,
-      "prediksi_7_hari": 1,
-      "saran_tambah_pcs": 1,
-      "prioritas": "Sedang"
-    },
-    {
-      "product_id": 1578,
-      "nama_produk": "Kulot Polos",
-      "nama_kategori": "Celana",
-      "warna": "Putih",
-      "ukuran": "L",
-      "stok_pcs": 1,
-      "prediksi_7_hari": 1,
-      "saran_tambah_pcs": 1,
-      "prioritas": "Sedang"
-    },
-    {
-      "product_id": 1605,
-      "nama_produk": "Celana Pendek Katun",
-      "nama_kategori": "Celana",
-      "warna": "Krem",
-      "ukuran": "L",
-      "stok_pcs": 2,
       "prediksi_7_hari": 1,
       "saran_tambah_pcs": 1,
       "prioritas": "Sedang"

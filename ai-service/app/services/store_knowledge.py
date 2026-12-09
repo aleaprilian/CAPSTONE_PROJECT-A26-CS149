@@ -3,7 +3,7 @@ from __future__ import annotations
 # Pengetahuan FAQ Royal Thrift Store (tanpa informasi harga/keuntungan sesuai aturan privasi UMKM)
 STORE_INFO_REPLY = (
     "Halo Kak! Berikut info mengenai **Royal Thrift Store**:\n"
-    "- **Produk:** Pakaian thrift wanita & unisex pilihan (Blouse, Cardigan, Kemeja, Dress, Jaket, Rok, dan Celana) "
+    "- **Produk:** Pakaian thrift wanita & unisex pilihan (Blouse, Cardigan, Kemeja, Dress, Rok, dan Celana) "
     "yang sudah melalui sortir kualitas, dicuci bersih, dan siap pakai.\n"
     "- **Ketersediaan:** Mayoritas koleksi thrift tersedia dalam jumlah terbatas per item. "
     "Stok di sistem kami selalu sinkron dengan toko.\n"
@@ -22,7 +22,7 @@ ORDER_INFO_REPLY = (
 
 GREETING_REPLY = (
     "Halo Kak! Selamat datang di **Royal Thrift Store**. "
-    "Ada pakaian yang lagi dicari (seperti blouse, kemeja, dress, jaket, cardigan, rok, atau celana), "
+    "Ada pakaian yang lagi dicari (seperti blouse, cardigan, kemeja, dress, rok, atau celana), "
     "atau mau cek ukuran dan stok yang masih tersedia? Kakak juga bisa kirim foto referensi pakaiannya ya!"
 )
 
@@ -129,9 +129,9 @@ DEFAULT_SEED_PRODUCTS: list[dict] = [
     },
     {
         "id": 10,
-        "category_id": 5,
-        "nama_kategori": "Jaket",
-        "nama_produk": "Jaket Denim Vintage",
+        "category_id": 6,
+        "nama_kategori": "Celana",
+        "nama_produk": "Celana Jeans Highwaist",
         "warna": "Biru Denim",
         "ukuran": "L",
         "stok_pcs": 2,
@@ -140,7 +140,7 @@ DEFAULT_SEED_PRODUCTS: list[dict] = [
     },
     {
         "id": 11,
-        "category_id": 6,
+        "category_id": 5,
         "nama_kategori": "Rok",
         "nama_produk": "Rok Plisket",
         "warna": "Cokelat Muda",

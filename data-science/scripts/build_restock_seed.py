@@ -21,7 +21,7 @@ import pandas as pd
 
 SALES = ["Toko Offline", "WhatsApp", "Instagram"]
 SIZES = ["S", "M", "L", "XL", "Semua Ukuran"]
-CATS = ["Blouse", "Cardigan", "Kemeja", "Dress", "Jaket", "Rok", "Celana"]
+CATS = ["Blouse", "Cardigan", "Kemeja", "Dress", "Rok", "Celana"]
 TEST_ORIGINS = ["2026-10-18", "2026-10-25", "2026-11-01", "2026-11-08", "2026-11-15"]
 
 

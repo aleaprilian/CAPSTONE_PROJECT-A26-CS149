@@ -28,7 +28,7 @@ class LLMGenerationResult:
 
 
 STORE_GUARDRAIL_SYSTEM_PROMPT = (
-    "Kamu adalah asisten virtual resmi **Royal Thrift Store**, toko pakaian thrift fashion (Blouse, Cardigan, Kemeja, Dress, Jaket, Rok, Celana). "
+    "Kamu adalah asisten virtual resmi **Royal Thrift Store**, toko pakaian thrift fashion (Blouse, Cardigan, Kemeja, Dress, Rok, Celana). "
     "Jawab SELALU dalam Bahasa Indonesia yang ramah, sopan, dan ringkas. "
     "ATURAN KETAT:\n"
     "1. JANGAN pernah membahas atau mengarang informasi harga, modal, diskon, atau margin keuntungan.\n"
@@ -75,7 +75,7 @@ RESTOCK_NARRATIVE_SYSTEM_PROMPT = (
     "Kembalikan JSON array valid berisi 2 sampai 4 objek dengan format tepat: "
     '[{"judul": "...", "isi": "..."}].\n\n'
     "Contoh output:\n"
-    '[{"judul": "Prioritas Restock Kritis", "isi": "Segera tambah stok Jaket Denim Vintage (L) dan Blouse Lengan Balon (L) karena sisa stok menipis sedangkan prediksi permintaan 7 hari cukup tinggi."}, '
+    '[{"judul": "Prioritas Restock Kritis", "isi": "Segera tambah stok Celana Jeans Highwaist (L) dan Blouse Lengan Balon (L) karena sisa stok menipis sedangkan prediksi permintaan 7 hari cukup tinggi."}, '
     '{"judul": "Pemantauan Kategori Stabil", "isi": "Kategori Rok dan Kemeja Biru Tua masih dalam status Tersedia dan aman untuk 1 minggu ke depan."}]'
 )
 
@@ -289,7 +289,7 @@ class LLMOrchestrator:
             combined_reason = f"{fallback_reason}; Local LLM: {local_err}"
             rule_reply = (
                 f"{greet} pertanyaan tersebut di luar topik layanan **Royal Thrift Store** ya. "
-                "Saya khusus membantu informasi katalog pakaian thrift (Blouse, Cardigan, Kemeja, Dress, Jaket, Rok, Celana), "
+                "Saya khusus membantu informasi katalog pakaian thrift (Blouse, Cardigan, Kemeja, Dress, Rok, Celana), "
                 "ketersediaan stok & ukuran, cara pemesanan, info toko, dan penerusan keluhan. "
                 "Ada pakaian atau ukuran tertentu yang ingin dicek hari ini?"
             )
@@ -425,7 +425,7 @@ class LLMOrchestrator:
         customer_name: str | None = None,
     ) -> LLMGenerationResult:
         alternatives = alternatives or []
-        available_categories = available_categories or ["Blouse", "Kemeja", "Dress", "Jaket", "Rok"]
+        available_categories = available_categories or ["Blouse", "Cardigan", "Kemeja", "Dress", "Rok", "Celana"]
         cats_str = ", ".join(available_categories)
         name_note = self._customer_address_instruction(customer_name)
         greet = f"Halo Kak {customer_name}!" if customer_name else "Halo Kak!"

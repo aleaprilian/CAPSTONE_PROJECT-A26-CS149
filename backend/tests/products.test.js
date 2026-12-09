@@ -23,7 +23,7 @@ async function requestJson(url, options = {}) {
   return { status: res.status, body };
 }
 
-test('GET /api/health dan GET /api/categories mengembalikan status sehat dan 7 kategori master', async () => {
+test('GET /api/health dan GET /api/categories mengembalikan status sehat dan 6 kategori master', async () => {
   const { server, baseUrl } = await startTestServer();
   try {
     const health = await requestJson(`${baseUrl}/api/health`);
@@ -34,7 +34,7 @@ test('GET /api/health dan GET /api/categories mengembalikan status sehat dan 7 k
 
     const categories = await requestJson(`${baseUrl}/api/categories`);
     assert.equal(categories.status, 200);
-    assert.equal(categories.body.data.length, 7);
+    assert.equal(categories.body.data.length, 6);
     assert.equal(categories.body.data[0].nama_kategori, 'Blouse');
 
     const v1Products = await requestJson(`${baseUrl}/api/v1/products?limit=2`);
@@ -83,22 +83,22 @@ test('Alur penuh CRUD produk: POST -> GET -> PUT -> DELETE -> GET 404', async ()
     const created = await requestJson(`${baseUrl}/api/products`, {
       method: 'POST',
       body: JSON.stringify({
-        category_id: 5,
-        nama_produk: 'Jaket Corduroy Vintage',
+        category_id: 2,
+        nama_produk: 'Cardigan Corduroy Vintage',
         warna: 'Cokelat',
         ukuran: 'L',
         stok_pcs: 2,
       }),
     });
     assert.equal(created.status, 201);
-    assert.equal(created.body.data.nama_kategori, 'Jaket');
+    assert.equal(created.body.data.nama_kategori, 'Cardigan');
     assert.equal(created.body.data.status_stok, 'Menipis');
     const productId = created.body.data.id;
 
     // 2. Detail produk
     const fetched = await requestJson(`${baseUrl}/api/products/${productId}`);
     assert.equal(fetched.status, 200);
-    assert.equal(fetched.body.data.nama_produk, 'Jaket Corduroy Vintage');
+    assert.equal(fetched.body.data.nama_produk, 'Cardigan Corduroy Vintage');
 
     // 3. Ubah stok produk menjadi 8 -> Tersedia
     const updated = await requestJson(`${baseUrl}/api/products/${productId}`, {

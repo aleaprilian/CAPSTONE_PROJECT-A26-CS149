@@ -7,9 +7,8 @@ const INITIAL_CATEGORIES = [
   { id: 2, nama_kategori: 'Cardigan' },
   { id: 3, nama_kategori: 'Kemeja' },
   { id: 4, nama_kategori: 'Dress' },
-  { id: 5, nama_kategori: 'Jaket' },
-  { id: 6, nama_kategori: 'Rok' },
-  { id: 7, nama_kategori: 'Celana' },
+  { id: 5, nama_kategori: 'Rok' },
+  { id: 6, nama_kategori: 'Celana' },
 ];
 
 const INITIAL_PRODUCTS = [
@@ -22,8 +21,8 @@ const INITIAL_PRODUCTS = [
   { category_id: 4, nama_produk: 'Dress Floral Midi', warna: 'Putih Motif', ukuran: 'M', stok_pcs: 0 },
   { category_id: 4, nama_produk: 'Dress Polos Midi', warna: 'Hitam', ukuran: 'S', stok_pcs: 6 },
   { category_id: 2, nama_produk: 'Cardigan Rajut', warna: 'Abu-abu', ukuran: 'Semua Ukuran', stok_pcs: 0 },
-  { category_id: 5, nama_produk: 'Jaket Denim Vintage', warna: 'Biru Denim', ukuran: 'L', stok_pcs: 2 },
-  { category_id: 6, nama_produk: 'Rok Plisket', warna: 'Cokelat Muda', ukuran: 'S', stok_pcs: 5 },
+  { category_id: 6, nama_produk: 'Celana Jeans Highwaist', warna: 'Biru Denim', ukuran: 'L', stok_pcs: 2 },
+  { category_id: 5, nama_produk: 'Rok Plisket', warna: 'Cokelat Muda', ukuran: 'S', stok_pcs: 5 },
 ];
 
 /**

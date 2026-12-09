@@ -143,7 +143,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/rag/sync-stock \
 # Uji chat RAG (harus mencerminkan stok terbaru 12 pcs)
 curl -X POST http://127.0.0.1:8000/api/v1/rag/chat \
   -H "Content-Type: application/json" \
-  -d '{"message": "min jaket denim vintage ukuran L msh ready?"}'
+  -d '{"message": "min celana jeans highwaist ukuran L msh ready?"}'
 ```
 
 ### D. Menjalankan Seluruh Stack via Docker Compose (dari root repositori)

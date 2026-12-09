@@ -26,7 +26,7 @@ from calendar_features import calendar_row  # noqa: E402
 
 SALES = ["Toko Offline", "WhatsApp", "Instagram"]
 SIZES = ["S", "M", "L", "XL", "Semua Ukuran"]
-CATS = ["Blouse", "Cardigan", "Kemeja", "Dress", "Jaket", "Rok", "Celana"]
+CATS = ["Blouse", "Cardigan", "Kemeja", "Dress", "Rok", "Celana"]
 IDX = pd.MultiIndex.from_product([CATS, SIZES], names=["kategori", "ukuran"])
 H = 7
 MIN_HISTORY = 56

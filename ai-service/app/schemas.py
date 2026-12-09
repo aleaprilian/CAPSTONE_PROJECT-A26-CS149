@@ -126,7 +126,7 @@ class ChatMessageItem(BaseModel):
 
 
 class RagChatRequest(BaseModel):
-    message: str = Field(..., min_length=1, max_length=2000, examples=["kak ada jaket denim yg L ga?"])
+    message: str = Field(..., min_length=1, max_length=2000, examples=["kak ada celana jeans yg L ga?"])
     image_base64: str | None = Field(
         default=None,
         description="Opsional: gambar pakaian base64 (tanpa prefix data URI atau dengan prefix) untuk pencarian multimodal.",

@@ -150,7 +150,7 @@ def create_gradio_interface(
             with gr.Row():
                 msg_box = gr.Textbox(
                     label="Pesan (Bahasa Indonesia)",
-                    placeholder="Contoh: min, jaket denim uk L msh ready ga?",
+                    placeholder="Contoh: min, celana jeans uk L msh ready ga?",
                     scale=3,
                 )
                 sender_box = gr.Textbox(

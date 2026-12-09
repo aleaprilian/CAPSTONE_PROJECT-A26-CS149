@@ -12,7 +12,7 @@ from app.services.rag_store import NON_CATALOG_ITEM_PHRASES
 from app.services.text_normalization import normalize_indonesian_text
 
 _PRODUCT_INQUIRY_NOUNS = {
-    "blouse", "cardigan", "kemeja", "dress", "jaket", "rok", "celana",
+    "blouse", "cardigan", "kemeja", "dress", "rok", "celana",
     "flanel", "denim", "rajut", "plisket", "satin", "hoodie", "kaos",
     "celana dalam", "pakaian dalam", "kaos kaki", "sepatu", "sandal", "tas", "topi",
 }

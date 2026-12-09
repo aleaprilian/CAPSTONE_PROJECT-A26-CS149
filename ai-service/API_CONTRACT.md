@@ -57,7 +57,7 @@
 - Request:
 ```json
 {
-  "message": "kak ada jaket denim yg L ga?",
+  "message": "kak ada celana jeans yg L ga?",
   "image_base64": null,
   "image_url": null,
   "session_id": "tg-12345",
@@ -83,8 +83,8 @@
     "matched_products": [
       {
         "product_id": 10,
-        "nama_produk": "Jaket Denim Vintage",
-        "nama_kategori": "Jaket",
+        "nama_produk": "Celana Jeans Highwaist",
+        "nama_kategori": "Celana",
         "warna": "Biru Denim",
         "ukuran": "L",
         "stok_pcs": 2,
@@ -173,8 +173,8 @@
   "items": [
     {
       "product_id": 10,
-      "nama_produk": "Jaket Denim Vintage",
-      "nama_kategori": "Jaket",
+      "nama_produk": "Celana Jeans Highwaist",
+      "nama_kategori": "Celana",
       "warna": "Biru Denim",
       "ukuran": "L",
       "stok_pcs": 2,

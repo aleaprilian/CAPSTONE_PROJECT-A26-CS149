@@ -6,7 +6,7 @@ generate_dummy_data_v2.py
 Generator dataset SINTETIS v2 untuk Royal Thrift Store (Tim A26-CS149, Asah 2026),
 dibentuk persis mengikuti skema database/supabase_schema.sql:
 
-  categories        7 kategori   : Blouse, Cardigan, Kemeja, Dress, Jaket, Rok, Celana
+  categories        6 kategori   : Blouse, Cardigan, Kemeja, Dress, Rok, Celana
   products          varian unik  : UNIQUE (nama_produk, warna, ukuran); ukuran S/M/L/XL/Semua Ukuran
   stock_mutations   jenis KELUAR/MASUK; kanal sesuai chk_mutations_kanal_jenis:
                       KELUAR -> Toko Offline | WhatsApp | Instagram | Penyesuaian
@@ -54,14 +54,12 @@ RESTOCK_COVER = (0.90, 1.08)      # ASUMSI: pemilik kulakan ~ 90-108% dari rata-
 P_OPNAME_FOUND = 0.15             # ASUMSI: sebagian koreksi opname adalah barang ditemukan (MASUK/Penyesuaian)
 TZ = "+07:00"                     # WIB
 
-# Master kategori = urutan seed di skema (id 1..7)
-CATEGORIES = ["Blouse", "Cardigan", "Kemeja", "Dress", "Jaket", "Rok", "Celana"]
+# Master kategori = urutan seed di skema (id 1..6)
+CATEGORIES = ["Blouse", "Cardigan", "Kemeja", "Dress", "Rok", "Celana"]
 
-# ASUMSI TIM: proporsi kategori. Diturunkan dari v1 dengan membuang Kaos & Sweater/Hoodie lalu
-# menormalkan ulang (Kemeja/Blouse dibelah ~1:2 setelah Kemeja Flanel digabung ke Kemeja;
-# tiga jenis celana digabung). Perlu dikalibrasi dengan catatan penjualan Egi.
-CATEGORY_SHARE = {"Blouse": 0.10, "Cardigan": 0.08, "Kemeja": 0.19, "Dress": 0.14,
-                  "Jaket": 0.12, "Rok": 0.07, "Celana": 0.30}
+# ASUMSI TIM: proporsi 6 kategori resmi RoyalStore (dinormalkan ulang setelah Jaket dihapus).
+CATEGORY_SHARE = {"Blouse": 0.12, "Cardigan": 0.10, "Kemeja": 0.21, "Dress": 0.16,
+                  "Rok": 0.08, "Celana": 0.33}
 
 # Enum product_size di skema. Bentuk lonceng berpusat di M/L (heuristik size-curve ritel).
 SIZES = ["S", "M", "L", "XL", "Semua Ukuran"]
@@ -78,7 +76,7 @@ DOW_MULT = [0.85, 0.80, 0.85, 0.90, 1.10, 1.45, 1.25]
 # ASUMSI: efek kategori saat Ramadan (busana sopan naik) & musim hujan (outer naik).
 # Celana: hanya sebagian (kulot/panjang) yang naik, jadi pengali gabungan kecil.
 RAMADAN_CAT_MULT = {"Kemeja": 1.25, "Blouse": 1.25, "Dress": 1.30, "Rok": 1.25, "Celana": 1.06}
-RAINY_CATS = {"Jaket", "Cardigan"}
+RAINY_CATS = {"Cardigan"}
 RAINY_MONTHS = {10, 11, 12, 1}
 RAINY_MULT = 1.12
 
@@ -88,7 +86,6 @@ STYLES = {
     "Kemeja": ["Kemeja Oxford", "Kemeja Linen", "Kemeja Stripe", "Kemeja Polos", "Kemeja Kotak-kotak",
                "Kemeja Flanel Kotak", "Kemeja Flanel Oversize", "Kemeja Flanel Tartan"],
     "Dress": ["Dress Midi Floral", "Dress Polos", "Dress Denim", "Dress Kotak", "Dress Rajut", "Dress A-Line"],
-    "Jaket": ["Jaket Denim", "Bomber Jacket", "Windbreaker", "Jaket Corduroy", "Blazer Oversize", "Varsity Jacket", "Jaket Parasut"],
     "Rok": ["Rok Plisket", "Rok Denim", "Rok Mini", "Rok Midi", "Rok Layer"],
     "Celana": ["Jeans Highwaist", "Jeans Baggy", "Jeans Straight", "Jeans Mom Fit", "Jeans Wide Leg",
                "Kulot Polos", "Celana Wide Leg", "Cargo Pants", "Celana Bahan",

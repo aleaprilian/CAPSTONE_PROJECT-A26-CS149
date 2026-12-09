@@ -200,7 +200,7 @@ erDiagram
 | :--- | :--- | :--- |
 | **`users`** | Data autentikasi & profil pemilik toko (`01 masuk`, `11 profil`). | `pk_users`, `uq_users_nama_pengguna`, validasi format username & nomor WhatsApp. |
 | **`store_settings`** | Preferensi bahasa, tema, serta ambang batas stok menipis (`09 pengaturan`). | `fk_store_settings_user` (`1:1` ke `users`), default `batas_stok_menipis = 3`, rentang `0–1000`. |
-| **`categories`** | Master kategori pakaian (`Blouse`, `Cardigan`, `Kemeja`, `Dress`, `Jaket`, `Rok`, `Celana`). | `pk_categories`, `uq_categories_nama`. |
+| **`categories`** | Master kategori pakaian (`Blouse`, `Cardigan`, `Kemeja`, `Dress`, `Rok`, `Celana`). | `pk_categories`, `uq_categories_nama`. |
 | **`products`** | Katalog stok aktif & hasil auto-fill Computer Vision (`03`, `04`, `05`, & sumber live RAG). | `fk_products_category` (`ON DELETE RESTRICT`), `uq_products_variant` `(nama_produk, warna, ukuran)`, `stok_pcs >= 0`. |
 | **`stock_mutations`** | Riwayat barang keluar/penjualan & stok masuk (`06 transaksi`, grafik `02`/`07`, dataset DS). | `fk_mutations_product`, `jumlah > 0`, `chk_mutations_kanal_jenis` memisahkan kanal `KELUAR` dan `MASUK`. |
 | **`stock_notifications`** | Daftar peringatan stok habis/menipis untuk badge lonceng & `10 notifikasi`. | `uq_notifications_product` (`1:1` per produk kritis), tersinkron otomatis lewat trigger. |

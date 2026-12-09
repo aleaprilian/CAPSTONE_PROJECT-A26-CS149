@@ -2,39 +2,23 @@
   {
     "kategori": "Blouse",
     "ukuran": "S",
-    "stok_tersisa": 18,
-    "terjual_7_hari": 2,
+    "stok_tersisa": 20,
+    "terjual_7_hari": 5,
     "prediksi_minggu_depan": 2,
     "saran_restock_unit": 0
   },
   {
     "kategori": "Blouse",
     "ukuran": "M",
-    "stok_tersisa": 64,
-    "terjual_7_hari": 4,
-    "prediksi_minggu_depan": 3,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Blouse",
-    "ukuran": "L",
-    "stok_tersisa": 38,
-    "terjual_7_hari": 2,
-    "prediksi_minggu_depan": 3,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Blouse",
-    "ukuran": "XL",
-    "stok_tersisa": 30,
-    "terjual_7_hari": 1,
-    "prediksi_minggu_depan": 1,
+    "stok_tersisa": 33,
+    "terjual_7_hari": 3,
+    "prediksi_minggu_depan": 2,
     "saran_restock_unit": 0
   },
   {
     "kategori": "Blouse",
     "ukuran": "Semua Ukuran",
-    "stok_tersisa": 11,
+    "stok_tersisa": 1,
     "terjual_7_hari": 0,
     "prediksi_minggu_depan": 0,
     "saran_restock_unit": 0
@@ -42,232 +26,160 @@
   {
     "kategori": "Cardigan",
     "ukuran": "S",
-    "stok_tersisa": 1,
-    "terjual_7_hari": 1,
+    "stok_tersisa": 8,
+    "terjual_7_hari": 0,
     "prediksi_minggu_depan": 1,
     "saran_restock_unit": 0
   },
   {
     "kategori": "Cardigan",
     "ukuran": "M",
-    "stok_tersisa": 11,
-    "terjual_7_hari": 3,
+    "stok_tersisa": 10,
+    "terjual_7_hari": 1,
     "prediksi_minggu_depan": 2,
     "saran_restock_unit": 0
   },
   {
     "kategori": "Cardigan",
     "ukuran": "L",
-    "stok_tersisa": 8,
+    "stok_tersisa": 48,
     "terjual_7_hari": 2,
     "prediksi_minggu_depan": 2,
     "saran_restock_unit": 0
   },
   {
     "kategori": "Cardigan",
-    "ukuran": "XL",
-    "stok_tersisa": 9,
-    "terjual_7_hari": 1,
+    "ukuran": "Semua Ukuran",
+    "stok_tersisa": 8,
+    "terjual_7_hari": 0,
     "prediksi_minggu_depan": 1,
     "saran_restock_unit": 0
   },
   {
     "kategori": "Kemeja",
+    "ukuran": "S",
+    "stok_tersisa": 24,
+    "terjual_7_hari": 5,
+    "prediksi_minggu_depan": 3,
+    "saran_restock_unit": 0
+  },
+  {
+    "kategori": "Kemeja",
+    "ukuran": "M",
+    "stok_tersisa": 42,
+    "terjual_7_hari": 4,
+    "prediksi_minggu_depan": 4,
+    "saran_restock_unit": 0
+  },
+  {
+    "kategori": "Kemeja",
+    "ukuran": "L",
+    "stok_tersisa": 22,
+    "terjual_7_hari": 4,
+    "prediksi_minggu_depan": 4,
+    "saran_restock_unit": 0
+  },
+  {
+    "kategori": "Dress",
+    "ukuran": "S",
+    "stok_tersisa": 48,
+    "terjual_7_hari": 5,
+    "prediksi_minggu_depan": 3,
+    "saran_restock_unit": 0
+  },
+  {
+    "kategori": "Dress",
+    "ukuran": "M",
+    "stok_tersisa": 51,
+    "terjual_7_hari": 8,
+    "prediksi_minggu_depan": 3,
+    "saran_restock_unit": 0
+  },
+  {
+    "kategori": "Dress",
+    "ukuran": "L",
+    "stok_tersisa": 31,
+    "terjual_7_hari": 3,
+    "prediksi_minggu_depan": 3,
+    "saran_restock_unit": 0
+  },
+  {
+    "kategori": "Dress",
+    "ukuran": "XL",
+    "stok_tersisa": 25,
+    "terjual_7_hari": 1,
+    "prediksi_minggu_depan": 1,
+    "saran_restock_unit": 0
+  },
+  {
+    "kategori": "Dress",
+    "ukuran": "Semua Ukuran",
+    "stok_tersisa": 13,
+    "terjual_7_hari": 2,
+    "prediksi_minggu_depan": 1,
+    "saran_restock_unit": 0
+  },
+  {
+    "kategori": "Rok",
     "ukuran": "S",
     "stok_tersisa": 10,
-    "terjual_7_hari": 6,
-    "prediksi_minggu_depan": 4,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Kemeja",
-    "ukuran": "M",
-    "stok_tersisa": 16,
-    "terjual_7_hari": 6,
-    "prediksi_minggu_depan": 5,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Kemeja",
-    "ukuran": "L",
-    "stok_tersisa": 16,
-    "terjual_7_hari": 3,
-    "prediksi_minggu_depan": 4,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Kemeja",
-    "ukuran": "XL",
-    "stok_tersisa": 48,
-    "terjual_7_hari": 0,
-    "prediksi_minggu_depan": 2,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Kemeja",
-    "ukuran": "Semua Ukuran",
-    "stok_tersisa": 2,
     "terjual_7_hari": 1,
     "prediksi_minggu_depan": 1,
     "saran_restock_unit": 0
   },
   {
-    "kategori": "Dress",
-    "ukuran": "S",
-    "stok_tersisa": 53,
-    "terjual_7_hari": 4,
-    "prediksi_minggu_depan": 4,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Dress",
-    "ukuran": "M",
-    "stok_tersisa": 12,
-    "terjual_7_hari": 3,
-    "prediksi_minggu_depan": 3,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Dress",
+    "kategori": "Rok",
     "ukuran": "L",
-    "stok_tersisa": 33,
-    "terjual_7_hari": 0,
-    "prediksi_minggu_depan": 4,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Dress",
-    "ukuran": "XL",
-    "stok_tersisa": 47,
+    "stok_tersisa": 3,
     "terjual_7_hari": 1,
     "prediksi_minggu_depan": 1,
     "saran_restock_unit": 0
   },
   {
-    "kategori": "Dress",
-    "ukuran": "Semua Ukuran",
-    "stok_tersisa": 19,
-    "terjual_7_hari": 2,
+    "kategori": "Rok",
+    "ukuran": "XL",
+    "stok_tersisa": 3,
+    "terjual_7_hari": 1,
     "prediksi_minggu_depan": 1,
     "saran_restock_unit": 0
   },
   {
-    "kategori": "Jaket",
+    "kategori": "Celana",
     "ukuran": "S",
-    "stok_tersisa": 1,
-    "terjual_7_hari": 3,
-    "prediksi_minggu_depan": 2,
-    "saran_restock_unit": 1
-  },
-  {
-    "kategori": "Jaket",
-    "ukuran": "M",
-    "stok_tersisa": 16,
+    "stok_tersisa": 51,
     "terjual_7_hari": 7,
-    "prediksi_minggu_depan": 3,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Jaket",
-    "ukuran": "L",
-    "stok_tersisa": 20,
-    "terjual_7_hari": 3,
-    "prediksi_minggu_depan": 3,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Jaket",
-    "ukuran": "XL",
-    "stok_tersisa": 44,
-    "terjual_7_hari": 0,
-    "prediksi_minggu_depan": 1,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Jaket",
-    "ukuran": "Semua Ukuran",
-    "stok_tersisa": 6,
-    "terjual_7_hari": 2,
-    "prediksi_minggu_depan": 1,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Rok",
-    "ukuran": "S",
-    "stok_tersisa": 3,
-    "terjual_7_hari": 1,
-    "prediksi_minggu_depan": 1,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Rok",
-    "ukuran": "M",
-    "stok_tersisa": 8,
-    "terjual_7_hari": 2,
-    "prediksi_minggu_depan": 2,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Rok",
-    "ukuran": "L",
-    "stok_tersisa": 16,
-    "terjual_7_hari": 3,
-    "prediksi_minggu_depan": 2,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Rok",
-    "ukuran": "XL",
-    "stok_tersisa": 15,
-    "terjual_7_hari": 0,
-    "prediksi_minggu_depan": 0,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Rok",
-    "ukuran": "Semua Ukuran",
-    "stok_tersisa": 3,
-    "terjual_7_hari": 0,
-    "prediksi_minggu_depan": 0,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Celana",
-    "ukuran": "S",
-    "stok_tersisa": 19,
-    "terjual_7_hari": 5,
-    "prediksi_minggu_depan": 5,
+    "prediksi_minggu_depan": 4,
     "saran_restock_unit": 0
   },
   {
     "kategori": "Celana",
     "ukuran": "M",
-    "stok_tersisa": 15,
-    "terjual_7_hari": 11,
-    "prediksi_minggu_depan": 6,
+    "stok_tersisa": 69,
+    "terjual_7_hari": 9,
+    "prediksi_minggu_depan": 8,
     "saran_restock_unit": 0
   },
   {
     "kategori": "Celana",
     "ukuran": "L",
-    "stok_tersisa": 8,
-    "terjual_7_hari": 3,
-    "prediksi_minggu_depan": 7,
-    "saran_restock_unit": 0
-  },
-  {
-    "kategori": "Celana",
-    "ukuran": "XL",
     "stok_tersisa": 4,
     "terjual_7_hari": 4,
+    "prediksi_minggu_depan": 4,
+    "saran_restock_unit": 0
+  },
+  {
+    "kategori": "Celana",
+    "ukuran": "XL",
+    "stok_tersisa": 19,
+    "terjual_7_hari": 2,
     "prediksi_minggu_depan": 2,
     "saran_restock_unit": 0
   },
   {
     "kategori": "Celana",
     "ukuran": "Semua Ukuran",
-    "stok_tersisa": 4,
-    "terjual_7_hari": 0,
+    "stok_tersisa": 23,
+    "terjual_7_hari": 2,
     "prediksi_minggu_depan": 2,
     "saran_restock_unit": 0
   }
