@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.env
+.env.*
+!.env.example
+data/vector_store/
+artifacts/candidates/indobert-base-p1/
+artifacts/candidates/distilbert-base-indonesian/
+*.log
+.git

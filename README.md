@@ -49,6 +49,16 @@ CAPSTONE_PROJECT-A26-CS149/
 │   ├── package.json
 │   ├── vite.config.js
 │   └── README.md            # Dokumentasi detail khusus frontend
+├── ai-service/              # Layanan FastAPI AI (Intent, Multimodal RAG, Telegram, Restock)
+│   ├── app/                 # FastAPI entrypoint, Pydantic schemas, & Gradio Web UI
+│   ├── data/                # Dataset intent & slang Bahasa Indonesia (bebas harga)
+│   ├── scripts/             # Fine-tuning, benchmark model, uji guardrails, Telegram polling
+│   ├── tests/               # Pengujian pytest integrasi AI & API
+│   ├── API_CONTRACT.md      # Kontrak API integrasi Backend <-> AI Service
+│   ├── Dockerfile           # Siap Docker Compose & Hugging Face Spaces (port 7860)
+│   └── README.md            # Setup, benchmark model, & panduan uji Full-Stack
+├── docker-compose.yml       # Orkestrasi db, backend, ai-service, & frontend
+├── .env.example             # Template environment root untuk Docker Compose
 ├── .gitignore
 └── README.md
 ```
@@ -68,6 +78,21 @@ CAPSTONE_PROJECT-A26-CS149/
   npm run dev
   ```
   Lalu buka `http://localhost:5173`.
+* **AI Service (`ai-service/`):** Layanan FastAPI + Gradio Web UI dengan fine-tuned `indolem/indobertweet-base-uncased` (klasifikasi bbrp intent + slang Bahasa Indonesia), Multimodal RAG berbasis FAISS, sinkronisasi stok real-time (`/api/v1/rag/sync-stock`), Smart Restock Narrative, fallback Gemini $\rightarrow$ Local LLM, serta bot Telegram. Panduan setup & pengujian lengkap di [`ai-service/README.md`](./ai-service/README.md) dan kontrak API di [`ai-service/API_CONTRACT.md`](./ai-service/API_CONTRACT.md).
+  ```bash
+  cd ai-service
+  python3 -m venv .venv && source .venv/bin/activate
+  pip install --extra-index-url https://download.pytorch.org/whl/cpu torch
+  pip install -r requirements.txt -r requirements-dev.txt
+  cp .env.example .env
+  uvicorn app.main:app --host 0.0.0.0 --port 8000
+  ```
+  Lalu buka `http://127.0.0.1:8000/` (Web UI) dan `http://127.0.0.1:8000/docs` (Swagger UI).
+* **Menjalankan Semua Layanan via Docker Compose:**
+  ```bash
+  cp .env.example .env
+  docker compose up --build
+  ```
 
 ---
 

@@ -1,0 +1,13 @@
+{
+  "python.testing.unittestArgs": [
+    "-v",
+    "-s",
+    "./ai-service",
+    "-p",
+    "test_*.py"
+  ],
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "testing.followRunningTest": false,
+  "python-envs.defaultEnvManager": "ms-python.python:system"
+}
