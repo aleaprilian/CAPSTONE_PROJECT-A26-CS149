@@ -49,6 +49,16 @@ CAPSTONE_PROJECT-A26-CS149/
 │   ├── package.json
 │   ├── vite.config.js
 │   └── README.md            # Dokumentasi detail khusus frontend
+├── ai-service/              # Layanan FastAPI AI (Intent, Multimodal RAG, Telegram, Restock)
+│   ├── app/                 # FastAPI entrypoint, Pydantic schemas, & Gradio Web UI
+│   ├── data/                # Dataset intent & slang Bahasa Indonesia (bebas harga)
+│   ├── scripts/             # Fine-tuning, benchmark model, uji guardrails, Telegram polling
+│   ├── tests/               # Pengujian pytest integrasi AI & API
+│   ├── API_CONTRACT.md      # Kontrak API integrasi Backend <-> AI Service
+│   ├── Dockerfile           # Siap Docker Compose & Hugging Face Spaces (port 7860)
+│   └── README.md            # Setup, benchmark model, & panduan uji Full-Stack
+├── docker-compose.yml       # Orkestrasi db, backend, ai-service, & frontend
+├── .env.example             # Template environment root untuk Docker Compose
 ├── .gitignore
 └── README.md
 ```
@@ -68,6 +78,21 @@ CAPSTONE_PROJECT-A26-CS149/
   npm run dev
   ```
   Lalu buka `http://localhost:5173`.
+* **AI Service (`ai-service/`):** Layanan FastAPI + Gradio Web UI dengan fine-tuned `indolem/indobertweet-base-uncased` (klasifikasi bbrp intent + slang Bahasa Indonesia), Multimodal RAG berbasis FAISS, sinkronisasi stok real-time (`/api/v1/rag/sync-stock`), Smart Restock Narrative, fallback Gemini $\rightarrow$ Local LLM, serta bot Telegram. Panduan setup & pengujian lengkap di [`ai-service/README.md`](./ai-service/README.md) dan kontrak API di [`ai-service/API_CONTRACT.md`](./ai-service/API_CONTRACT.md).
+  ```bash
+  cd ai-service
+  python3 -m venv .venv && source .venv/bin/activate
+  pip install --extra-index-url https://download.pytorch.org/whl/cpu torch
+  pip install -r requirements.txt -r requirements-dev.txt
+  cp .env.example .env
+  uvicorn app.main:app --host 0.0.0.0 --port 8000
+  ```
+  Lalu buka `http://127.0.0.1:8000/` (Web UI) dan `http://127.0.0.1:8000/docs` (Swagger UI).
+* **Menjalankan Semua Layanan via Docker Compose:**
+  ```bash
+  cp .env.example .env
+  docker compose up --build
+  ```
 
 ---
 
@@ -175,7 +200,7 @@ erDiagram
 | :--- | :--- | :--- |
 | **`users`** | Data autentikasi & profil pemilik toko (`01 masuk`, `11 profil`). | `pk_users`, `uq_users_nama_pengguna`, validasi format username & nomor WhatsApp. |
 | **`store_settings`** | Preferensi bahasa, tema, serta ambang batas stok menipis (`09 pengaturan`). | `fk_store_settings_user` (`1:1` ke `users`), default `batas_stok_menipis = 3`, rentang `0–1000`. |
-| **`categories`** | Master kategori pakaian (`Blouse`, `Cardigan`, `Kemeja`, `Dress`, `Jaket`, `Rok`, `Celana`). | `pk_categories`, `uq_categories_nama`. |
+| **`categories`** | Master kategori pakaian (`Blouse`, `Cardigan`, `Kemeja`, `Dress`, `Rok`, `Celana`). | `pk_categories`, `uq_categories_nama`. |
 | **`products`** | Katalog stok aktif & hasil auto-fill Computer Vision (`03`, `04`, `05`, & sumber live RAG). | `fk_products_category` (`ON DELETE RESTRICT`), `uq_products_variant` `(nama_produk, warna, ukuran)`, `stok_pcs >= 0`. |
 | **`stock_mutations`** | Riwayat barang keluar/penjualan & stok masuk (`06 transaksi`, grafik `02`/`07`, dataset DS). | `fk_mutations_product`, `jumlah > 0`, `chk_mutations_kanal_jenis` memisahkan kanal `KELUAR` dan `MASUK`. |
 | **`stock_notifications`** | Daftar peringatan stok habis/menipis untuk badge lonceng & `10 notifikasi`. | `uq_notifications_product` (`1:1` per produk kritis), tersinkron otomatis lewat trigger. |

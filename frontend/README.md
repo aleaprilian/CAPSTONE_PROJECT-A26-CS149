@@ -53,7 +53,7 @@ frontend/
 ## Fitur Minggu 1
 
 - Layout utama sesuai desain: sidebar RoyalStore, topbar dengan notifikasi dan profil `Egi - Admin`.
-- Halaman **Produk**: tabel 24 data contoh (field selaras skema DB: `id`, `category_id`, `nama_kategori`, `nama_produk`, `warna`, `ukuran`, `stok_pcs`, `foto_url`, `ai_detected_category`, `ai_detected_color`), pencarian nama, filter Kategori (master: Blouse, Cardigan, Kemeja, Dress, Jaket, Rok, Celana) / Ukuran / Status Stok,
+- Halaman **Produk**: tabel 24 data contoh (field selaras skema DB: `id`, `category_id`, `nama_kategori`, `nama_produk`, `warna`, `ukuran`, `stok_pcs`, `foto_url`, `ai_detected_category`, `ai_detected_color`), pencarian nama, filter Kategori (master: Blouse, Cardigan, Kemeja, Dress, Rok, Celana) / Ukuran / Status Stok,
   pengurutan, dan paginasi (8 data per halaman). Produk berukuran "Semua Ukuran" ikut tampil pada filter ukuran apa pun.
 - Status stok otomatis: `Habis` (0 pcs), `Menipis` (1 sampai 3 pcs), `Tersedia` (lebih dari 3 pcs).
 - Tombol `+ Tambah Produk`, `Ubah`, dan `Hapus` baru berupa tampilan dan menampilkan pesan bahwa fitur belum tersedia.

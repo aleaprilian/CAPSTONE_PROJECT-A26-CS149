@@ -435,28 +435,28 @@ INSERT INTO categories (nama_kategori) VALUES
   ('Cardigan'),
   ('Kemeja'),
   ('Dress'),
-  ('Jaket'),
   ('Rok'),
   ('Celana')
 ON CONFLICT (nama_kategori) DO NOTHING;
 
--- Seed Produk Contoh (Trigger sync_stock_notification otomatis mengisi notifikasi 7 item kritis/menipis!)
+-- Seed Produk Contoh (6 kategori resmi: Blouse, Cardigan, Kemeja, Dress, Rok, Celana)
+-- Trigger sync_stock_notification otomatis mengisi notifikasi 7 item kritis/menipis!
 DO $$
 DECLARE
   c_blouse   BIGINT;
   c_cardigan BIGINT;
   c_kemeja   BIGINT;
   c_dress    BIGINT;
-  c_jaket    BIGINT;
   c_rok      BIGINT;
+  c_celana   BIGINT;
 BEGIN
   IF (SELECT COUNT(*) FROM products) = 0 THEN
     SELECT id INTO c_blouse   FROM categories WHERE nama_kategori = 'Blouse';
     SELECT id INTO c_cardigan FROM categories WHERE nama_kategori = 'Cardigan';
     SELECT id INTO c_kemeja   FROM categories WHERE nama_kategori = 'Kemeja';
     SELECT id INTO c_dress    FROM categories WHERE nama_kategori = 'Dress';
-    SELECT id INTO c_jaket    FROM categories WHERE nama_kategori = 'Jaket';
     SELECT id INTO c_rok      FROM categories WHERE nama_kategori = 'Rok';
+    SELECT id INTO c_celana   FROM categories WHERE nama_kategori = 'Celana';
 
     INSERT INTO products (category_id, nama_produk, warna, ukuran, stok_pcs) VALUES
       (c_blouse,   'Blouse Peplum Kerah',     'Krem',         'M',            2), -- Menipis
@@ -468,7 +468,7 @@ BEGIN
       (c_dress,    'Dress Floral Midi',       'Putih Motif',  'M',            0), -- Habis
       (c_dress,    'Dress Polos Midi',        'Hitam',        'S',            6), -- Tersedia
       (c_cardigan, 'Cardigan Rajut',          'Abu-abu',      'Semua Ukuran', 0), -- Habis
-      (c_jaket,    'Jaket Denim Vintage',     'Biru Denim',   'L',            2), -- Menipis
+      (c_celana,   'Celana Jeans Highwaist',  'Biru Denim',   'L',            2), -- Menipis
       (c_rok,      'Rok Plisket',             'Cokelat Muda', 'S',            5); -- Tersedia
   END IF;
 END $$;

@@ -1,0 +1,4 @@
+model,MAE,RMSE,aktual_rata2,MAE_relatif_%,MAE_total_toko,aktual_total_toko
+Jumlah 7 hari terakhir,4.343,5.971,10.171,42.697,18.0,71.2
+Rata-rata 28 hari x 7,3.529,4.45,10.171,34.691,14.0,71.2
+Rata-rata 56 hari x 7,3.196,4.061,10.171,31.426,12.375,71.2

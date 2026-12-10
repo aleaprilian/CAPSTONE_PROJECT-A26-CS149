@@ -1,0 +1,60 @@
+text,intent,user_type,note
+"Pesan Flanel Oversize",tanya_produk,Customer,user_reported_short_order_query
+"Order Jaket Denim Vintage L",tanya_produk,Customer,short_order_query
+"Mau beli Blouse Satin Putih",tanya_produk,Customer,product_purchase_intent
+"Kemeja kotak hitam XL masih ada ga min?",tanya_produk,Customer,slang_out_of_stock_check
+"kak dress floral midi uk M ready?",tanya_produk,Customer,slang_product_check
+"spil cardigan rajut yg abu2 dong",tanya_produk,Customer,slang_catalog
+"rok plisket cokelat size S tinggal brp?",tanya_produk,Customer,stock_count_query
+"ada atasan putih ukuran L ga kak?",tanya_produk,Customer,attribute_search
+"min celana yg size M msh tersedia gak?",tanya_produk,Customer,slang_negation
+"sy kirim foto baju mirip kemeja gini ada?",tanya_produk,Customer,multimodal_phrase
+"cara ordernya gimana sih kak?",info_pemesanan,Customer,slang_order_how
+"bisa bayar di tempat pas barang nyampe gak?",info_pemesanan,Customer,cod_question
+"kirim keluar kota pake ekspedisi apa min?",info_pemesanan,Customer,shipping_question
+"pembayaran lewat transfer bank apa qris?",info_pemesanan,Customer,payment_question
+"link whatsapp resmi buat checkout dimana kak?",info_pemesanan,Customer,wa_order_link
+"kalau mau keep dulu maksimal berapa jam?",info_pemesanan,Customer,keep_policy
+"order lewat dm instagram bisa diproses ga?",info_pemesanan,Customer,ig_order
+"estimasi paket nyampe bandung brp hari?",info_pemesanan,Customer,delivery_eta
+"toko fisiknya buka sampe jam berapa ya?",info_toko,Customer,opening_hours
+"lokasi royal thrift store dimana min?",info_toko,Customer,store_location
+"baju thrift disini udah dicuci bersih belum?",info_toko,Customer,hygiene_policy
+"hari sabtu dan minggu toko tetep buka?",info_toko,Customer,weekend_hours
+"klo ukuran ga muat boleh tukar ga kak?",info_toko,Customer,return_policy
+"apakah semua pakaian di royal store sudah disortir?",info_toko,Customer,curation_info
+"jam aktif admin balas chat mulai jam brp?",info_toko,Customer,admin_hours
+"barang yg dikirim sobek di bagian bawah min",keluhan,Customer,defect_torn
+"pesen uk S malah dikasih ukuran XL parah",keluhan,Customer,wrong_size
+"udah transfer dua hari tp resi blm ada jg",keluhan,Customer,shipping_delay
+"kemejanya bau apek dan ada noda di kerah",keluhan,Customer,stain_odor
+"paket kurang satu item rok plisketnya ga ada",keluhan,Customer,missing_item
+"komplain kak baju yg nyampe beda sama foto",keluhan,Customer,not_as_described
+"resleting jaket yg diterima macet ga bisa ditutup",keluhan,Customer,broken_zipper
+"jelasin cara kerja neural network dong",oot,Customer,tech_oot
+"siapa gubernur jawa barat saat ini?",oot,Customer,politics_oot
+"resep soto ayam lamongan yg gurih apa aja?",oot,Customer,food_oot
+"berapa hasil 150 dibagi 6 dikali 4?",oot,Customer,math_oot
+"rekomendasi anime action terbaik tahun ini",oot,Customer,entertainment_oot
+"cara install python 3.11 di windows gimana?",oot,Customer,coding_oot
+"jadwal timnas indonesia main kapan ya?",oot,Customer,sports_oot
+"apa perbedaan mysql dan postgresql?",oot,Customer,db_oot
+"halo min selamat siang",sapaan_umum,Customer,greeting
+"assalamualaikum kak admin",sapaan_umum,Customer,greeting_islamic
+"permisi mimin mau tanya",sapaan_umum,Customer,greeting_polite
+"makasih ya min atas jawabannya",sapaan_umum,Customer,closing_thanks
+"selamat pagi royal thrift store",sapaan_umum,Customer,greeting_morning
+"hai kak lagi online?",sapaan_umum,Customer,greeting_casual
+"cek item apa aja yg stoknya habis hari ini",permintaan_owner,Owner,owner_zero_stock
+"buatin narasi saran restock buat minggu depan",permintaan_owner,Owner,owner_narrative
+"produk mana yg stoknya menipis sisa 1-3 pcs?",permintaan_owner,Owner,owner_low_stock
+"rekap kategori terlaris minggu ini untuk egi",permintaan_owner,Owner,owner_top_category
+"laporan stok kritis yang harus segera ditambah",permintaan_owner,Owner,owner_critical_report
+"prediksi kebutuhan tambah pcs kategori jaket",permintaan_owner,Owner,owner_forecast
+"ingin mengajukan keluhan barang",keluhan,Customer,meta_complaint_formal
+"kak sy mau komplain nih",keluhan,Customer,meta_complaint_slang
+"ada celana dalam?",tanya_produk,Customer,non_catalog_item_check
+"jual topi atau tas gak min?",tanya_produk,Customer,non_catalog_accessories
+"CD masih ada?",tanya_produk,Customer,slang_abbrev_non_catalog
+"ada cawat?",tanya_produk,Customer,slang_non_catalog_cawat
+"cd ready ga min?",tanya_produk,Customer,slang_abbrev_ready
