@@ -43,7 +43,7 @@ export default function Sidebar({ terbuka, onTutup, onKeluar }) {
         }`}
       >
         <div className="flex h-[68px] items-center justify-between px-6">
-          <Logo ukuran="text-xl" to="/admin/produk" />
+          <Logo ukuran="text-xl" to="/admin/beranda" />
           <button
             type="button"
             onClick={onTutup}

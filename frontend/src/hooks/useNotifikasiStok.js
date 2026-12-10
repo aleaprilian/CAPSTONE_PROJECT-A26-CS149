@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useProducts } from '../context/ProductContext.jsx';
 import { usePengaturan } from '../context/PengaturanContext.jsx';
 import { STATUS_STOK, getStatusStok } from '../utils/stock.js';
+import api from '../services/api.js';
 
 // Notifikasi stok disusun dari data produk yang sedang Habis atau Menipis (tanpa data harga).
-// Status "sudah dibaca" dan waktu kemunculan disimpan di localStorage.
-// Saat backend siap, ganti dengan GET /notifications dan PATCH /notifications/read.
+// Saat VITE_USE_MOCK=false, status dibaca ikut disinkronkan ke PATCH /notifications/*.
+const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 const KUNCI = 'royalstore_notifikasi_v1';
 
 function baca() {
@@ -94,6 +95,12 @@ export function useNotifikasiStok() {
       tulis(baru);
       return baru;
     });
+    if (!PAKAI_MOCK) {
+      const productId = String(key).split(':')[0];
+      if (/^\d+$/.test(productId)) {
+        api.patch(`/notifications/${productId}/read`).catch(() => {});
+      }
+    }
   }, []);
 
   const tandaiSemuaDibaca = useCallback(() => {
@@ -106,6 +113,9 @@ export function useNotifikasiStok() {
       tulis(baru);
       return baru;
     });
+    if (!PAKAI_MOCK) {
+      api.patch('/notifications/read-all').catch(() => {});
+    }
   }, [aktif]);
 
   return {
