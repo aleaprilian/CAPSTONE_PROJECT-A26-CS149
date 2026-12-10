@@ -238,15 +238,22 @@ export default function BerandaPage() {
                 </div>
 
                 <ul className="mt-4 space-y-2.5">
-                  {(restock?.narrative?.narasi_poin ?? []).slice(0, 2).map((poin, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-2 rounded-xl border border-slate-100 bg-white p-3 text-xs leading-relaxed text-slate-700"
-                    >
-                      <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-blue-600" />
-                      <span>{poin}</span>
-                    </li>
-                  ))}
+                  {(restock?.narrative?.narasi_poin ?? []).slice(0, 2).map((poin, idx) => {
+                    const teks = typeof poin === 'string' ? poin : poin?.isi || poin?.judul || '';
+                    const judul = typeof poin === 'object' && poin?.judul ? poin.judul : null;
+                    return (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-2 rounded-xl border border-slate-100 bg-white p-3 text-xs leading-relaxed text-slate-700"
+                      >
+                        <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-blue-600" />
+                        <span>
+                          {judul && <strong className="mr-1 text-slate-900">{judul}:</strong>}
+                          {teks}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
 

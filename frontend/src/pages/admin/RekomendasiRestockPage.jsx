@@ -284,15 +284,22 @@ export default function RekomendasiRestockPage() {
               </div>
 
               <ul className="mt-5 space-y-2.5">
-                {(data.narrative?.narasi_poin ?? []).map((poin, idx) => (
-                  <li
-                    key={idx}
-                    className="flex items-start gap-2.5 rounded-xl border border-slate-100 bg-white px-4 py-3 text-sm leading-relaxed text-slate-700 shadow-2xs"
-                  >
-                    <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-blue-600" />
-                    <span>{poin}</span>
-                  </li>
-                ))}
+                {(data.narrative?.narasi_poin ?? []).map((poin, idx) => {
+                  const teks = typeof poin === 'string' ? poin : poin?.isi || poin?.judul || '';
+                  const judul = typeof poin === 'object' && poin?.judul ? poin.judul : null;
+                  return (
+                    <li
+                      key={idx}
+                      className="flex items-start gap-2.5 rounded-xl border border-slate-100 bg-white px-4 py-3 text-sm leading-relaxed text-slate-700 shadow-2xs"
+                    >
+                      <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-blue-600" />
+                      <span>
+                        {judul && <strong className="mr-1.5 text-slate-900">{judul}:</strong>}
+                        {teks}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
 
               <p className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
