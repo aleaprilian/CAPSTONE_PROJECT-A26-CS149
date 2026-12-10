@@ -440,7 +440,7 @@ export default function TransaksiPage() {
                   className="mt-2 h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/30"
                 >
                   <option value="Stok baru">Stok baru (Sortir Bal)</option>
-                  <option value="Retur / Penyesuaian">Retur / Penyesuaian Stok</option>
+                  <option value="Penyesuaian">Penyesuaian / Retur Stok</option>
                 </select>
               </div>
             )}
