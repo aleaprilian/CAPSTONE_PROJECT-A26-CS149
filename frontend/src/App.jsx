@@ -14,6 +14,10 @@ import AturUlangKataSandiPage from './pages/auth/AturUlangKataSandiPage.jsx';
 import ProdukPage from './pages/admin/ProdukPage.jsx';
 import TambahProdukPage from './pages/admin/TambahProdukPage.jsx';
 import UbahProdukPage from './pages/admin/UbahProdukPage.jsx';
+import BerandaPage from './pages/admin/BerandaPage.jsx';
+import TransaksiPage from './pages/admin/TransaksiPage.jsx';
+import AnalitikPenjualanPage from './pages/admin/AnalitikPenjualanPage.jsx';
+import RekomendasiRestockPage from './pages/admin/RekomendasiRestockPage.jsx';
 import PlaceholderPage from './pages/admin/PlaceholderPage.jsx';
 import ProfilPage from './pages/admin/ProfilPage.jsx';
 import PengaturanPage from './pages/admin/PengaturanPage.jsx';
@@ -41,14 +45,14 @@ export default function App() {
 
       <Route path="admin" element={<ProtectedRoute />}>
         <Route element={<AdminLayout />}>
-          <Route index element={<Navigate to="produk" replace />} />
+          <Route index element={<Navigate to="beranda" replace />} />
           <Route path="produk" element={<ProdukPage />} />
           <Route path="produk/tambah" element={<TambahProdukPage />} />
           <Route path="produk/:id/ubah" element={<UbahProdukPage />} />
-          <Route path="beranda" element={<PlaceholderPage judul="Beranda" />} />
-          <Route path="transaksi" element={<PlaceholderPage judul="Transaksi" />} />
-          <Route path="analitik-penjualan" element={<PlaceholderPage judul="Analitik Penjualan" />} />
-          <Route path="rekomendasi-restock" element={<PlaceholderPage judul="Rekomendasi Restock" />} />
+          <Route path="beranda" element={<BerandaPage />} />
+          <Route path="transaksi" element={<TransaksiPage />} />
+          <Route path="analitik-penjualan" element={<AnalitikPenjualanPage />} />
+          <Route path="rekomendasi-restock" element={<RekomendasiRestockPage />} />
           <Route path="pengaturan" element={<PengaturanPage />} />
           <Route path="profil" element={<ProfilPage />} />
           <Route path="*" element={<PlaceholderPage judul="Halaman tidak ditemukan" />} />

@@ -50,6 +50,28 @@ export function muatPengaturan() {
   return baca();
 }
 
+/**
+ * Mengambil pengaturan terbaru dari server REST API saat VITE_USE_MOCK=false.
+ * Mengembalikan null pada mode simulasi agar tidak memicu pemanggilan jaringan.
+ */
+export async function ambilPengaturanServer() {
+  if (PAKAI_MOCK) return null;
+  try {
+    const { data } = await api.get('/settings');
+    const paket = data?.data ?? data;
+    const awal = salinAwal();
+    const gabungan = {
+      profil: { ...awal.profil, ...(paket?.profil ?? {}) },
+      toko: { ...awal.toko, ...(paket?.toko ?? {}) },
+      pengaturan: { ...awal.pengaturan, ...(paket?.pengaturan ?? {}) },
+    };
+    tulis(gabungan);
+    return gabungan;
+  } catch {
+    return null;
+  }
+}
+
 export async function simpanProfil(profil) {
   try {
     if (PAKAI_MOCK) {

@@ -12,7 +12,7 @@ export default function MasukPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const lokasi = useLocation();
-  const tujuan = lokasi.state?.dari?.startsWith('/admin') ? lokasi.state.dari : '/admin/produk';
+  const tujuan = lokasi.state?.dari?.startsWith('/admin') ? lokasi.state.dari : '/admin/beranda';
 
   const [nilai, setNilai] = useState({ identitas: '', kataSandi: '' });
   const [galat, setGalat] = useState({});
@@ -20,7 +20,7 @@ export default function MasukPage() {
   const [lihatKataSandi, setLihatKataSandi] = useState(false);
   const [memproses, setMemproses] = useState(false);
 
-  if (sudahMasuk && !memproses) return <Navigate to="/admin/produk" replace />;
+  if (sudahMasuk && !memproses) return <Navigate to="/admin/beranda" replace />;
 
   const ubah = (kunci) => (e) => {
     setNilai((n) => ({ ...n, [kunci]: e.target.value }));
