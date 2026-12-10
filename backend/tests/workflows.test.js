@@ -1,0 +1,296 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createApp } from '../src/app.js';
+import { createMemoryProductRepository } from '../src/repositories/memoryProductRepository.js';
+import { createAiBridgeService } from '../src/services/aiBridgeService.js';
+
+async function startServer(options = {}) {
+  const repo = options.repo || createMemoryProductRepository();
+  const app = createApp(repo, options);
+  const server = await new Promise((resolve) => {
+    const srv = app.listen(0, '127.0.0.1', () => resolve(srv));
+  });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  return { server, baseUrl, repo };
+}
+
+async function reqJson(url, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(options.headers || {}),
+    },
+  });
+  const body = await res.json();
+  return { status: res.status, body };
+}
+
+test('Auth, Profil, dan Pengaturan: login JWT, ubah batas stok menipis dinamis, & reset kata sandi', async () => {
+  const { server, baseUrl } = await startServer();
+  try {
+    // 1. Login salah ditolak 401
+    const badLogin = await reqJson(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      body: JSON.stringify({ identitas: 'egi_royalthrift', kata_sandi: 'salah123' }),
+    });
+    assert.equal(badLogin.status, 401);
+    assert.equal(badLogin.body.success, false);
+
+    // 2. Login valid mengembalikan token & objek pengguna (kompatibel authService.js)
+    const okLogin = await reqJson(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      body: JSON.stringify({ identitas: 'egi_royalthrift', kata_sandi: 'royalstore123' }),
+    });
+    assert.equal(okLogin.status, 200);
+    assert.ok(okLogin.body.token);
+    assert.equal(okLogin.body.pengguna.nama_pengguna, 'egi_royalthrift');
+
+    // 3. Cek sesi /auth/me dengan Bearer token
+    const me = await reqJson(`${baseUrl}/api/v1/auth/me`, {
+      headers: { Authorization: `Bearer ${okLogin.body.token}` },
+    });
+    assert.equal(me.status, 200);
+    assert.equal(me.body.data.nama_pengguna, 'egi_royalthrift');
+
+    // 4. Ubah pengaturan batas_menipis dari 3 menjadi 5 & tema 'terang'
+    const putSet = await reqJson(`${baseUrl}/api/v1/settings`, {
+      method: 'PUT',
+      body: JSON.stringify({ batas_menipis: 5, tema: 'terang', hari_pengingat: 'Jumat', jam_pengingat: '09:00' }),
+    });
+    assert.equal(putSet.status, 200);
+    assert.equal(putSet.body.data.batasMenipis, 5);
+
+    // Rok Plisket (id=11, stok=5) kini harus ikut berstatus 'Menipis' karena batas=5
+    const rok = await reqJson(`${baseUrl}/api/v1/products/11`);
+    assert.equal(rok.status, 200);
+    assert.equal(rok.body.data.status_stok, 'Menipis');
+
+    // 5. Ubah profil & kanal aktif
+    const prof = await reqJson(`${baseUrl}/api/v1/profile`, {
+      method: 'PUT',
+      body: JSON.stringify({ nama_lengkap: 'Egi Royal', nama_pengguna: 'egi_owner' }),
+    });
+    assert.equal(prof.status, 200);
+    assert.equal(prof.body.data.namaPengguna, 'egi_owner');
+
+    const ch = await reqJson(`${baseUrl}/api/v1/store/channels`, {
+      method: 'PUT',
+      body: JSON.stringify({ kanal_aktif: ['Toko Offline', 'WhatsApp'] }),
+    });
+    assert.equal(ch.status, 200);
+    assert.deepEqual(ch.body.data, ['Toko Offline', 'WhatsApp']);
+
+    // 6. Lupa kata sandi -> verifikasi OTP -> atur ulang kata sandi
+    const fp = await reqJson(`${baseUrl}/api/v1/auth/forgot-password`, {
+      method: 'POST',
+      body: JSON.stringify({ email: 'egi@royalstore.id' }),
+    });
+    assert.equal(fp.status, 200);
+
+    const vc = await reqJson(`${baseUrl}/api/v1/auth/verify-code`, {
+      method: 'POST',
+      body: JSON.stringify({ email: 'egi@royalstore.id', kode: '482913' }),
+    });
+    assert.equal(vc.status, 200);
+
+    const rp = await reqJson(`${baseUrl}/api/v1/auth/reset-password`, {
+      method: 'POST',
+      body: JSON.stringify({ email: 'egi@royalstore.id', kode: '482913', kata_sandi_baru: 'sandiBaru2026' }),
+    });
+    assert.equal(rp.status, 200);
+
+    const relogin = await reqJson(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      body: JSON.stringify({ identitas: 'egi_owner', kata_sandi: 'sandiBaru2026' }),
+    });
+    assert.equal(relogin.status, 200);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Mutasi Stok, Anti-Minus, Notifikasi Dinamis, & Analitik Non-Finansial (Skenario Uji Project Plan)', async () => {
+  const { server, baseUrl } = await startServer();
+  try {
+    // 1. Produk Rok Plisket (id=11) stok awal 5 pcs -> jual 2 pcs via WhatsApp -> sisa 3 pcs (Menipis)
+    const sale = await reqJson(`${baseUrl}/api/v1/transactions`, {
+      method: 'POST',
+      body: JSON.stringify({ product_id: 11, jumlah: 2, kanal: 'WhatsApp' }),
+    });
+    assert.equal(sale.status, 201);
+    assert.equal(sale.body.data.product.stok_pcs, 3);
+    assert.equal(sale.body.data.product.status_stok, 'Menipis');
+    assert.equal(sale.body.data.mutation.jenis, 'KELUAR');
+
+    // Pastikan muncul di daftar notifikasi stok menipis
+    const notifsBefore = await reqJson(`${baseUrl}/api/v1/notifications`);
+    assert.equal(notifsBefore.status, 200);
+    assert.ok(notifsBefore.body.data.some((n) => n.product_id === 11 && n.tipe_status === 'MENIPIS'));
+
+    // 2. Penjualan pada produk stok 0 pcs (Dress Floral Midi, id=7) wajib ditolak (409 anti-minus)
+    const zeroSale = await reqJson(`${baseUrl}/api/v1/mutations/sale`, {
+      method: 'POST',
+      body: JSON.stringify({ product_id: 7, jumlah: 1, kanal: 'Toko Offline' }),
+    });
+    assert.equal(zeroSale.status, 409);
+    assert.equal(zeroSale.body.error.code, 'OUT_OF_STOCK');
+
+    // 3. Penjualan melebihi sisa stok ditolak (409) & payload memuat nominal harga ditolak (400)
+    const overSale = await reqJson(`${baseUrl}/api/v1/mutations/sale`, {
+      method: 'POST',
+      body: JSON.stringify({ product_id: 11, jumlah: 99, kanal: 'Instagram' }),
+    });
+    assert.equal(overSale.status, 409);
+
+    const priceLeak = await reqJson(`${baseUrl}/api/v1/transactions`, {
+      method: 'POST',
+      body: JSON.stringify({ product_id: 11, jumlah: 1, kanal: 'Toko Offline', nominal: 20000 }),
+    });
+    assert.equal(priceLeak.status, 400);
+    assert.equal(priceLeak.body.error.code, 'PRIVACY_POLICY_VIOLATION');
+
+    // 4. Tambah stok barang masuk +10 pcs pada id=11 -> stok menjadi 13 pcs (Tersedia) & hilang dari notifikasi!
+    const restock = await reqJson(`${baseUrl}/api/v1/mutations/restock`, {
+      method: 'POST',
+      body: JSON.stringify({ product_id: 11, jumlah: 10, kanal: 'Stok baru', catatan: 'Restock bal baru' }),
+    });
+    assert.equal(restock.status, 201);
+    assert.equal(restock.body.data.product.stok_pcs, 13);
+    assert.equal(restock.body.data.product.status_stok, 'Tersedia');
+
+    const notifsAfter = await reqJson(`${baseUrl}/api/v1/notifications`);
+    assert.equal(notifsAfter.body.data.some((n) => n.product_id === 11), false);
+
+    // Tandai semua notifikasi dibaca
+    const readAll = await reqJson(`${baseUrl}/api/v1/notifications/read-all`, { method: 'PATCH' });
+    assert.equal(readAll.status, 200);
+
+    // 5. Riwayat mutasi & ringkasan analitik bebas harga
+    const mutList = await reqJson(`${baseUrl}/api/v1/mutations?product_id=11`);
+    assert.equal(mutList.status, 200);
+    assert.ok(mutList.body.data.length >= 2);
+
+    const analytics = await reqJson(`${baseUrl}/api/v1/analytics/summary`);
+    assert.equal(analytics.status, 200);
+    assert.ok(analytics.body.data.kpis.total_stok_pcs > 0);
+    assert.equal(analytics.body.data.tren_harian.length, 7);
+    assert.equal(analytics.body.data.ranking_kategori.length, 6);
+    assert.equal('harga' in analytics.body.data.kpis, false);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Integrasi AI: Caching Mingguan Restock, Fallback saat Rate-Limit 429, CV Auto-Fill, & Chat Guardrails', async () => {
+  let llmCalls = 0;
+  let forceRateLimit = false;
+
+  const mockFetch = async (url) => {
+    const u = String(url);
+    if (u.endsWith('/api/v1/restock/narrative')) {
+      llmCalls += 1;
+      if (forceRateLimit) {
+        return new Response(JSON.stringify({ detail: 'Quota exceeded' }), { status: 429 });
+      }
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            narasi_poin: [
+              { judul: 'Ringkasan AI', isi: 'Prioritaskan restock Cardigan Rajut dan Dress Floral Midi minggu ini.' },
+            ],
+            sumber: 'LLM_PROPRIETARY',
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    if (u.endsWith('/api/v1/ai/classify')) {
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: { kategori: 'Cardigan', warna: 'Krem', confidence: 0.93, low_confidence_fallback: false },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    if (u.endsWith('/api/v1/rag/sync-stock')) {
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    }
+    return new Response('Not Found', { status: 404 });
+  };
+
+  const aiBridge = createAiBridgeService({
+    aiServiceUrl: 'http://mock-ai:8000',
+    timeoutMs: 2000,
+    fetchImpl: mockFetch,
+  });
+
+  const { server, baseUrl } = await startServer({ aiBridge });
+  try {
+    // 1. Panggilan pertama GET /restock memanggil LLM 1x lalu menyimpan ke cache mingguan
+    const r1 = await reqJson(`${baseUrl}/api/v1/restock?periode_label=2026-W50`);
+    assert.equal(r1.status, 200);
+    assert.equal(r1.body.data.narrative.sumber, 'LLM_PROPRIETARY');
+    assert.equal(r1.body.data.narrative.cache_hit, false);
+    assert.equal(llmCalls, 1);
+
+    // 2. Panggilan kedua pada minggu yang sama mengambil langsung dari cache DB (0 panggilan LLM tambahan!)
+    const r2 = await reqJson(`${baseUrl}/api/v1/restock?periode_label=2026-W50`);
+    assert.equal(r2.status, 200);
+    assert.equal(r2.body.data.narrative.cache_hit, true);
+    assert.equal(llmCalls, 1);
+
+    // 3. Simulasi LLM kena HTTP 429 Rate-Limit -> retry backoff lalu turun mulus ke FALLBACK_RULE tanpa server crash
+    forceRateLimit = true;
+    const rFallback = await reqJson(`${baseUrl}/api/v1/restock/narrative`, {
+      method: 'POST',
+      body: JSON.stringify({ periode_label: '2026-W51', force_refresh: true }),
+    });
+    assert.equal(rFallback.status, 200);
+    assert.equal(rFallback.body.data.sumber, 'FALLBACK_RULE');
+    assert.ok(rFallback.body.data.narasi_poin.length >= 2);
+
+    // 4. Uji CV Auto-Fill multipart/form-data dengan field "foto" (kontrak scanService.js Frontend)
+    const form = new FormData();
+    form.append('foto', new Blob([Buffer.from([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' }), 'cardigan.jpg');
+    const cv = await reqJson(`${baseUrl}/api/v1/ai/classify`, {
+      method: 'POST',
+      body: form,
+    });
+    assert.equal(cv.status, 200);
+    assert.equal(cv.body.data.kategori, 'Cardigan');
+    assert.equal(cv.body.data.category_id, 2);
+    assert.equal(cv.body.data.warna, 'Krem');
+
+    // 5. Uji Chat Assistant: Guardrails menolak pertanyaan harga & politik, dan menjawab stok dari fallback DB
+    const askPrice = await reqJson(`${baseUrl}/api/v1/ai/chat`, {
+      method: 'POST',
+      body: JSON.stringify({ message: 'Kak harga blouse satin berapa rupiah?' }),
+    });
+    assert.equal(askPrice.status, 200);
+    assert.equal(askPrice.body.data.provider_used, 'guardrail_privacy');
+
+    const askPolitics = await reqJson(`${baseUrl}/api/v1/ai/chat`, {
+      method: 'POST',
+      body: JSON.stringify({ message: 'Siapa kandidat presiden pemilu tahun depan?' }),
+    });
+    assert.equal(askPolitics.status, 200);
+    assert.equal(askPolitics.body.data.intent, 'oot');
+
+    const askStock = await reqJson(`${baseUrl}/api/v1/ai/chat`, {
+      method: 'POST',
+      body: JSON.stringify({ message: 'Ada blouse ukuran L yang masih ready?' }),
+    });
+    assert.equal(askStock.status, 200);
+    assert.ok(askStock.body.data.matched_products.length > 0);
+
+    // 6. Cek ketersediaan OpenAPI JSON & halaman Swagger UI
+    const spec = await reqJson(`${baseUrl}/api/v1/openapi.json`);
+    assert.equal(spec.status, 200);
+    assert.equal(spec.body.openapi, '3.0.3');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

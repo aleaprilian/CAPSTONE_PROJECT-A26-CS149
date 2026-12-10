@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as pengaturanService from '../services/pengaturanService.js';
 import { setBatasMenipis } from '../utils/stock.js';
 
@@ -13,6 +13,18 @@ export function PengaturanProvider({ children }) {
     setBatasMenipis(awal.pengaturan.batasMenipis); // dipasang sebelum komponen pertama dirender
     return awal;
   });
+
+  useEffect(() => {
+    let aktif = true;
+    pengaturanService.ambilPengaturanServer().then((serverData) => {
+      if (!aktif || !serverData) return;
+      setBatasMenipis(serverData.pengaturan.batasMenipis);
+      setData(serverData);
+    });
+    return () => {
+      aktif = false;
+    };
+  }, []);
 
   const simpanProfil = useCallback(async (profil) => {
     const hasil = await pengaturanService.simpanProfil(profil);

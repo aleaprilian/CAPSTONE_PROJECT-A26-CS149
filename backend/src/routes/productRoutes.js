@@ -2,9 +2,9 @@ import { Router } from 'express';
 import { createProductController } from '../controllers/productController.js';
 import { asyncHandler } from '../middlewares/errorHandler.js';
 
-export function createProductRouter(repo) {
+export function createProductRouter(repo, aiBridge = null) {
   const router = Router();
-  const controller = createProductController(repo);
+  const controller = createProductController(repo, aiBridge);
 
   router.get('/', asyncHandler(controller.listProducts));
   router.get('/:id', asyncHandler(controller.getProductById));

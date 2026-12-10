@@ -1,0 +1,159 @@
+{
+  "info": {
+    "name": "RoyalStore Backend API (A26-CS149)",
+    "_postman_id": "a26cs149-royalstore-backend-v1",
+    "description": "Koleksi endpoint REST API Backend RoyalStore (6 Kategori Resmi, Mutasi Atomik Anti-Minus, Caching Narasi AI Mingguan, & CV Auto-Fill).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api/v1" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health & Docs",
+      "item": [
+        {
+          "name": "GET Health Check",
+          "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+        },
+        {
+          "name": "GET OpenAPI Spec",
+          "request": { "method": "GET", "url": "{{baseUrl}}/openapi.json" }
+        }
+      ]
+    },
+    {
+      "name": "2. Auth & Settings",
+      "item": [
+        {
+          "name": "POST Login (Egi)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identitas\": \"egi_royalthrift\",\n  \"kata_sandi\": \"royalstore123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "GET Store Settings & Profile",
+          "request": { "method": "GET", "url": "{{baseUrl}}/settings" }
+        },
+        {
+          "name": "PUT Update Low Stock Threshold",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"batas_menipis\": 3,\n  \"notifikasi_aplikasi\": true,\n  \"pengingat_restock\": true,\n  \"hari_pengingat\": \"Senin\",\n  \"jam_pengingat\": \"08:00\"\n}"
+            },
+            "url": "{{baseUrl}}/settings"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Categories & Products",
+      "item": [
+        {
+          "name": "GET 6 Master Categories",
+          "request": { "method": "GET", "url": "{{baseUrl}}/categories" }
+        },
+        {
+          "name": "GET Filter Products (<3s)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/products?ukuran=M&status=menipis" }
+        },
+        {
+          "name": "POST Create Product",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": 2,\n  \"nama_produk\": \"Cardigan Rajut Oversize\",\n  \"warna\": \"Krem\",\n  \"ukuran\": \"M\",\n  \"stok_pcs\": 4\n}"
+            },
+            "url": "{{baseUrl}}/products"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Stock Mutations & Sales (Atomic)",
+      "item": [
+        {
+          "name": "GET Mutation History",
+          "request": { "method": "GET", "url": "{{baseUrl}}/mutations" }
+        },
+        {
+          "name": "POST Record Sale (Potong Stok Atomik)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": 2,\n  \"jumlah\": 1,\n  \"kanal\": \"WhatsApp\"\n}"
+            },
+            "url": "{{baseUrl}}/transactions"
+          }
+        },
+        {
+          "name": "POST Record Restock (+Stok Masuk)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": 7,\n  \"jumlah\": 8,\n  \"kanal\": \"Stok baru\",\n  \"catatan\": \"Restock bal mingguan\"\n}"
+            },
+            "url": "{{baseUrl}}/mutations/restock"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Notifications, Analytics & AI Restock",
+      "item": [
+        {
+          "name": "GET Stock Notifications",
+          "request": { "method": "GET", "url": "{{baseUrl}}/notifications" }
+        },
+        {
+          "name": "GET Analytics Summary (Unit-Only)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/analytics/summary" }
+        },
+        {
+          "name": "GET Restock Forecast + Cached Weekly Narrative",
+          "request": { "method": "GET", "url": "{{baseUrl}}/restock" }
+        },
+        {
+          "name": "POST Refresh Weekly AI Narrative (+Fallback)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"force_refresh\": true\n}"
+            },
+            "url": "{{baseUrl}}/restock/narrative"
+          }
+        },
+        {
+          "name": "POST AI Chat Assistant",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Kak ada blouse ukuran M yang masih ready?\"\n}"
+            },
+            "url": "{{baseUrl}}/ai/chat"
+          }
+        }
+      ]
+    }
+  ]
+}

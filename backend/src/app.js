@@ -2,16 +2,45 @@ import cors from 'cors';
 import express, { Router } from 'express';
 import { createHealthController } from './controllers/healthController.js';
 import { asyncHandler, errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
+import { createAiRouter } from './routes/aiRoutes.js';
+import { createAnalyticsRouter } from './routes/analyticsRoutes.js';
+import { createAuthRouter } from './routes/authRoutes.js';
 import { createCategoryRouter } from './routes/categoryRoutes.js';
+import { createDocsRouter } from './routes/docsRoutes.js';
+import { createMutationRouter } from './routes/mutationRoutes.js';
+import { createNotificationRouter } from './routes/notificationRoutes.js';
 import { createProductRouter } from './routes/productRoutes.js';
+import { createRestockRouter } from './routes/restockRoutes.js';
+import { registerSettingsAndProfileRoutes } from './routes/settingsRoutes.js';
+import { createAiBridgeService } from './services/aiBridgeService.js';
 
 /**
- * Membangun instance Express dengan repositori terinjeksi agar mudah diuji.
+ * Membangun instance Express dengan repositori & jembatan AI terinjeksi agar mudah diuji.
  */
-export function createApp(repo, { corsOrigins = ['http://localhost:5173'] } = {}) {
+export function createApp(
+  repo,
+  {
+    corsOrigins = ['http://localhost:5173'],
+    jwtSecret = 'royalstore-dev-jwt-secret-a26-cs149',
+    aiBridge = null,
+    aiServiceUrl = '',
+    aiSyncApiKey = '',
+    aiTimeoutMs = 12000,
+    restockRefreshCooldownMs = 0,
+  } = {},
+) {
   const app = express();
+  const bridge =
+    aiBridge ||
+    createAiBridgeService({
+      aiServiceUrl,
+      aiSyncApiKey,
+      timeoutMs: aiTimeoutMs,
+    });
+
   const healthController = createHealthController(repo);
   const apiRouter = Router();
+  const mutationRouter = createMutationRouter(repo, bridge);
 
   app.use(
     cors({
@@ -19,11 +48,20 @@ export function createApp(repo, { corsOrigins = ['http://localhost:5173'] } = {}
       credentials: true,
     }),
   );
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '2mb' }));
 
   apiRouter.get('/health', asyncHandler(healthController.getHealth));
+  apiRouter.use(createDocsRouter());
+  apiRouter.use('/auth', createAuthRouter(repo, { jwtSecret }));
+  registerSettingsAndProfileRoutes(apiRouter, repo);
   apiRouter.use('/categories', createCategoryRouter(repo));
-  apiRouter.use('/products', createProductRouter(repo));
+  apiRouter.use('/products', createProductRouter(repo, bridge));
+  apiRouter.use('/mutations', mutationRouter);
+  apiRouter.use('/transactions', mutationRouter);
+  apiRouter.use('/notifications', createNotificationRouter(repo));
+  apiRouter.use('/analytics', createAnalyticsRouter(repo));
+  apiRouter.use('/restock', createRestockRouter(repo, bridge, { refreshCooldownMs: restockRefreshCooldownMs }));
+  apiRouter.use('/ai', createAiRouter(repo, bridge));
 
   app.use('/api', apiRouter);
   app.use('/api/v1', apiRouter);
