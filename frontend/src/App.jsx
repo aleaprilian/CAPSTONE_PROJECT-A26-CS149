@@ -15,6 +15,7 @@ import ProdukPage from './pages/admin/ProdukPage.jsx';
 import TambahProdukPage from './pages/admin/TambahProdukPage.jsx';
 import UbahProdukPage from './pages/admin/UbahProdukPage.jsx';
 import BerandaPage from './pages/admin/BerandaPage.jsx';
+import TransaksiPage from './pages/admin/TransaksiPage.jsx';
 import PlaceholderPage from './pages/admin/PlaceholderPage.jsx';
 import ProfilPage from './pages/admin/ProfilPage.jsx';
 import PengaturanPage from './pages/admin/PengaturanPage.jsx';
@@ -47,7 +48,7 @@ export default function App() {
           <Route path="produk/tambah" element={<TambahProdukPage />} />
           <Route path="produk/:id/ubah" element={<UbahProdukPage />} />
           <Route path="beranda" element={<BerandaPage />} />
-          <Route path="transaksi" element={<PlaceholderPage judul="Transaksi" />} />
+          <Route path="transaksi" element={<TransaksiPage />} />
           <Route path="analitik-penjualan" element={<PlaceholderPage judul="Analitik Penjualan" />} />
           <Route path="rekomendasi-restock" element={<PlaceholderPage judul="Rekomendasi Restock" />} />
           <Route path="pengaturan" element={<PengaturanPage />} />
