@@ -1,0 +1,31 @@
+kategori,ukuran,stok_tersisa,terjual_7_hari,prediksi_minggu_depan,saran_restock_unit,cover_hari,prioritas
+Blouse,S,20,5,2,0,78.0,Sedang
+Blouse,M,33,3,2,0,104.8,Sedang
+Blouse,L,0,1,0,0,0.0,Sedang
+Blouse,XL,0,0,0,0,0.0,Sedang
+Blouse,Semua Ukuran,1,0,0,0,20.6,Sedang
+Cardigan,S,8,0,1,0,40.0,Sedang
+Cardigan,M,10,1,2,0,31.1,Sedang
+Cardigan,L,48,2,2,0,174.8,Sedang
+Cardigan,XL,0,2,0,0,0.0,Sedang
+Cardigan,Semua Ukuran,8,0,1,0,85.3,Sedang
+Kemeja,S,24,5,3,0,62.6,Sedang
+Kemeja,M,42,4,4,0,72.4,Sedang
+Kemeja,L,22,4,4,0,43.5,Sedang
+Kemeja,XL,0,3,0,0,0.0,Sedang
+Kemeja,Semua Ukuran,0,0,0,0,0.0,Sedang
+Dress,S,48,5,3,0,119.3,Sedang
+Dress,M,51,8,3,0,102.8,Sedang
+Dress,L,31,3,3,0,79.7,Sedang
+Dress,XL,25,1,1,0,173.9,Sedang
+Dress,Semua Ukuran,13,2,1,0,87.2,Sedang
+Rok,S,10,1,1,0,58.4,Sedang
+Rok,M,0,0,0,0,0.0,Sedang
+Rok,L,3,1,1,0,18.9,Sedang
+Rok,XL,3,1,1,0,28.9,Sedang
+Rok,Semua Ukuran,0,1,0,0,0.0,Sedang
+Celana,S,51,7,4,0,79.9,Sedang
+Celana,M,69,9,8,0,58.0,Sedang
+Celana,L,4,4,4,0,7.0,Sedang
+Celana,XL,19,2,2,0,58.9,Sedang
+Celana,Semua Ukuran,23,2,2,0,93.7,Sedang
