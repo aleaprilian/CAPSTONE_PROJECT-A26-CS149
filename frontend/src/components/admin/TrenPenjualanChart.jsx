@@ -31,6 +31,9 @@ export default function TrenPenjualanChart({ data }) {
   const jumlahAktual = titik.filter((t) => !t.prakiraan).length;
   const terpilih = aktif === null ? null : titik[aktif];
   const singkat = lebar < 460;
+  // Jika titiknya banyak, label dan titik dijarangkan agar tidak bertumpuk.
+  const langkah = Math.ceil(data.length / Math.max(1, Math.floor(lebarPlot / 44)));
+  const padat = jarak < 20;
 
   return (
     <div ref={wadah} className="relative w-full">
@@ -62,13 +65,13 @@ export default function TrenPenjualanChart({ data }) {
             <circle
               cx={t.x}
               cy={t.y}
-              r={aktif === i ? 6 : 4.5}
+              r={aktif === i ? 6 : padat ? 2.5 : 4.5}
               fill={t.prakiraan ? WARNA_PREDIKSI : WARNA_AKTUAL}
               stroke="#fff"
               strokeWidth="2"
             />
             <text x={t.x} y={TINGGI - 8} textAnchor="middle" fontSize="11" fill="#64748b">
-              {singkat ? t.hari.slice(0, 3) : t.hari}
+              {(data.length - 1 - i) % langkah === 0 && (singkat && !/^\d/.test(t.hari) ? t.hari.slice(0, 3) : t.hari)}
             </text>
             {/* Area sentuh yang lebih lebar daripada titiknya */}
             <rect
