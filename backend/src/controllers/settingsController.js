@@ -1,0 +1,108 @@
+import { AppError } from '../utils/errors.js';
+import { assertPrivacySafeObject, validateSettingsPayload } from '../utils/mutationValidation.js';
+
+export function createSettingsController(repo) {
+  return {
+    async getSettings(_req, res) {
+      const bundle = await repo.getSettingsBundle();
+      res.status(200).json({
+        success: true,
+        ...bundle,
+        data: bundle,
+      });
+    },
+
+    async updateSettings(req, res) {
+      const updates = validateSettingsPayload(req.body || {});
+      if (Object.keys(updates).length === 0) {
+        throw new AppError(400, 'Tidak ada field pengaturan yang dikirim.', 'EMPTY_UPDATE');
+      }
+      const updated = await repo.updateSettings(updates);
+      res.status(200).json({
+        success: true,
+        message: 'Pengaturan toko berhasil disimpan.',
+        data: updated,
+      });
+    },
+
+    async updateProfile(req, res) {
+      const body = req.body || {};
+      assertPrivacySafeObject(body);
+
+      const namaLengkap = body.nama_lengkap ?? body.namaLengkap;
+      const namaPengguna = body.nama_pengguna ?? body.namaPengguna;
+      const fotoUrl = body.foto_url !== undefined ? body.foto_url : body.fotoUrl;
+
+      const patch = {};
+      if (namaLengkap !== undefined) {
+        if (typeof namaLengkap !== 'string' || !namaLengkap.trim()) {
+          throw new AppError(400, 'Nama lengkap tidak boleh kosong.', 'VALIDATION_ERROR');
+        }
+        patch.nama_lengkap = namaLengkap.trim().slice(0, 100);
+      }
+      if (namaPengguna !== undefined) {
+        const cleanUser = String(namaPengguna || '').trim();
+        if (!/^[a-zA-Z0-9_]{3,60}$/.test(cleanUser)) {
+          throw new AppError(
+            400,
+            'Nama pengguna harus 3-60 karakter huruf, angka, atau garis bawah (_).',
+            'VALIDATION_ERROR',
+          );
+        }
+        patch.nama_pengguna = cleanUser;
+      }
+      if (fotoUrl !== undefined) {
+        patch.foto_url = fotoUrl ? String(fotoUrl).trim() : null;
+      }
+
+      if (Object.keys(patch).length === 0) {
+        throw new AppError(400, 'Tidak ada perubahan profil yang dikirim.', 'EMPTY_UPDATE');
+      }
+
+      const profil = await repo.updateProfile(patch);
+      res.status(200).json({
+        success: true,
+        message: 'Profil berhasil diperbarui.',
+        data: profil,
+      });
+    },
+
+    async updatePassword(req, res) {
+      const body = req.body || {};
+      const saatIni = body.kata_sandi_saat_ini ?? body.kataSandiSaatIni;
+      const baru = body.kata_sandi_baru ?? body.kataSandiBaru;
+
+      if (!saatIni || !baru) {
+        throw new AppError(400, 'Kata sandi saat ini dan kata sandi baru wajib diisi.', 'VALIDATION_ERROR');
+      }
+      if (String(baru).length < 6) {
+        throw new AppError(400, 'Kata sandi baru minimal 6 karakter.', 'VALIDATION_ERROR');
+      }
+
+      await repo.changePassword(saatIni, baru);
+      res.status(200).json({
+        success: true,
+        message: 'Kata sandi berhasil diperbarui.',
+        data: { updated: true },
+      });
+    },
+
+    async updateChannels(req, res) {
+      const body = req.body || {};
+      const list = body.kanal_aktif ?? body.kanalAktif;
+      if (!Array.isArray(list) || list.length === 0) {
+        throw new AppError(400, 'Minimal harus ada satu kanal penjualan aktif.', 'VALIDATION_ERROR');
+      }
+      const cleaned = [...new Set(list.map((k) => String(k || '').trim()).filter(Boolean))].slice(0, 8);
+      if (cleaned.length === 0) {
+        throw new AppError(400, 'Minimal harus ada satu kanal penjualan aktif.', 'VALIDATION_ERROR');
+      }
+      const updated = await repo.updateChannels(cleaned);
+      res.status(200).json({
+        success: true,
+        message: 'Kanal penjualan aktif berhasil diperbarui.',
+        data: updated,
+      });
+    },
+  };
+}
