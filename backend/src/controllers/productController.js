@@ -4,7 +4,7 @@ import {
   validateUpdateProductPayload,
 } from '../utils/productValidation.js';
 
-export function createProductController(repo) {
+export function createProductController(repo, aiBridge = null) {
   return {
     async listProducts(req, res) {
       const result = await repo.listProducts(req.query);
@@ -27,6 +27,7 @@ export function createProductController(repo) {
     async createProduct(req, res) {
       const payload = validateCreateProductPayload(req.body);
       const created = await repo.createProduct(payload);
+      aiBridge?.notifyStockSync({ event: 'PRODUCT_UPSERTED', product: created });
       res.status(201).json({
         success: true,
         message: 'Produk berhasil ditambahkan.',
@@ -38,6 +39,7 @@ export function createProductController(repo) {
       const id = parsePositiveIntId(req.params.id, 'ID produk');
       const updates = validateUpdateProductPayload(req.body);
       const updated = await repo.updateProduct(id, updates);
+      aiBridge?.notifyStockSync({ event: 'PRODUCT_UPSERTED', product: updated });
       res.status(200).json({
         success: true,
         message: 'Produk berhasil diperbarui.',
@@ -48,6 +50,7 @@ export function createProductController(repo) {
     async deleteProduct(req, res) {
       const id = parsePositiveIntId(req.params.id, 'ID produk');
       const deleted = await repo.deleteProduct(id);
+      aiBridge?.notifyStockSync({ event: 'PRODUCT_DELETED', product_id: deleted.id });
       res.status(200).json({
         success: true,
         message: `Produk "${deleted.nama_produk}" berhasil dihapus.`,
