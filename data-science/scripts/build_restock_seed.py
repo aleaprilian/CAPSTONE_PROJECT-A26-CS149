@@ -2,7 +2,7 @@
 Membuat seed tabel `restock_forecasts` (Supabase) dari dataset sintetis v2.
 
 Alur (semua deterministik, tanpa harga):
- 1. Ramal per KATEGORI x UKURAN (35 sel) -> dibulatkan ke INT. Sumber: --pred-file (model terpilih benchmark) atau,
+ 1. Ramal per KATEGORI x UKURAN (30 sel) -> dibulatkan ke INT. Sumber: --pred-file (model terpilih benchmark) atau,
     bila tidak diberikan, baseline rata-rata penjualan 56 hari terakhir x 7.
  2. saran_tambah (sel) = max(0, target - stok); target = prediksi (cover 7 hari) <- konvensi contoh API_CONTRACT (stok 2, prediksi 7, saran 5)
     (parameter --cover-hari mengubah target, mis. 14 = stok cukup 2 minggu)
@@ -147,7 +147,13 @@ def main():
         {"product_id": int(x.product_id), "nama_produk": x.nama_produk, "nama_kategori": x.kategori, "warna": x.warna,
          "ukuran": x.ukuran, "stok_pcs": int(x.stok_pcs), "prediksi_7_hari": int(x.prediksi_7_hari),
          "saran_tambah_pcs": int(x.saran_tambah_pcs), "prioritas": x.prioritas} for x in top.itertuples()]}
-    (out / "contoh_request_restock_narrative.json").write_text(json.dumps(req, indent=2, ensure_ascii=False), encoding="utf-8")
+    req_path = out / "contoh_request_restock_narrative.json"
+    if req["items"]:
+        req_path.write_text(json.dumps(req, indent=2, ensure_ascii=False), encoding="utf-8")
+    else:
+        # kontrak API mewajibkan minimal 1 item; tanpa saran restock tidak ada yang perlu dinarasikan
+        req_path.unlink(missing_ok=True)
+        print("PERINGATAN: tidak ada baris dengan saran > 0, contoh request narasi tidak dibuat.")
 
     # contoh payload agregat kategori x ukuran (format saran advisor)
     agg = cell.reset_index()
