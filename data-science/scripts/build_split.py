@@ -1,6 +1,6 @@
 """
 Membangun tabel fitur + pembagian train / validasi / uji untuk peramalan unit terjual 7 hari ke depan
-pada level KATEGORI x UKURAN (35 sel), sesuai payload advisor dan kolom `prediksi_7_hari`.
+pada level KATEGORI x UKURAN (30 sel), sesuai payload advisor dan kolom `prediksi_7_hari`.
 
 Unit data  : satu baris = (titik awal hari Minggu, kategori, ukuran).
 Target `y` : unit terjual (kanal penjualan saja) pada 7 hari setelah titik awal (Senin-Minggu).
@@ -66,7 +66,7 @@ def week_calendar(start: pd.Timestamp) -> dict:
 
 
 def make_features(d: pd.DataFrame, stock: pd.DataFrame, o: pd.Timestamp) -> pd.DataFrame:
-    """Fitur untuk SEMUA 35 sel pada titik awal `o`. Hanya membaca baris <= o (dijaga dengan .loc[:o])."""
+    """Fitur untuk SEMUA 30 sel pada titik awal `o`. Hanya membaca baris <= o (dijaga dengan .loc[:o])."""
     h = d.loc[:o]
     s = stock.loc[:o]
     assert h.index.max() == o and len(h) >= MIN_HISTORY

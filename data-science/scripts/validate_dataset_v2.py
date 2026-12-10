@@ -33,7 +33,7 @@ KANAL = {"Toko Offline", "WhatsApp", "Instagram", "Stok baru", "Penyesuaian"}   
 KANAL_PER_JENIS = {"KELUAR": {"Toko Offline", "WhatsApp", "Instagram", "Penyesuaian"},   # chk_mutations_kanal_jenis
                    "MASUK": {"Stok baru", "Penyesuaian"}}
 SALES = {"Toko Offline", "WhatsApp", "Instagram"}
-EXPECTED_CATS = ["Blouse", "Cardigan", "Kemeja", "Dress", "Rok", "Celana"]   # 6 seed categories
+EXPECTED_CATS = ["Blouse", "Cardigan", "Kemeja", "Dress", "Rok", "Celana"]   # 6 kategori (Jaket dikeluarkan 7 Des 2026)
 
 REQUIRED = {
     "categories.csv": ["id", "nama_kategori"],
@@ -92,7 +92,7 @@ def main(datadir: Path) -> int:
     check("demand_harian: kunci (tanggal, kategori) unik", int(day.duplicated(subset=["tanggal", "kategori"]).sum()) == 0)
 
     # 4. Domain nilai & CHECK constraint
-    check("master kategori = 6 kategori skema (urutan seed)", list(cat.sort_values("id")["nama_kategori"]) == EXPECTED_CATS,
+    check("master kategori = 6 kategori (Jaket dikeluarkan; urutan seed skema)", list(cat.sort_values("id")["nama_kategori"]) == EXPECTED_CATS,
           str(list(cat["nama_kategori"])))
     check("ENUM product_size valid", set(prod["ukuran"]) <= SIZES, str(set(prod["ukuran"]) - SIZES))
     check("ENUM mutation_type valid", set(mut["jenis"]) <= JENIS, str(set(mut["jenis"]) - JENIS))
