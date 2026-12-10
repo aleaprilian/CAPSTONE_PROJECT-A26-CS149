@@ -63,6 +63,19 @@ export function createApp(
   apiRouter.use('/restock', createRestockRouter(repo, bridge, { refreshCooldownMs: restockRefreshCooldownMs }));
   apiRouter.use('/ai', createAiRouter(repo, bridge));
 
+  app.get('/', (_req, res) => {
+    res.status(200).json({
+      success: true,
+      service: 'royalstore-backend',
+      message: 'RoyalStore REST API aktif. Lihat dokumentasi Swagger di /api/docs atau status di /api/v1/health.',
+      endpoints: {
+        health: '/api/v1/health',
+        docs: '/api/docs',
+        openapi: '/api/v1/openapi.json',
+      },
+    });
+  });
+
   app.use('/api', apiRouter);
   app.use('/api/v1', apiRouter);
 
