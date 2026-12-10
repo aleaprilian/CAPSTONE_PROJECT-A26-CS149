@@ -2,21 +2,21 @@
   "model_terpilih_dari_validasi": "Gradient Boosting (Poisson)",
   "hiperparameter": {
     "learning_rate": 0.1,
-    "max_depth": 3,
+    "max_depth": 4,
     "min_samples_leaf": 20,
     "max_iter": 250,
     "l2_regularization": 1.0
   },
   "uji": {
-    "MAE": 1.077,
-    "RMSE": 1.551,
-    "MAE_INT": 1.053,
-    "MAE_toko_mingguan": 9.13
+    "MAE": 1.122,
+    "RMSE": 1.629,
+    "MAE_INT": 1.107,
+    "MAE_toko_mingguan": 8.99
   },
   "baseline_uji": {
-    "MAE": 1.231,
-    "RMSE": 1.71,
-    "MAE_toko_mingguan": 8.62
+    "MAE": 1.15,
+    "RMSE": 1.592,
+    "MAE_toko_mingguan": 8.75
   },
   "n": {
     "train": 2340,

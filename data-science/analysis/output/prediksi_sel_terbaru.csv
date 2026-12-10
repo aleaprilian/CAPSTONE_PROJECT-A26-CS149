@@ -1,31 +1,31 @@
 kategori,ukuran,prediksi_float,model,data_terakhir
-Blouse,S,1.7939,Gradient Boosting (Poisson),2026-11-26
-Blouse,M,2.204,Gradient Boosting (Poisson),2026-11-26
-Blouse,L,0.3443,Gradient Boosting (Poisson),2026-11-26
-Blouse,XL,0.134,Gradient Boosting (Poisson),2026-11-26
-Blouse,Semua Ukuran,0.3396,Gradient Boosting (Poisson),2026-11-26
-Cardigan,S,1.401,Gradient Boosting (Poisson),2026-11-26
-Cardigan,M,2.2513,Gradient Boosting (Poisson),2026-11-26
-Cardigan,L,1.9221,Gradient Boosting (Poisson),2026-11-26
-Cardigan,XL,0.1033,Gradient Boosting (Poisson),2026-11-26
-Cardigan,Semua Ukuran,0.6568,Gradient Boosting (Poisson),2026-11-26
-Kemeja,S,2.6839,Gradient Boosting (Poisson),2026-11-26
-Kemeja,M,4.0599,Gradient Boosting (Poisson),2026-11-26
-Kemeja,L,3.5389,Gradient Boosting (Poisson),2026-11-26
-Kemeja,XL,0.3293,Gradient Boosting (Poisson),2026-11-26
-Kemeja,Semua Ukuran,0.3229,Gradient Boosting (Poisson),2026-11-26
-Dress,S,2.8169,Gradient Boosting (Poisson),2026-11-26
-Dress,M,3.4726,Gradient Boosting (Poisson),2026-11-26
-Dress,L,2.7235,Gradient Boosting (Poisson),2026-11-26
-Dress,XL,1.0064,Gradient Boosting (Poisson),2026-11-26
-Dress,Semua Ukuran,1.0437,Gradient Boosting (Poisson),2026-11-26
-Rok,S,1.1979,Gradient Boosting (Poisson),2026-11-26
-Rok,M,0.1924,Gradient Boosting (Poisson),2026-11-26
-Rok,L,1.1138,Gradient Boosting (Poisson),2026-11-26
-Rok,XL,0.7279,Gradient Boosting (Poisson),2026-11-26
-Rok,Semua Ukuran,0.0688,Gradient Boosting (Poisson),2026-11-26
-Celana,S,4.4689,Gradient Boosting (Poisson),2026-11-26
-Celana,M,8.3268,Gradient Boosting (Poisson),2026-11-26
-Celana,L,3.9765,Gradient Boosting (Poisson),2026-11-26
-Celana,XL,2.2575,Gradient Boosting (Poisson),2026-11-26
-Celana,Semua Ukuran,1.7178,Gradient Boosting (Poisson),2026-11-26
+Blouse,S,2.8576,Gradient Boosting (Poisson),2026-11-26
+Blouse,M,2.7341,Gradient Boosting (Poisson),2026-11-26
+Blouse,L,2.0217,Gradient Boosting (Poisson),2026-11-26
+Blouse,XL,0.7717,Gradient Boosting (Poisson),2026-11-26
+Blouse,Semua Ukuran,0.87,Gradient Boosting (Poisson),2026-11-26
+Cardigan,S,1.6429,Gradient Boosting (Poisson),2026-11-26
+Cardigan,M,2.1575,Gradient Boosting (Poisson),2026-11-26
+Cardigan,L,1.6513,Gradient Boosting (Poisson),2026-11-26
+Cardigan,XL,0.5889,Gradient Boosting (Poisson),2026-11-26
+Cardigan,Semua Ukuran,0.1565,Gradient Boosting (Poisson),2026-11-26
+Kemeja,S,3.2024,Gradient Boosting (Poisson),2026-11-26
+Kemeja,M,6.734,Gradient Boosting (Poisson),2026-11-26
+Kemeja,L,3.7714,Gradient Boosting (Poisson),2026-11-26
+Kemeja,XL,0.3332,Gradient Boosting (Poisson),2026-11-26
+Kemeja,Semua Ukuran,1.2128,Gradient Boosting (Poisson),2026-11-26
+Dress,S,2.1549,Gradient Boosting (Poisson),2026-11-26
+Dress,M,3.6347,Gradient Boosting (Poisson),2026-11-26
+Dress,L,2.5033,Gradient Boosting (Poisson),2026-11-26
+Dress,XL,0.4737,Gradient Boosting (Poisson),2026-11-26
+Dress,Semua Ukuran,1.2223,Gradient Boosting (Poisson),2026-11-26
+Rok,S,2.1532,Gradient Boosting (Poisson),2026-11-26
+Rok,M,2.8824,Gradient Boosting (Poisson),2026-11-26
+Rok,L,1.9561,Gradient Boosting (Poisson),2026-11-26
+Rok,XL,0.6099,Gradient Boosting (Poisson),2026-11-26
+Rok,Semua Ukuran,0.4043,Gradient Boosting (Poisson),2026-11-26
+Celana,S,7.1355,Gradient Boosting (Poisson),2026-11-26
+Celana,M,9.9908,Gradient Boosting (Poisson),2026-11-26
+Celana,L,7.2221,Gradient Boosting (Poisson),2026-11-26
+Celana,XL,2.616,Gradient Boosting (Poisson),2026-11-26
+Celana,Semua Ukuran,2.093,Gradient Boosting (Poisson),2026-11-26
