@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+tests/
+notebooks/
+scripts/
+artifacts/
+data/
+Dockerfile
+requirements-docker.txt
