@@ -12,6 +12,7 @@ import { bacaRiwayat } from '../../services/transaksiMock.js';
 import { getBatasMenipis } from '../../utils/stock.js';
 
 const KATEGORI_AKTIF = new Set(KATEGORI_MASTER.map((k) => k.nama_kategori));
+const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 
 function susunDaftar(riwayat, sumberData = DATA_RESTOCK, produkList = []) {
   const dasar = Array.isArray(sumberData) && sumberData.length > 0 ? sumberData : DATA_RESTOCK;
@@ -83,20 +84,19 @@ function susunDaftar(riwayat, sumberData = DATA_RESTOCK, produkList = []) {
 function normalisasiNarasi(rawNarasi) {
   if (!rawNarasi) return NARASI_RESTOCK;
 
-  if (Array.isArray(rawNarasi.narasi_poin) && rawNarasi.narasi_poin.length > 0) {
-    return rawNarasi.narasi_poin.map((teks, idx) => ({
-      judul: `Rekomendasi ${idx + 1}`,
-      teks,
-    }));
-  }
+  const poinList = Array.isArray(rawNarasi.narasi_poin)
+    ? rawNarasi.narasi_poin
+    : Array.isArray(rawNarasi)
+      ? rawNarasi
+      : [];
 
-  if (Array.isArray(rawNarasi) && rawNarasi.length > 0) {
-    return rawNarasi.map((item, idx) =>
+  if (poinList.length > 0) {
+    return poinList.map((item, idx) =>
       typeof item === 'string'
         ? { judul: `Rekomendasi ${idx + 1}`, teks: item }
         : {
-            judul: item.judul ?? item.title ?? `Rekomendasi ${idx + 1}`,
-            teks: item.teks ?? item.isi ?? item.body ?? '',
+            judul: item?.judul ?? item?.title ?? `Rekomendasi ${idx + 1}`,
+            teks: item?.teks ?? item?.isi ?? item?.body ?? '',
           },
     );
   }
@@ -127,7 +127,7 @@ function Kartu({ judul, nilai, satuan, keterangan, ikon: Ikon, warna, bahaya = f
 export default function RekomendasiRestockPage() {
   const { produk } = useProducts();
   const toast = useToast();
-  const [riwayat] = useState(bacaRiwayat);
+  const [riwayat] = useState(() => (PAKAI_MOCK ? bacaRiwayat() : []));
   const [sumberRestock, setSumberRestock] = useState(DATA_RESTOCK);
   const [narasiList, setNarasiList] = useState(NARASI_RESTOCK);
   const [metrik, setMetrik] = useState(METRIK_MODEL);

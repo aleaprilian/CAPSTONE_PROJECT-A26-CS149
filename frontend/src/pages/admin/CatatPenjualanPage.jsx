@@ -17,26 +17,24 @@ import {
   ubahPenjualan,
 } from '../../services/transaksiMock.js';
 
+const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
+
 function normalisasiSatuTransaksi(item, idFallback) {
   if (!item) return null;
+  const waktuRaw = item.waktu ?? item.waktu_transaksi ?? item.created_at ?? '';
+  const waktuParsed = typeof waktuRaw === 'number' ? waktuRaw : Date.parse(waktuRaw) || Date.now();
   if (Array.isArray(item.items)) {
     return {
       ...item,
       id: item.id ?? idFallback,
-      waktu:
-        typeof item.waktu === 'number'
-          ? item.waktu
-          : Date.parse(item.waktu || item.created_at || '') || Date.now(),
+      waktu: waktuParsed,
       kanal: item.kanal ?? item.channel ?? KANAL_PENJUALAN[0].nilai,
     };
   }
   const jumlah = Math.abs(Number(item.jumlah ?? item.qty ?? item.perubahan_stok ?? 1)) || 1;
   return {
     id: item.id ?? idFallback,
-    waktu:
-      typeof item.waktu === 'number'
-        ? item.waktu
-        : Date.parse(item.waktu || item.created_at || '') || Date.now(),
+    waktu: waktuParsed,
     kanal: item.kanal ?? item.channel ?? KANAL_PENJUALAN[0].nilai,
     items: [
       {
@@ -81,19 +79,8 @@ export default function CatatPenjualanPage() {
     setMemuatTransaksi(true);
 
     const cariDariService = async () => {
-      const fnAmbil =
-        mutationService.getMutations ||
-        mutationService.listMutations ||
-        mutationService.fetchMutations ||
-        mutationService.bacaMutasi;
-
-      if (typeof fnAmbil !== 'function') {
-        if (!batal) setMemuatTransaksi(false);
-        return;
-      }
-
       try {
-        const hasil = await fnAmbil();
+        const hasil = await mutationService.getMutations({ jenis: 'KELUAR' });
         const daftar = Array.isArray(hasil) ? hasil : hasil?.data ?? hasil?.mutations ?? hasil?.items ?? [];
         const ditemukan = daftar.find((item, idx) => String(item.id ?? `trx-${idx}`) === String(id));
         if (!batal) {
@@ -178,7 +165,7 @@ const kunciGrup = (p) => `${p.nama_produk}|${p.warna}`;
 const itemKosong = () => ({ key: kunciBaru(), grup: '', produkId: null, jumlah: '1' });
 
 function FormCatatPenjualan({ produk, transaksi }) {
-  const { ubah } = useProducts();
+  const { ubah, muat } = useProducts();
   const toast = useToast();
   const navigate = useNavigate();
   const modeUbah = Boolean(transaksi);
@@ -306,14 +293,6 @@ function FormCatatPenjualan({ produk, transaksi }) {
     const diterapkan = [];
 
     try {
-      for (const [idProduk, beda] of selisih) {
-        if (beda === 0) continue;
-        const p = produk.find((x) => x.id === idProduk);
-        if (!p) continue; // produk lama sudah dihapus: tidak ada stok yang perlu dikembalikan
-        await ubah(idProduk, { ...p, stok_pcs: p.stok_pcs - beda });
-        diterapkan.push(p);
-      }
-
       const data = {
         kanal,
         waktu: modeWaktu === 'otomatis' ? Date.now() : waktuMs,
@@ -330,25 +309,29 @@ function FormCatatPenjualan({ produk, transaksi }) {
         }),
       };
 
-      if (modeUbah) {
-        const fnUbah = mutationService.updateMutation || mutationService.editMutation;
-        if (typeof fnUbah === 'function') {
-          try {
-            await fnUbah(transaksi.id, data);
-          } catch {
-            ubahPenjualan(transaksi.id, data);
-          }
-        } else {
-          ubahPenjualan(transaksi.id, data);
+      // Pada mode API live untuk pencatatan penjualan baru, gunakan endpoint atomik
+      // POST /api/v1/mutations/sale per item agar stok terpotong atomik di Supabase
+      // (anti-minus + sinkronisasi AI otomatis) tanpa pemotongan ganda.
+      if (!PAKAI_MOCK && !modeUbah && typeof mutationService.recordSale === 'function') {
+        for (const [idProduk, totalJumlah] of diminta) {
+          await mutationService.recordSale({
+            product_id: idProduk,
+            jumlah: totalJumlah,
+            kanal,
+          });
         }
+        await muat?.();
       } else {
-        const fnSimpan = mutationService.createMutation || mutationService.recordSale;
-        if (typeof fnSimpan === 'function') {
-          try {
-            await fnSimpan(data);
-          } catch {
-            simpanPenjualan(data);
-          }
+        for (const [idProduk, beda] of selisih) {
+          if (beda === 0) continue;
+          const p = produk.find((x) => x.id === idProduk);
+          if (!p) continue; // produk lama sudah dihapus: tidak ada stok yang perlu dikembalikan
+          await ubah(idProduk, { ...p, stok_pcs: p.stok_pcs - beda });
+          diterapkan.push(p);
+        }
+
+        if (modeUbah) {
+          ubahPenjualan(transaksi.id, data);
         } else {
           simpanPenjualan(data);
         }

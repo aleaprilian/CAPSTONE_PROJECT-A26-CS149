@@ -129,11 +129,15 @@ function normalisasiSkor(skor) {
 function bangunTopKategori(daftar) {
   const dipakai = new Set();
   return (daftar ?? [])
-    .map((item) => ({
-      kategori: item?.kategori,
-      skor: normalisasiSkor(item?.skor),
-      master: KATEGORI_MASTER.find((k) => k.nama_kategori === item?.kategori),
-    }))
+    .map((item) => {
+      const kategori = item?.kategori ?? item?.category;
+      const skor = normalisasiSkor(item?.skor ?? item?.confidence);
+      return {
+        kategori,
+        skor,
+        master: KATEGORI_MASTER.find((k) => k.nama_kategori === kategori),
+      };
+    })
     .filter((item) => item.master && !dipakai.has(item.master.id) && dipakai.add(item.master.id))
     .sort((a, b) => (b.skor ?? -1) - (a.skor ?? -1))
     .slice(0, JUMLAH_TOP)
@@ -180,13 +184,25 @@ export async function pindaiFoto(file) {
       timeout: 30000,
     });
     const hasil = data?.data ?? data;
-    const daftar =
+    const rawTop =
       Array.isArray(hasil.top_kategori) && hasil.top_kategori.length > 0
         ? hasil.top_kategori
-        : hasil.kategori
-          ? [{ kategori: hasil.kategori, skor: hasil.skor }]
+        : Array.isArray(hasil.top3) && hasil.top3.length > 0
+          ? hasil.top3
           : [];
-    return susunHasil(hasil.warna, daftar, hasil.need_review);
+    const daftar =
+      rawTop.length > 0
+        ? rawTop
+        : hasil.kategori
+          ? [{ kategori: hasil.kategori, skor: hasil.skor ?? hasil.confidence }]
+          : [];
+    const perluReviewServer =
+      typeof hasil.need_review === 'boolean'
+        ? hasil.need_review
+        : typeof hasil.needs_review === 'boolean'
+          ? hasil.needs_review
+          : hasil.low_confidence_fallback;
+    return susunHasil(hasil.warna, daftar, perluReviewServer);
   } catch (error) {
     throw normalisasiGalat(error, 'Pemindaian foto gagal. Isi kategori dan warna secara manual.');
   }

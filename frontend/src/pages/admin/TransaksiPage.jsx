@@ -13,6 +13,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import * as mutationService from '../../services/mutationService.js';
 import { bacaPenjualan, hapusPenjualan } from '../../services/transaksiMock.js';
 
+const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 const PER_HALAMAN = 8;
 const SEMUA = 'Semua';
 
@@ -29,39 +30,43 @@ const OPSI_URUT = [
 const totalPcs = (t) => t.items.reduce((n, i) => n + i.jumlah, 0);
 
 function normalisasiRiwayat(raw) {
-  if (!Array.isArray(raw)) return bacaPenjualan();
-  return raw.map((item, idx) => {
-    if (Array.isArray(item.items)) {
+  if (!Array.isArray(raw)) return PAKAI_MOCK ? bacaPenjualan() : [];
+  return raw
+    .filter((item) => !item.jenis || String(item.jenis).toUpperCase() === 'KELUAR')
+    .map((item, idx) => {
+      const waktuRaw = item.waktu ?? item.waktu_transaksi ?? item.created_at ?? '';
+      const waktuParsed = typeof waktuRaw === 'number' ? waktuRaw : Date.parse(waktuRaw) || Date.now() - idx * 3600000;
+      if (Array.isArray(item.items)) {
+        return {
+          ...item,
+          id: item.id ?? `trx-${idx}`,
+          waktu: waktuParsed,
+          kanal: item.kanal ?? item.channel ?? 'Toko Offline',
+        };
+      }
+      const jumlah = Math.abs(Number(item.jumlah ?? item.qty ?? item.perubahan_stok ?? 1)) || 1;
       return {
-        ...item,
         id: item.id ?? `trx-${idx}`,
-        waktu: typeof item.waktu === 'number' ? item.waktu : Date.parse(item.waktu || item.created_at || '') || Date.now() - idx * 3600000,
+        waktu: waktuParsed,
         kanal: item.kanal ?? item.channel ?? 'Toko Offline',
+        items: [
+          {
+            produkId: item.produkId ?? item.product_id ?? item.produk_id,
+            nama: item.nama ?? item.nama_produk ?? 'Produk',
+            kategori: item.kategori ?? item.nama_kategori ?? '-',
+            warna: item.warna ?? '-',
+            ukuran: item.ukuran ?? 'M',
+            jumlah,
+          },
+        ],
       };
-    }
-    const jumlah = Math.abs(Number(item.jumlah ?? item.qty ?? item.perubahan_stok ?? 1)) || 1;
-    return {
-      id: item.id ?? `trx-${idx}`,
-      waktu: typeof item.waktu === 'number' ? item.waktu : Date.parse(item.waktu || item.created_at || '') || Date.now() - idx * 3600000,
-      kanal: item.kanal ?? item.channel ?? 'Toko Offline',
-      items: [
-        {
-          produkId: item.produkId ?? item.product_id ?? item.produk_id,
-          nama: item.nama ?? item.nama_produk ?? 'Produk',
-          kategori: item.kategori ?? item.nama_kategori ?? '-',
-          warna: item.warna ?? '-',
-          ukuran: item.ukuran ?? 'M',
-          jumlah,
-        },
-      ],
-    };
-  });
+    });
 }
 
 export default function TransaksiPage() {
   const { produk, memuat, galat, muat, ubah } = useProducts();
   const toast = useToast();
-  const [riwayat, setRiwayat] = useState(() => bacaPenjualan());
+  const [riwayat, setRiwayat] = useState(() => (PAKAI_MOCK ? bacaPenjualan() : []));
 
   const [cari, setCari] = useState('');
   const [kategori, setKategori] = useState(SEMUA);
@@ -75,27 +80,20 @@ export default function TransaksiPage() {
   const [galatHapus, setGalatHapus] = useState('');
 
   const muatRiwayat = useCallback(async () => {
-    const fnAmbil =
-      mutationService.getMutations ||
-      mutationService.listMutations ||
-      mutationService.fetchMutations ||
-      mutationService.bacaMutasi;
-
-    if (typeof fnAmbil !== 'function') {
-      setRiwayat(bacaPenjualan());
-      return;
-    }
-
     try {
-      const hasil = await fnAmbil();
+      const hasil = await mutationService.getMutations({ jenis: 'KELUAR' });
       const daftar = Array.isArray(hasil) ? hasil : hasil?.data ?? hasil?.mutations ?? hasil?.items;
-      if (Array.isArray(daftar) && daftar.length > 0) {
-        setRiwayat(normalisasiRiwayat(daftar));
-      } else {
+      if (Array.isArray(daftar)) {
+        if (daftar.length > 0 || !PAKAI_MOCK) {
+          setRiwayat(normalisasiRiwayat(daftar));
+        } else {
+          setRiwayat(bacaPenjualan());
+        }
+      } else if (PAKAI_MOCK) {
         setRiwayat(bacaPenjualan());
       }
     } catch {
-      setRiwayat(bacaPenjualan());
+      if (PAKAI_MOCK) setRiwayat(bacaPenjualan());
     }
   }, []);
 
@@ -174,16 +172,7 @@ export default function TransaksiPage() {
         if (p) await ubah(id, { ...p, stok_pcs: p.stok_pcs + jumlah });
       }
 
-      const fnHapus = mutationService.deleteMutation || mutationService.removeMutation;
-      if (typeof fnHapus === 'function') {
-        try {
-          await fnHapus(t.id);
-        } catch {
-          hapusPenjualan(t.id);
-        }
-      } else {
-        hapusPenjualan(t.id);
-      }
+      hapusPenjualan(t.id);
 
       await muatRiwayat();
       setAkanDihapus(null);
