@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import io
 import logging
+import os
+import time
 from contextlib import asynccontextmanager
 
-import gradio as gr
 import httpx
 from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
@@ -11,7 +13,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from PIL import Image
-import io
 
 from app.config import Settings, get_settings
 from app.schemas import (
@@ -36,15 +37,14 @@ from app.services.intent_service import IntentClassifierService
 from app.services.llm_service import LLMOrchestrator
 from app.services.rag_store import MultimodalCatalogRAGStore
 from app.services.telegram_service import TelegramService
-from app.ui import create_gradio_interface
 
 logger = logging.getLogger("royalstore-ai")
 
 
-async def _bootstrap_catalog_from_backend(settings: Settings, rag_store: MultimodalCatalogRAGStore) -> None:
-    """Opsional mengambil katalog awal dari backend Express saat startup tanpa mengubah kode backend."""
+async def _bootstrap_catalog_from_backend(settings: Settings, rag_store: MultimodalCatalogRAGStore) -> bool:
+    """Opsional mengambil katalog awal dari backend Express saat startup/cold-start tanpa mengubah kode backend."""
     if not settings.seed_catalog_on_startup or not settings.backend_api_url.strip():
-        return
+        return False
     url = f"{settings.backend_api_url.rstrip('/')}/products"
     try:
         async with httpx.AsyncClient(timeout=4.0) as client:
@@ -55,16 +55,20 @@ async def _bootstrap_catalog_from_backend(settings: Settings, rag_store: Multimo
                 if isinstance(items, list) and items:
                     rag_store.sync_stock(event="FULL_RESYNC", products=items)
                     logger.info("Katalog awal berhasil disinkronkan dari backend (%d produk).", len(items))
+                    return True
     except Exception:
         logger.debug("Backend belum aktif saat startup; menggunakan katalog seed/persisten lokal.")
+    return False
 
 
 def create_app(
     settings_override: Settings | None = None,
     http_client_override: httpx.AsyncClient | None = None,
-    mount_ui: bool = True,
+    mount_ui: bool | None = None,
 ) -> FastAPI:
     cfg = settings_override or get_settings()
+    if mount_ui is None:
+        mount_ui = not bool(os.environ.get("VERCEL"))
 
     intent_service = IntentClassifierService(
         artifacts_dir=cfg.artifacts_dir,
@@ -88,9 +92,21 @@ def create_app(
         telegram_service=telegram_service,
     )
 
+    sync_state = {"last_sync_at": 0.0}
+    catalog_sync_ttl_seconds = 60.0
+
+    async def _ensure_catalog_synced() -> None:
+        if not cfg.seed_catalog_on_startup or not cfg.backend_api_url.strip():
+            return
+        now = time.monotonic()
+        if sync_state["last_sync_at"] > 0.0 and (now - sync_state["last_sync_at"]) < catalog_sync_ttl_seconds:
+            return
+        sync_state["last_sync_at"] = now
+        await _bootstrap_catalog_from_backend(cfg, rag_store)
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        await _bootstrap_catalog_from_backend(cfg, rag_store)
+        await _ensure_catalog_synced()
         yield
 
     application = FastAPI(
@@ -178,6 +194,7 @@ def create_app(
 
     @application.post("/api/v1/rag/chat", response_model=RagChatResponse, tags=["Multimodal RAG"])
     async def rag_chat(payload: RagChatRequest):
+        await _ensure_catalog_synced()
         data = await pipeline.handle_chat(
             message=payload.message,
             image_base64=payload.image_base64,
@@ -203,6 +220,7 @@ def create_app(
 
     @application.get("/api/v1/rag/products", tags=["Catalog & Stock Sync"])
     async def list_synced_products():
+        await _ensure_catalog_synced()
         items = rag_store.list_products()
         return {
             "success": True,
@@ -225,6 +243,7 @@ def create_app(
             product=payload.product.model_dump() if payload.product else None,
             products=[p.model_dump() for p in payload.products] if payload.products else None,
         )
+        sync_state["last_sync_at"] = time.monotonic()
         return StockSyncResponse(
             message="Sinkronisasi stok ke layanan RAG berhasil diproses.",
             data=StockSyncData(
@@ -344,6 +363,7 @@ def create_app(
         if not text:
             text = "halo min"
 
+        await _ensure_catalog_synced()
         chat_res = await pipeline.handle_chat(
             message=text,
             image_pil=pil_img,
@@ -364,9 +384,45 @@ def create_app(
             },
         }
 
+    ui_mounted = False
     if mount_ui:
-        demo = create_gradio_interface(pipeline=pipeline, rag_store=rag_store, llm_service=llm_service)
-        gr.mount_gradio_app(application, demo, path="/")
+        try:
+            import gradio as gr
+            from app.ui import create_gradio_interface
+
+            demo = create_gradio_interface(pipeline=pipeline, rag_store=rag_store, llm_service=llm_service)
+            gr.mount_gradio_app(application, demo, path="/")
+            ui_mounted = True
+        except ImportError:
+            logger.info("Gradio tidak terpasang; menjalankan mode FastAPI serverless tanpa Gradio UI.")
+
+    if not ui_mounted:
+        @application.get("/", tags=["Health"])
+        async def root_info():
+            return {
+                "success": True,
+                "message": "RoyalStore AI Service aktif (FastAPI Serverless Mode).",
+                "data": {
+                    "service": cfg.app_name,
+                    "version": cfg.app_version,
+                    "vision_model_ready": rag_store.vision.ready,
+                    "gemini_configured": bool(cfg.gemini_api_key.strip()),
+                    "telegram_configured": bool(cfg.telegram_bot_token.strip()),
+                    "docs": "/docs",
+                    "health": "/api/v1/health",
+                    "endpoints": [
+                        "/api/v1/health",
+                        "/api/v1/ai/classify",
+                        "/api/v1/vision/classify-clothing",
+                        "/api/v1/intent/classify",
+                        "/api/v1/rag/chat",
+                        "/api/v1/rag/products",
+                        "/api/v1/rag/sync-stock",
+                        "/api/v1/restock/narrative",
+                        "/api/v1/telegram/webhook",
+                    ],
+                },
+            }
 
     return application
 

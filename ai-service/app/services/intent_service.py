@@ -4,8 +4,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import joblib
-import torch
+try:
+    import joblib
+except ImportError:
+    joblib = None  # type: ignore[assignment]
+
+try:
+    import torch
+except ImportError:
+    torch = None  # type: ignore[assignment]
 
 from app.schemas import IntentLabel, UserType
 from app.services.rag_store import NON_CATALOG_ITEM_PHRASES
@@ -65,7 +72,7 @@ class IntentClassifierService:
         self._load_models()
 
     def _try_load_finetuned_hf(self) -> bool:
-        if not self.allow_transformer:
+        if not self.allow_transformer or torch is None:
             return False
 
         source: str | None = None
@@ -97,21 +104,28 @@ class IntentClassifierService:
     def _load_models(self) -> None:
         self._try_load_finetuned_hf()
 
+        if joblib is None:
+            return
+
         primary_path = self.artifacts_dir / "intent_model.joblib"
         fast_path = self.artifacts_dir / "intent_fast_model.joblib"
         ut_path = self.artifacts_dir / "user_type_model.joblib"
 
-        if primary_path.exists():
-            bundle = joblib.load(primary_path)
-            if bundle.get("kind") == "embedding_clf" and not self.allow_transformer:
-                if fast_path.exists():
-                    bundle = joblib.load(fast_path)
-            self._intent_bundle = bundle
-        elif fast_path.exists():
-            self._intent_bundle = joblib.load(fast_path)
+        try:
+            if primary_path.exists():
+                bundle = joblib.load(primary_path)
+                if bundle.get("kind") == "embedding_clf" and not self.allow_transformer:
+                    if fast_path.exists():
+                        bundle = joblib.load(fast_path)
+                self._intent_bundle = bundle
+            elif fast_path.exists():
+                self._intent_bundle = joblib.load(fast_path)
 
-        if ut_path.exists():
-            self._user_type_model = joblib.load(ut_path)
+            if ut_path.exists():
+                self._user_type_model = joblib.load(ut_path)
+        except Exception:
+            self._intent_bundle = None
+            self._user_type_model = None
 
     def _get_encoder(self, model_name: str):
         if self._st_encoder is None:
@@ -145,7 +159,7 @@ class IntentClassifierService:
         model_used = "heuristic-slang-fallback"
 
         # 1. Prioritaskan fine-tuned Hugging Face Transformer (indolem/indobertweet-base-uncased)
-        if self._hf_model is not None and self._hf_tokenizer is not None:
+        if self._hf_model is not None and self._hf_tokenizer is not None and torch is not None:
             try:
                 hf_input = normalized if self.intent_apply_slang_norm else text.strip().lower()
                 enc = self._hf_tokenizer(
