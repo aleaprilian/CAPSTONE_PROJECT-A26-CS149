@@ -167,6 +167,27 @@ Layanan aktif di:
 
 ---
 
+## Computer Vision: Klasifikasi Kategori Pakaian (auto-fill)
+
+Endpoint `POST /api/v1/vision/classify-clothing` memakai model **MobileNetV3Small** (transfer learning, PyTorch) yang diekspor ke **ONNX** dan dijalankan dengan `onnxruntime` di CPU. Kode: `app/services/vision_service.py`. Dipakai juga oleh pencarian RAG berbasis gambar (`rag_store.classify_clothing_image`).
+
+| Hal | Isi |
+| :--- | :--- |
+| Kelas | 6 kelas: Blouse, Cardigan, Kemeja, Dress, Rok, Celana (subset kamus tabel `categories`). **Jaket belum dikenali model**; pemilik memilih manual |
+| Praproses | EXIF diputar, RGB, resize 224x224 BILINEAR, normalisasi ImageNet. Harus sama dengan saat training |
+| Keluaran | `ai_detected_category`, `ai_detected_color`, `confidence`, `needs_review`, `top3`, `source`, `model_version` |
+| `needs_review` | `true` bila `confidence` < `CV_CONFIDENCE_THRESHOLD` (default `0.5`). Pemilik toko memeriksa dan memilih kategori sendiri |
+| Warna | Bukan hasil model: pencocokan rata-rata warna bagian tengah foto ke palet (`detect_dominant_color_from_image`). Bisa meleset pada latar berwarna atau motif ramai |
+| Cadangan | Jika `models/cv/clothing_cv.onnx` atau `labels.json` tidak ada, dipakai heuristik lama (`source: "heuristic"`, `needs_review: true`) sehingga layanan tetap berjalan |
+
+File model: `models/cv/clothing_cv.onnx` dan `models/cv/labels.json`. Dibuat di Colab dengan `scripts/export_cv_colab.py` setelah training. Variabel opsional: `CV_MODEL_PATH`, `CV_LABELS_PATH`, `CV_CONFIDENCE_THRESHOLD`.
+
+Uji: `pytest tests/test_vision_service.py -q` (memakai sesi ONNX tiruan, tanpa file model).
+
+Catatan jujur: metrik model (macro F1, akurasi, latensi CPU) dicantumkan dari hasil notebook training di dokumen metrik, dan baru valid setelah model asli terpasang. Dataset berasal dari sumber publik/dummy dan tidak memuat harga atau keuntungan.
+
+---
+
 ## 7. Kontrak API
 
 Lihat [`API_CONTRACT.md`](./API_CONTRACT.md) untuk dokumentasi detail seluruh endpoint, contoh JSON request/response, validasi privasi UMKM (`422`), serta payload sinkronisasi stok.
