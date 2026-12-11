@@ -16,6 +16,7 @@ import TambahProdukPage from './pages/admin/TambahProdukPage.jsx';
 import UbahProdukPage from './pages/admin/UbahProdukPage.jsx';
 import BerandaPage from './pages/admin/BerandaPage.jsx';
 import TransaksiPage from './pages/admin/TransaksiPage.jsx';
+import CatatPenjualanPage from './pages/admin/CatatPenjualanPage.jsx';
 import AnalitikPenjualanPage from './pages/admin/AnalitikPenjualanPage.jsx';
 import RekomendasiRestockPage from './pages/admin/RekomendasiRestockPage.jsx';
 import PlaceholderPage from './pages/admin/PlaceholderPage.jsx';
@@ -51,6 +52,8 @@ export default function App() {
           <Route path="produk/:id/ubah" element={<UbahProdukPage />} />
           <Route path="beranda" element={<BerandaPage />} />
           <Route path="transaksi" element={<TransaksiPage />} />
+          <Route path="transaksi/catat" element={<CatatPenjualanPage />} />
+          <Route path="transaksi/:id/ubah" element={<CatatPenjualanPage />} />
           <Route path="analitik-penjualan" element={<AnalitikPenjualanPage />} />
           <Route path="rekomendasi-restock" element={<RekomendasiRestockPage />} />
           <Route path="pengaturan" element={<PengaturanPage />} />

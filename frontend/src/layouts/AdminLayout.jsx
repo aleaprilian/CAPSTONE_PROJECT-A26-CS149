@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import Sidebar from '../components/admin/Sidebar.jsx';
 import Topbar from '../components/admin/Topbar.jsx';
+import ChatbotAsisten from '../components/admin/ChatbotAsisten.jsx';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -36,6 +37,8 @@ export default function AdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      <ChatbotAsisten />
 
       <ConfirmDialog
         buka={dialogKeluar}

@@ -23,7 +23,9 @@ export default function TambahProdukPage() {
         / <span className="font-semibold text-slate-900">Tambah Produk</span>
       </nav>
       <h1 className="mt-2 text-3xl font-extrabold tracking-tight">Tambah Produk</h1>
-      <p className="mb-6 mt-1 text-sm text-slate-500">Unggah foto pakaian agar kategori dan warna terisi otomatis oleh AI.</p>
+      <p className="mb-6 mt-1 text-sm text-slate-500">
+        Unggah foto pakaian agar kategori dan warna terisi otomatis oleh AI.
+      </p>
 
       <ProductForm mode="tambah" onSimpan={simpan} onBatal={() => navigate('/admin/produk')} />
     </div>

@@ -68,6 +68,13 @@ function ProfilAkun() {
     setGalatForm('');
   };
 
+  // Batal: kembalikan isian ke data profil yang tersimpan.
+  const batalkan = () => {
+    setNilai({ namaLengkap: profil.namaLengkap, namaPengguna: profil.namaPengguna });
+    setGalat({});
+    setGalatForm('');
+  };
+
   const kirim = async (e) => {
     e.preventDefault();
     const hasil = validasiProfil(nilai);
@@ -182,19 +189,29 @@ function ProfilAkun() {
             </p>
           )}
         </div>
-        <button
-          type="submit"
-          disabled={memproses || !berubah}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {memproses ? (
-            <>
-              <Spinner /> Menyimpan...
-            </>
-          ) : (
-            'Simpan Profil'
-          )}
-        </button>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={batalkan}
+            disabled={memproses || !berubah}
+            className="h-12 rounded-xl border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            disabled={memproses || !berubah}
+            className="flex h-12 min-w-[150px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {memproses ? (
+              <>
+                <Spinner /> Menyimpan...
+              </>
+            ) : (
+              'Simpan Profil'
+            )}
+          </button>
+        </div>
       </form>
     </Kartu>
   );
@@ -338,6 +355,13 @@ function UbahKataSandi() {
     setStatus(null);
   };
 
+  // Batal: kosongkan isian dan pesan di formulir kata sandi.
+  const batalkan = () => {
+    setNilai({ kataSandiSaatIni: '', kataSandiBaru: '', konfirmasiKataSandi: '' });
+    setGalat({});
+    setStatus(null);
+  };
+
   const kirim = async (e) => {
     e.preventDefault();
     const hasil = {};
@@ -417,19 +441,29 @@ function UbahKataSandi() {
           placeholder="Ulangi kata sandi baru"
           galat={galat.konfirmasiKataSandi}
         />
-        <button
-          type="submit"
-          disabled={memproses}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-70 sm:w-auto sm:px-8"
-        >
-          {memproses ? (
-            <>
-              <Spinner /> Memperbarui...
-            </>
-          ) : (
-            'Perbarui Kata Sandi'
-          )}
-        </button>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={batalkan}
+            disabled={memproses}
+            className="h-12 rounded-xl border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            disabled={memproses}
+            className="flex h-12 min-w-[180px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-70"
+          >
+            {memproses ? (
+              <>
+                <Spinner /> Memperbarui...
+              </>
+            ) : (
+              'Perbarui Kata Sandi'
+            )}
+          </button>
+        </div>
       </form>
     </Kartu>
   );
