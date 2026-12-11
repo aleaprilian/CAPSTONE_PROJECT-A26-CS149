@@ -34,6 +34,8 @@ def _build_test_client(tmp_path: Path, mock_transport: httpx.MockTransport | Non
         seed_catalog_on_startup=False,
         gemini_api_key=setting_overrides.get("gemini_api_key", ""),
         local_llm_base_url=setting_overrides.get("local_llm_base_url", ""),
+        local_llm_model=setting_overrides.get("local_llm_model", "qwen2.5:3b"),
+        local_llm_api_key=setting_overrides.get("local_llm_api_key", ""),
         telegram_bot_token=setting_overrides.get("telegram_bot_token", ""),
         telegram_complaint_chat_id=setting_overrides.get("telegram_complaint_chat_id", ""),
         telegram_admin_chat_id=setting_overrides.get("telegram_admin_chat_id", ""),
@@ -728,3 +730,45 @@ def test_telegram_webhook_admin_chat_id_validation(tmp_path: Path):
     assert resp_admin.status_code == 200
     assert resp_admin.json()["data"]["user_type"] == "Owner"
     assert "Halo Kak Egi (Owner)" in sent_messages[-1]["text"]
+
+
+def test_hosted_openai_compatible_qwen_with_api_key(tmp_path: Path):
+    captured = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(
+            {
+                "url": str(request.url),
+                "auth": request.headers.get("authorization"),
+                "body": json.loads(request.content.decode()),
+            }
+        )
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": "Maaf Kak, pertanyaan tersebut di luar topik Royal Thrift Store.",
+                        }
+                    }
+                ]
+            },
+        )
+
+    client = _build_test_client(
+        tmp_path,
+        mock_transport=httpx.MockTransport(handler),
+        local_llm_base_url="https://api.groq.com/openai/v1",
+        local_llm_model="qwen/qwen3-32b",
+        local_llm_api_key="gsk_test_secret",
+    )
+    resp = client.post("/api/v1/rag/chat", json={"message": "siapa presiden indonesia?"})
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["provider_used"] == "local_model"
+    assert len(captured) == 1
+    assert captured[0]["url"] == "https://api.groq.com/openai/v1/chat/completions"
+    assert captured[0]["auth"] == "Bearer gsk_test_secret"
+    assert captured[0]["body"]["model"] == "qwen/qwen3-32b"

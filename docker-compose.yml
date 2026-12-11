@@ -58,9 +58,10 @@ services:
       ENVIRONMENT: ${NODE_ENV:-production}
       CORS_ORIGINS: ${CORS_ORIGIN:-http://localhost:5173},http://localhost:3000
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       LOCAL_LLM_BASE_URL: ${LOCAL_LLM_BASE_URL:-http://host.docker.internal:11434}
-      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-qwen2.5:3b}
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-qwen/qwen3.8-27b}
+      LOCAL_LLM_API_KEY: ${LOCAL_LLM_API_KEY:-}
       INTENT_HF_REPO_ID: ${INTENT_HF_REPO_ID:-}
       BACKEND_API_URL: http://backend:3000/api/v1
       SUPABASE_URL: ${SUPABASE_URL:-}
