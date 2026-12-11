@@ -485,7 +485,9 @@ class LLMOrchestrator:
             "Sampaikan dengan sopan bahwa stoknya habis, lalu rekomendasikan alternatif tersedia di atas beserta jumlah stoknya, dan sertakan info pemesanan jika berminat."
             if primary_out_of_stock
             else "STATUS UTAMA: Produk TERSEDIA/MENIPIS (stok > 0). "
-            "Sebutkan detail produk & jumlah stok tepatnya, lalu jelaskan cara pemesanan (info_pemesanan) dengan jelas."
+            "Jika pelanggan menanyakan daftar/informasi stok keseluruhan, rangkum daftar produk yang tersedia secara rapi beserta warna, ukuran, dan jumlah stoknya. "
+            "Jika pelanggan meminta rekomendasi gaya/acara (mis. kondangan, kuliah, kerja, santai, warna tertentu), pilih 2–4 item yang PALING relevan dari daftar di atas dan jelaskan alasannya secara singkat & ramah. "
+            "ATURAN MUTLAK: Hanya sebutkan produk, warna, ukuran, dan jumlah stok (pcs) yang benar-benar ada di daftar di atas, jangan pernah mengarang produk atau menyebut harga/Rupiah. Lalu sertakan ringkasan cara pemesanan."
         )
 
         prompt = (
