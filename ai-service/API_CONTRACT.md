@@ -205,8 +205,20 @@
 ```
 
 ### 6. Auto-Fill Computer Vision
-- `POST /api/v1/vision/classify-clothing` (`multipart/form-data`, field `image`)
-- Mengembalikan `ai_detected_category`, `ai_detected_color`, dan `confidence`.
+- `POST /api/v1/vision/classify-clothing` (`multipart/form-data`, field `image`) dan alias `POST /api/v1/ai/classify` (field `foto`)
+- Mengembalikan `ai_detected_category`, `ai_detected_color`, `confidence`, `needs_review` (true bila confidence < `0.7` atau model belum terpasang), `top3`, `source` (`model` / `heuristic`), dan `model_version`.
+- Contoh `data`:
+```json
+{
+  "ai_detected_category": "Dress",
+  "ai_detected_color": "Hitam",
+  "confidence": 0.9132,
+  "needs_review": false,
+  "top3": [{"category": "Dress", "confidence": 0.9132}, {"category": "Rok", "confidence": 0.0551}, {"category": "Blouse", "confidence": 0.0102}],
+  "source": "model",
+  "model_version": "mobilenetv3small-onnx-v1"
+}
+```
 
 ### 7. Telegram Bot Webhook
 - `POST /api/v1/telegram/webhook`

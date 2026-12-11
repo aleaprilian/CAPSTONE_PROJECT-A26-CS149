@@ -14,6 +14,7 @@ from PIL import Image
 from sklearn.feature_extraction.text import HashingVectorizer
 
 from app.services.store_knowledge import DEFAULT_SEED_PRODUCTS
+from app.services.vision_service import ClothingVisionService
 from app.services.text_normalization import normalize_indonesian_text
 
 # Palet warna referensi pakaian Royal Thrift Store (RGB -> label Bahasa Indonesia)
@@ -138,6 +139,7 @@ class MultimodalCatalogRAGStore:
         self.embedding_model_name = embedding_model
         self.use_transformer = use_transformer
         self._lock = threading.RLock()
+        self.vision = ClothingVisionService()
         self._st_encoder: Any | None = None
         self._hash_vectorizer = HashingVectorizer(
             n_features=384,
@@ -272,62 +274,32 @@ class MultimodalCatalogRAGStore:
                 self._persist()
             return synced
 
-    def classify_clothing_image(self, image: Image.Image) -> tuple[str, str, float]:
-        """Klasifikasi kategori & warna pakaian ringan dari gambar untuk auto-fill & multimodal query."""
+    def classify_clothing_detail(self, image: Image.Image) -> dict:
+        """Kategori dari model ONNX (jika terpasang) dan warna dari palet; heuristik lama sebagai cadangan."""
         detected_color, _ = detect_dominant_color_from_image(image)
+        if self.vision.ready:
+            hasil = self.vision.predict(image)
+            return {**hasil, "color": detected_color, "source": "model"}
+
         w, h = image.size
         aspect = h / max(w, 1)
 
-        # Jika encoder multimodal/CLIP atau teks tersedia, gunakan pencocokan deskriptif; default ke rasio + warna
-        # Coba inferensi CNN MobileNetV3 ONNX 6 kategori jika bobot model tersedia di artifacts/
-        onnx_candidates = [
-            Path(__file__).resolve().parents[2] / "artifacts" / "royalstore_mobilenetv3.onnx",
-            Path(__file__).resolve().parents[2] / "exported_model" / "royalstore_mobilenetv3.onnx",
-        ]
-        for onnx_file in onnx_candidates:
-            if onnx_file.exists():
-                try:
-                    import onnxruntime as ort
-
-                    sess = getattr(self, "_cv_ort_session", None)
-                    if sess is None:
-                        sess = ort.InferenceSession(str(onnx_file), providers=["CPUExecutionProvider"])
-                        self._cv_ort_session = sess
-                    rgb = image.convert("RGB")
-                    scale = 256.0 / min(rgb.size)
-                    nw, nh = int(round(rgb.width * scale)), int(round(rgb.height * scale))
-                    resized = rgb.resize((nw, nh), Image.Resampling.BILINEAR)
-                    left, top = (nw - 224) // 2, (nh - 224) // 2
-                    crop = resized.crop((left, top, left + 224, top + 224))
-                    arr = np.asarray(crop, dtype=np.float32) / 255.0
-                    arr = (arr - np.array([0.485, 0.456, 0.406], dtype=np.float32)) / np.array(
-                        [0.229, 0.224, 0.225], dtype=np.float32
-                    )
-                    inp = np.expand_dims(np.transpose(arr, (2, 0, 1)), axis=0)
-                    logits = sess.run(None, {sess.get_inputs()[0].name: inp})[0][0]
-                    probs = np.exp(logits - np.max(logits))
-                    probs = probs / np.sum(probs)
-                    classes_6 = ["Blouse", "Cardigan", "Kemeja", "Dress", "Rok", "Celana"]
-                    best_idx = int(np.argmax(probs))
-                    if best_idx < len(classes_6):
-                        return classes_6[best_idx], detected_color, round(float(probs[best_idx]), 4)
-                except Exception:
-                    pass
-
         # Fallback ringan 6 kategori resmi (tanpa Jaket) bila bobot ONNX belum dimuat
         if aspect >= 1.35:
-            detected_category = "Dress"
-            conf = 0.72
+            detected_category, conf = "Dress", 0.72
         elif detected_color == "Biru Denim":
-            detected_category = "Celana"
-            conf = 0.76
+            detected_category, conf = "Celana", 0.76
         elif aspect <= 0.95:
-            detected_category = "Kemeja"
-            conf = 0.70
+            detected_category, conf = "Kemeja", 0.70
         else:
-            detected_category = "Blouse"
-            conf = 0.71
-        return detected_category, detected_color, conf
+            detected_category, conf = "Blouse", 0.71
+        return {"category": detected_category, "confidence": conf, "top3": [], "needs_review": True,
+                "model_version": "heuristic", "color": detected_color, "source": "heuristic"}
+
+    def classify_clothing_image(self, image: Image.Image) -> tuple[str, str, float]:
+        """Kompatibel dengan pemanggil lama: (kategori, warna, confidence)."""
+        d = self.classify_clothing_detail(image)
+        return d["category"], d["color"], d["confidence"]
 
     def list_available_categories(self) -> list[str]:
         """Mengembalikan daftar kategori unik yang benar-benar ada (stok > 0) di katalog tersinkron."""

@@ -264,13 +264,17 @@ def create_app(
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"File gambar tidak valid: {exc}") from exc
 
-        det_cat, det_color, conf = rag_store.classify_clothing_image(pil_img)
+        det = rag_store.classify_clothing_detail(pil_img)
         return VisionClassifyResponse(
             message="Klasifikasi gambar pakaian berhasil.",
             data=VisionClassifyData(
-                ai_detected_category=det_cat,
-                ai_detected_color=det_color,
-                confidence=conf,
+                ai_detected_category=det["category"],
+                ai_detected_color=det["color"],
+                confidence=det["confidence"],
+                needs_review=det["needs_review"],
+                top3=det["top3"],
+                source=det["source"],
+                model_version=det["model_version"],
             ),
         )
 
@@ -283,18 +287,23 @@ def create_app(
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"File gambar tidak valid: {exc}") from exc
 
-        det_cat, det_color, conf = rag_store.classify_clothing_image(pil_img)
+        det = rag_store.classify_clothing_detail(pil_img)
         cat_map = {"Blouse": 1, "Cardigan": 2, "Kemeja": 3, "Dress": 4, "Rok": 5, "Celana": 6}
-        low_conf = conf < 0.60
+        det_cat = det["category"]
+        low_conf = bool(det["needs_review"])
         return {
             "success": True,
             "message": "Klasifikasi gambar pakaian berhasil.",
             "data": {
                 "kategori": None if low_conf else det_cat,
                 "category_id": None if low_conf else cat_map.get(det_cat),
-                "warna": det_color,
-                "confidence": conf,
+                "warna": det["color"],
+                "confidence": det["confidence"],
                 "low_confidence_fallback": low_conf,
+                "needs_review": low_conf,
+                "top3": det["top3"],
+                "source": det["source"],
+                "model_version": det["model_version"],
             },
         }
 
