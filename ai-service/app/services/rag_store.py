@@ -83,6 +83,24 @@ NON_CATALOG_ITEM_PHRASES: tuple[str, ...] = (
 )
 
 
+# Kata pemicu & filler untuk mendeteksi pertanyaan stok/katalog umum (mis. "berikan informasi stok", "apa saja stok yang tersedia")
+_GENERAL_STOCK_TRIGGER_WORDS: frozenset[str] = frozenset({
+    "stok", "katalog", "produk", "tersedia", "ready", "koleksi", "daftar", "list",
+    "baju", "pakaian", "barang", "atasan", "bawahan",
+})
+_GENERAL_QUERY_FILLER_WORDS: frozenset[str] = frozenset({
+    "ada", "apakah", "apa", "aja", "saja", "tidak", "masih", "tersedia", "stok",
+    "katalog", "barang", "admin", "kakak", "tolong", "periksa", "lihat", "tampilkan",
+    "cek", "cari", "yang", "untuk", "buat", "di", "ke", "semua", "pcs", "berapa",
+    "sisa", "tinggal", "punya", "jual", "koleksi", "baju", "pakaian", "atasan",
+    "bawahan", "outerwear", "thrift", "berikan", "kasih", "info", "informasi",
+    "daftar", "list", "produk", "ready", "dong", "ya", "nih", "min", "kak", "bisa",
+    "tahu", "tau", "sekarang", "saat", "ini", "toko", "sini", "disini", "royal",
+    "store", "nya", "sih", "gimana", "bagaimana", "mana", "seluruh", "lengkap",
+    "terbaru", "sebutkan", "jelaskan", "tanya", "mau", "ingin", "minta",
+})
+
+
 def compute_stock_status(stok_pcs: int, batas_menipis: int = 3) -> str:
     if stok_pcs <= 0:
         return "Habis"
@@ -397,6 +415,25 @@ class MultimodalCatalogRAGStore:
                 if not (requested_cats & existing_cats):
                     return [], None
 
+            # Jika user bertanya stok/katalog secara umum ("berikan informasi stok", "apa saja stok yang tersedia"),
+            # kembalikan produk yang sedang tersedia (stok > 0) dari katalog tersinkron agar tidak dianggap item kosong.
+            q_tokens = {t.strip("?!.,;:\"'()") for t in normalized_query.split()}
+            q_tokens.discard("")
+            if (
+                image is None
+                and not requested_cats
+                and bool(q_tokens & _GENERAL_STOCK_TRIGGER_WORDS)
+                and not (q_tokens - _GENERAL_QUERY_FILLER_WORDS)
+            ):
+                available = [
+                    dict(self._catalog[pid], score=0.95)
+                    for pid in self._ordered_ids
+                    if int(self._catalog[pid].get("stok_pcs", 0)) > 0
+                ]
+                available.sort(key=lambda item: int(item.get("stok_pcs", 0)), reverse=True)
+                limit = max(top_k, 10)
+                return available[:limit], None
+
             q_vec = self._embed_texts([normalized_query])
             k = min(top_k, len(self._ordered_ids))
             if self._index is not None:
@@ -407,7 +444,6 @@ class MultimodalCatalogRAGStore:
                 scores = np.array([sims[top_idx]], dtype=np.float32)
                 indices = np.array([top_idx], dtype=np.int64)
 
-            q_tokens = set(normalized_query.split())
             catalog_vocab: set[str] = set()
             for p in self._catalog.values():
                 catalog_vocab.update(normalize_indonesian_text(p["nama_produk"]).split())

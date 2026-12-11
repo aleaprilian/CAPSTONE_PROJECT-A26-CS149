@@ -1,11 +1,21 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import html
+import re
 from typing import Any
 
 import httpx
 
 from app.config import Settings
+
+
+def _markdown_to_telegram_html(text: str) -> str:
+    """Konversi aman Markdown sederhana (**bold**, *italic*) ke Telegram HTML agar rapi tanpa tanda bintang mentah."""
+    escaped = html.escape(text, quote=False)
+    escaped = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", escaped, flags=re.DOTALL)
+    escaped = re.sub(r"(?<!\*)\*([^\s*][^*]*?)\*(?!\*)", r"<i>\1</i>", escaped)
+    return escaped
 
 
 class TelegramService:
@@ -28,12 +38,22 @@ class TelegramService:
         url = f"https://api.telegram.org/bot{token}/sendMessage"
         client, should_close = await self._get_client()
         try:
+            formatted = _markdown_to_telegram_html(text)
             resp = await client.post(
                 url,
-                json={"chat_id": chat_id, "text": text},
+                json={"chat_id": chat_id, "text": formatted, "parse_mode": "HTML"},
                 timeout=10.0,
             )
-            return resp.status_code == 200
+            if resp.status_code == 200:
+                return True
+            # Fallback otomatis ke plain text jika HTML ditolak Telegram
+            fallback_plain = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+            resp_plain = await client.post(
+                url,
+                json={"chat_id": chat_id, "text": fallback_plain},
+                timeout=10.0,
+            )
+            return resp_plain.status_code == 200
         except httpx.HTTPError:
             return False
         finally:
