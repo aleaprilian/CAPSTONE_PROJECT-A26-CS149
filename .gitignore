@@ -46,3 +46,4 @@ pnpm-debug.log*
 Thumbs.db
 .idea/
 *.swp
+!ai-service/models/cv/clothing_cv.onnx
