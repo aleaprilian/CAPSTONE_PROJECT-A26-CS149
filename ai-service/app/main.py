@@ -359,6 +359,20 @@ def create_app(
             chat_id=chat_id,
         )
         sent_ok = await telegram_service.send_message(chat_id=chat_id, text=chat_res.reply)
+        if not sent_ok:
+            logger.warning(
+                "Webhook Telegram diproses tetapi balasan gagal dikirim (chat_id=%s, telegram_configured=%s).",
+                chat_id,
+                bool(cfg.telegram_bot_token.strip()),
+            )
+        else:
+            logger.info(
+                "Webhook Telegram terkirim (chat_id=%s, user_type=%s, intent=%s, complaint_forwarded=%s).",
+                chat_id,
+                chat_res.user_type.value,
+                chat_res.intent.value,
+                chat_res.complaint_forwarded,
+            )
         return {
             "success": True,
             "message": "Webhook Telegram diproses.",

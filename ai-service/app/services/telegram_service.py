@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import logging
 from typing import Any
 
 import httpx
 
 from app.config import Settings
+
+logger = logging.getLogger("royalstore-ai")
 
 
 class TelegramService:
@@ -23,18 +26,29 @@ class TelegramService:
     async def send_message(self, chat_id: str | int, text: str) -> bool:
         token = self.settings.telegram_bot_token.strip()
         if not token or not str(chat_id).strip():
+            logger.warning("Telegram send_message dilewati: TELEGRAM_BOT_TOKEN atau chat_id kosong.")
             return False
 
+        safe_text = text[:4090] + "..." if len(text) > 4096 else text
         url = f"https://api.telegram.org/bot{token}/sendMessage"
         client, should_close = await self._get_client()
         try:
             resp = await client.post(
                 url,
-                json={"chat_id": chat_id, "text": text},
+                json={"chat_id": chat_id, "text": safe_text},
                 timeout=10.0,
             )
-            return resp.status_code == 200
-        except httpx.HTTPError:
+            if resp.status_code != 200:
+                logger.warning(
+                    "Telegram sendMessage gagal (HTTP %s) untuk chat_id=%s: %s",
+                    resp.status_code,
+                    chat_id,
+                    resp.text[:300],
+                )
+                return False
+            return True
+        except httpx.HTTPError as exc:
+            logger.warning("Telegram sendMessage network error untuk chat_id=%s: %s", chat_id, exc)
             return False
         finally:
             if should_close:
