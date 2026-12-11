@@ -193,8 +193,16 @@ def create_app(
         )
 
     @application.post("/api/v1/rag/chat", response_model=RagChatResponse, tags=["Multimodal RAG"])
-    async def rag_chat(payload: RagChatRequest):
+    async def rag_chat(
+        payload: RagChatRequest,
+        x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+    ):
         await _ensure_catalog_synced()
+        # Hanya izinkan peran 'owner' jika dipanggil dari layanan terpercaya (Backend/Admin JWT) dengan X-API-Key valid
+        trusted_owner = (
+            payload.user_role == "owner"
+            and (not cfg.ai_sync_api_key or x_api_key == cfg.ai_sync_api_key)
+        )
         data = await pipeline.handle_chat(
             message=payload.message,
             image_base64=payload.image_base64,
@@ -203,6 +211,7 @@ def create_app(
             channel=payload.channel,
             sender_username=payload.sender_username,
             history=[h.model_dump() for h in payload.history] if payload.history else None,
+            is_owner=trusted_owner,
         )
         return RagChatResponse(
             message="Respons chat berhasil dibuat.",
@@ -344,8 +353,18 @@ def create_app(
             return {"success": True, "message": "Update Telegram tanpa message diabaikan.", "data": None}
 
         sender = msg.get("from", {})
-        username = sender.get("username") or sender.get("first_name") or str(chat_id)
+        raw_tg_username = str(sender.get("username") or "").strip().lstrip("@")
+        username = raw_tg_username or sender.get("first_name") or str(chat_id)
         text = (msg.get("text") or msg.get("caption") or "").strip()
+
+        owners = cfg.telegram_owner_set
+        is_owner = bool(
+            owners
+            and (
+                str(chat_id).strip().lower() in owners
+                or (raw_tg_username and raw_tg_username.lower() in owners)
+            )
+        )
 
         pil_img = None
         photos = msg.get("photo") or []
@@ -360,7 +379,7 @@ def create_app(
             if not text:
                 text = "min ada baju mirip foto ini gak?"
 
-        if not text:
+        if not text or text.lower() == "/start":
             text = "halo min"
 
         await _ensure_catalog_synced()
@@ -370,6 +389,7 @@ def create_app(
             session_id=f"tg-{chat_id}",
             channel="telegram",
             sender_username=username,
+            is_owner=is_owner,
         )
         sent_ok = await telegram_service.send_message(chat_id=chat_id, text=chat_res.reply)
         return {
@@ -378,6 +398,8 @@ def create_app(
             "data": {
                 "update_id": update.get("update_id"),
                 "chat_id": chat_id,
+                "user_type": chat_res.user_type.value,
+                "is_owner": is_owner,
                 "intent": chat_res.intent.value,
                 "reply_sent": sent_ok,
                 "complaint_forwarded": chat_res.complaint_forwarded,

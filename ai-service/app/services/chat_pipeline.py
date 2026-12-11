@@ -72,23 +72,47 @@ class RoyalStoreChatPipeline:
         self.telegram_service = telegram_service
         self.memory_store = memory_store or ConversationMemoryStore()
 
-    def _build_owner_stock_summary(self) -> str:
+    def _build_owner_stock_summary(self, owner_name: str | None = None) -> str:
         products = self.rag_store.list_products()
-        habis = [p for p in products if p["stok_pcs"] == 0]
-        menipis = [p for p in products if 0 < p["stok_pcs"] <= int(p.get("batas_menipis", 3))]
+        habis = [p for p in products if int(p.get("stok_pcs", 0)) <= 0]
+        menipis = [
+            p for p in products
+            if 0 < int(p.get("stok_pcs", 0)) <= int(p.get("batas_menipis", 3))
+        ]
+        tersedia = [
+            p for p in products
+            if int(p.get("stok_pcs", 0)) > int(p.get("batas_menipis", 3))
+        ]
+        total_unit = sum(int(p.get("stok_pcs", 0)) for p in products)
+        sapaan = f"Halo Kak {owner_name} (Owner)!" if owner_name else "Halo Owner RoyalStore!"
         lines = [
-            f"Halo Kak Egi (Owner)! Berikut ringkasan stok tersinkron ({len(products)} produk total):",
-            f"- **Stok Habis (0 pcs):** {len(habis)} produk",
-            f"- **Stok Menipis (1–3 pcs):** {len(menipis)} produk",
+            f"{sapaan} Berikut ringkasan stok internal tersinkron ({len(products)} varian, total **{total_unit} pcs**):",
+            f"• **Stok Habis (0 pcs):** {len(habis)} varian",
+            f"• **Stok Menipis (1–3 pcs):** {len(menipis)} varian",
+            f"• **Stok Aman (>3 pcs):** {len(tersedia)} varian",
         ]
         critical = habis + menipis
         if critical:
-            lines.append("\nDaftar item kritis yang perlu diprioritaskan:")
-            for p in critical[:8]:
+            lines.append("\n**Daftar item prioritas restock:**")
+            for p in critical[:10]:
                 lines.append(
-                    f"• {p['nama_produk']} ({p['warna']}, ukuran {p['ukuran']}): **{p['stok_pcs']} pcs** ({p['status_stok']})"
+                    f"• **{p['nama_produk']}** ({p['nama_kategori']}, {p['warna']}, ukuran {p['ukuran']}): "
+                    f"**{p['stok_pcs']} pcs** (*{p['status_stok']}*)"
                 )
+        else:
+            lines.append("\nSemua stok saat ini dalam kondisi aman (tidak ada item habis/menipis).")
         return "\n".join(lines)
+
+    @staticmethod
+    def _build_owner_access_denied_reply(customer_name: str | None = None) -> str:
+        greet = f"Halo Kak {customer_name}!" if customer_name else "Halo Kak!"
+        return (
+            f"{greet} Mohon maaf, fitur **ringkasan stok internal, laporan kritis, dan rekomendasi restock** "
+            "hanya dapat diakses oleh **Owner/Admin Royal Thrift Store** ya.\n\n"
+            "Sebagai pelanggan, Kakak bebas menanyakan ketersediaan pakaian "
+            "(**Blouse, Cardigan, Kemeja, Dress, Rok, Celana**), meminta rekomendasi outfit, mengirim foto pakaian, "
+            "cek info toko & cara pemesanan, atau menyampaikan keluhan!"
+        )
 
     async def handle_chat(
         self,
@@ -100,6 +124,7 @@ class RoyalStoreChatPipeline:
         channel: str = "web",
         sender_username: str | None = None,
         history: list[dict[str, str]] | None = None,
+        is_owner: bool = False,
     ) -> RagChatData:
         pil_img = image_pil
         if pil_img is None and (image_base64 or image_url):
@@ -222,7 +247,10 @@ class RoyalStoreChatPipeline:
             fallback_reason = gen.fallback_reason
 
         elif intent == IntentLabel.PERMINTAAN_OWNER:
-            reply = self._build_owner_stock_summary()
+            if is_owner:
+                reply = self._build_owner_stock_summary(owner_name=customer_name or sender_username)
+            else:
+                reply = self._build_owner_access_denied_reply(customer_name=customer_name)
 
         elif intent == IntentLabel.TANYA_PRODUK:
             search_query = message
@@ -302,10 +330,14 @@ class RoyalStoreChatPipeline:
 
         self.memory_store.append_turn(session_id, message, reply)
 
+        from app.schemas import UserType
+
+        resolved_user_type = UserType.OWNER if is_owner else UserType.CUSTOMER
+
         return RagChatData(
             reply=reply,
             intent=intent,
-            user_type=prediction.user_type,
+            user_type=resolved_user_type,
             confidence=prediction.confidence,
             provider_used=provider_used,
             fallback_triggered=fallback_triggered,

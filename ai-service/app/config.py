@@ -37,10 +37,11 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
     ai_sync_api_key: str = ""
 
-    # Telegram Bot & Complaint Forwarding
+    # Telegram Bot, Owner Whitelist & Complaint Forwarding
     telegram_bot_token: str = ""
     telegram_webhook_secret: str = ""
     telegram_complaint_chat_id: str = ""
+    telegram_owner_ids: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -51,6 +52,14 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def telegram_owner_set(self) -> set[str]:
+        return {
+            item.strip().lstrip("@").lower()
+            for item in self.telegram_owner_ids.split(",")
+            if item.strip()
+        }
 
 
 @lru_cache
