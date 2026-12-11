@@ -47,10 +47,12 @@
 ```json
 {
   "text": "min, hoodie item size L msh ready ga?",
+  "chat_id": null,
   "user_hint": null
 }
 ```
 - Intent yang didukung: `tanya_produk`, `info_pemesanan`, `info_toko`, `keluhan`, `oot`, `sapaan_umum`, `permintaan_owner`.
+- Catatan validasi Owner/Admin (`user_type: "Owner"` vs `"Customer"`): ditentukan berdasarkan kecocokan `chat_id` (atau prefix `session_id: "tg-<chat_id>"`) terhadap `TELEGRAM_ADMIN_CHAT_ID`, bukan dari klasifikasi teks.
 
 ### 3. Multimodal RAG Chat (Bahasa Indonesia + Slang + Memori Sesi)
 - `POST /api/v1/rag/chat`
@@ -63,6 +65,7 @@
   "session_id": "tg-12345",
   "channel": "telegram",
   "sender_username": "pelanggan01",
+  "chat_id": 12345,
   "history": []
 }
 ```
@@ -102,6 +105,7 @@
   - `POST /api/v1/rag/reset-session?session_id=tg-12345`
 - Perilaku routing:
   - `tanya_produk` $\rightarrow$ Cek stok katalog terlebih dahulu. Jika stok `0 pcs`, `recommended_alternatives` terisi alternatif tersedia (tipe & ukuran sama beda warna atau fashion sejenis). Jika item tidak dijual di katalog (mis. `"cd"`, `"cawat"`, `"sepatu"`), `matched_products: []` dan bot menolak dengan jujur.
+  - `permintaan_owner` $\rightarrow$ Hanya menampilkan ringkasan stok internal jika `chat_id` (atau `tg-<chat_id>`) cocok dengan `TELEGRAM_ADMIN_CHAT_ID` (`user_type: "Owner"`). Selain itu ditolak dengan sopan.
   - `keluhan` $\rightarrow$ Jika baru niat mengeluh tanpa detail, bot meminta detail terlebih dahulu; setelah detail diterima, keluhan diteruskan ke `TELEGRAM_COMPLAINT_CHAT_ID` (`complaint_forwarded: true`).
   - `oot` $\rightarrow$ Fallback ke Gemini proprietary model; jika kena rate limit (`429`) / timeout, fallback ke model lokal (`provider_used: "local_model"`, `fallback_triggered: true`), lalu `fallback_rule`.
 
@@ -223,4 +227,4 @@
 ### 7. Telegram Bot Webhook
 - `POST /api/v1/telegram/webhook`
 - Header opsional: `X-Telegram-Bot-Api-Secret-Token`
-- Menerima update Telegram Bot (teks & foto), otomatis memakai `from.username` / `from.first_name` sebagai `sender_username`, membalas dalam Bahasa Indonesia, dan meneruskan `keluhan` ke `TELEGRAM_COMPLAINT_CHAT_ID`.
+- Menerima update Telegram Bot (teks & foto), otomatis memakai `from.username` / `from.first_name` sebagai `sender_username`, memvalidasi `chat.id` terhadap `TELEGRAM_ADMIN_CHAT_ID` untuk akses `Owner`, membalas dalam Bahasa Indonesia, dan meneruskan `keluhan` ke `TELEGRAM_COMPLAINT_CHAT_ID`.

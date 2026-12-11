@@ -63,7 +63,8 @@ Dievaluasi pada split stratified `60` sampel dari `intent_dataset.csv` ([`artifa
 | **Model B: Slang-Norm + Word/Char TF-IDF + Calibrated LinearSVC (`balanced, C=0.5`)** | **0.9040** | **0.9151** | **91.67%** | `0.516 ms` | Disimpan sebagai model cadangan ringan/offline (`intent_fast_model.joblib`). |
 | **Model A: Baseline Raw TF-IDF + LogisticRegression** | 0.6939 | 0.7182 | 73.33% | `0.441 ms` | Tanpa normalisasi slang & tanpa `class_weight='balanced'`. |
 
-- **Klasifikasi User Type (`Owner` vs `Customer`):** `TfidfVectorizer` (word + char_wb) + `LogisticRegression (class_weight='balanced', C=3.0)` mencapai **Macro F1 = `0.9399`** dan **Accuracy = `98.33%`**.
+- **Validasi User Type (`Owner` vs `Customer`):** Ditentukan secara deterministik berdasarkan kecocokan `chat_id` Telegram terhadap `TELEGRAM_ADMIN_CHAT_ID` (mendukung satu atau beberapa ID dipisahkan koma), bukan dari klasifikasi teks. Ringkasan stok internal `permintaan_owner` hanya dapat diakses oleh admin/owner terverifikasi.
+  *(Catatan dataset historis: skrip latih sempat mengevaluasi baseline `user_type_model.joblib` pada `Customer` vs `Owner` dengan Macro F1 = `0.9399`, namun runtime produksi kini memakai `TELEGRAM_ADMIN_CHAT_ID` demi keamanan akses).*
 
 ---
 
@@ -162,7 +163,7 @@ Layanan aktif di:
 3. Tambahkan **Repository Secrets** di Space Settings:
    - `INTENT_HF_REPO_ID` (mis. `username/royalstore-indobertweet-intent`)
    - `GEMINI_API_KEY`, `LOCAL_LLM_BASE_URL`, `LOCAL_LLM_MODEL` (opsional)
-   - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_COMPLAINT_CHAT_ID` (opsional)
+   - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_COMPLAINT_CHAT_ID`, `TELEGRAM_ADMIN_CHAT_ID` (opsional)
    - `AI_SYNC_API_KEY` (opsional)
 
 ---

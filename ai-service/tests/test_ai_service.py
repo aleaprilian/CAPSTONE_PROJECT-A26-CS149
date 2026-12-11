@@ -36,6 +36,7 @@ def _build_test_client(tmp_path: Path, mock_transport: httpx.MockTransport | Non
         local_llm_base_url=setting_overrides.get("local_llm_base_url", ""),
         telegram_bot_token=setting_overrides.get("telegram_bot_token", ""),
         telegram_complaint_chat_id=setting_overrides.get("telegram_complaint_chat_id", ""),
+        telegram_admin_chat_id=setting_overrides.get("telegram_admin_chat_id", ""),
         telegram_webhook_secret=setting_overrides.get("telegram_webhook_secret", ""),
         ai_sync_api_key=setting_overrides.get("ai_sync_api_key", ""),
     )
@@ -636,3 +637,94 @@ def test_frontend_compat_ai_classify_returns_official_6_categories(tmp_path: Pat
     assert payload["kategori"] in {"Blouse", "Cardigan", "Kemeja", "Dress", "Rok", "Celana"}
     assert payload["category_id"] in {1, 2, 3, 4, 5, 6}
     assert payload["warna"]
+
+
+def test_owner_validity_uses_telegram_admin_chat_id_not_text(tmp_path: Path):
+    client = _build_test_client(
+        tmp_path,
+        telegram_admin_chat_id="999888777",
+    )
+
+    # 1. Meskipun teks bernuansa owner & mengirim user_hint="Owner", tanpa chat_id admin tetap Customer
+    r_intent = client.post(
+        "/api/v1/intent/classify",
+        json={"text": "rekap stok menipis buat evaluasi", "user_hint": "Owner"},
+    )
+    assert r_intent.status_code == 200
+    assert r_intent.json()["data"]["intent"] == "permintaan_owner"
+    assert r_intent.json()["data"]["user_type"] == "Customer"
+
+    # 2. Chat ID bukan admin harus ditolak dari ringkasan stok internal owner
+    r_cust = client.post(
+        "/api/v1/rag/chat",
+        json={"message": "cek ringkasan stok menipis dong", "chat_id": "111222333"},
+    )
+    assert r_cust.status_code == 200
+    d_cust = r_cust.json()["data"]
+    assert d_cust["intent"] == "permintaan_owner"
+    assert d_cust["user_type"] == "Customer"
+    assert "Halo Kak Egi (Owner)" not in d_cust["reply"]
+    assert "TELEGRAM_ADMIN_CHAT_ID" in d_cust["reply"]
+
+    # 3. Chat ID terdaftar di TELEGRAM_ADMIN_CHAT_ID (baik via chat_id atau tg-<id>) mendapat akses Owner
+    r_owner = client.post(
+        "/api/v1/rag/chat",
+        json={"message": "cek ringkasan stok menipis dong", "chat_id": 999888777},
+    )
+    assert r_owner.status_code == 200
+    d_owner = r_owner.json()["data"]
+    assert d_owner["intent"] == "permintaan_owner"
+    assert d_owner["user_type"] == "Owner"
+    assert "Halo Kak Egi (Owner)" in d_owner["reply"]
+
+
+def test_telegram_webhook_admin_chat_id_validation(tmp_path: Path):
+    sent_messages = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/sendMessage" in str(request.url):
+            sent_messages.append(json.loads(request.content.decode()))
+            return httpx.Response(200, json={"ok": True, "result": {"message_id": 2}})
+        return httpx.Response(404)
+
+    client = _build_test_client(
+        tmp_path,
+        mock_transport=httpx.MockTransport(handler),
+        telegram_bot_token="123:TG",
+        telegram_admin_chat_id="555000111, 555000222",
+        telegram_webhook_secret="my-secret",
+    )
+
+    # Customer biasa -> Customer & ditolak ringkasan owner
+    resp_cust = client.post(
+        "/api/v1/telegram/webhook",
+        headers={"X-Telegram-Bot-Api-Secret-Token": "my-secret"},
+        json={
+            "update_id": 6001,
+            "message": {
+                "chat": {"id": 445566},
+                "from": {"username": "customer_test"},
+                "text": "cek ringkasan stok menipis",
+            },
+        },
+    )
+    assert resp_cust.status_code == 200
+    assert resp_cust.json()["data"]["user_type"] == "Customer"
+    assert "Halo Kak Egi (Owner)" not in sent_messages[-1]["text"]
+
+    # Admin terdaftar -> Owner & mendapat ringkasan owner
+    resp_admin = client.post(
+        "/api/v1/telegram/webhook",
+        headers={"X-Telegram-Bot-Api-Secret-Token": "my-secret"},
+        json={
+            "update_id": 6002,
+            "message": {
+                "chat": {"id": 555000222},
+                "from": {"username": "egi_owner"},
+                "text": "cek ringkasan stok menipis",
+            },
+        },
+    )
+    assert resp_admin.status_code == 200
+    assert resp_admin.json()["data"]["user_type"] == "Owner"
+    assert "Halo Kak Egi (Owner)" in sent_messages[-1]["text"]

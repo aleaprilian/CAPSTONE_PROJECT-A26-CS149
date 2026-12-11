@@ -49,18 +49,24 @@ class IntentClassifierService:
         intent_finetuned_dir: str | Path | None = None,
         intent_hf_repo_id: str = "",
         intent_apply_slang_norm: bool = False,
+        admin_chat_ids: set[str] | list[str] | tuple[str, ...] | str | None = None,
     ) -> None:
         self.artifacts_dir = Path(artifacts_dir)
         self.allow_transformer = allow_transformer
         self.intent_finetuned_dir = Path(intent_finetuned_dir) if intent_finetuned_dir else None
         self.intent_hf_repo_id = intent_hf_repo_id.strip()
         self.intent_apply_slang_norm = intent_apply_slang_norm
+        if isinstance(admin_chat_ids, str):
+            self.admin_chat_ids = {cid.strip() for cid in admin_chat_ids.split(",") if cid.strip()}
+        elif admin_chat_ids:
+            self.admin_chat_ids = {str(cid).strip() for cid in admin_chat_ids if str(cid).strip()}
+        else:
+            self.admin_chat_ids = set()
 
         self._hf_tokenizer: Any | None = None
         self._hf_model: Any | None = None
         self._hf_model_label: str = ""
         self._intent_bundle: dict[str, Any] | None = None
-        self._user_type_model: Any | None = None
         self._st_encoder: Any | None = None
         self._load_models()
 
@@ -99,7 +105,6 @@ class IntentClassifierService:
 
         primary_path = self.artifacts_dir / "intent_model.joblib"
         fast_path = self.artifacts_dir / "intent_fast_model.joblib"
-        ut_path = self.artifacts_dir / "user_type_model.joblib"
 
         if primary_path.exists():
             bundle = joblib.load(primary_path)
@@ -110,8 +115,28 @@ class IntentClassifierService:
         elif fast_path.exists():
             self._intent_bundle = joblib.load(fast_path)
 
-        if ut_path.exists():
-            self._user_type_model = joblib.load(ut_path)
+    @staticmethod
+    def extract_chat_id(chat_id: str | int | None = None, session_id: str | None = None) -> str | None:
+        if chat_id is not None and str(chat_id).strip():
+            return str(chat_id).strip()
+        if session_id and session_id.startswith("tg-"):
+            candidate = session_id[3:].strip()
+            if candidate:
+                return candidate
+        return None
+
+    def is_admin_chat_id(self, chat_id: str | int | None = None, session_id: str | None = None) -> bool:
+        resolved = self.extract_chat_id(chat_id=chat_id, session_id=session_id)
+        return bool(resolved and resolved in self.admin_chat_ids)
+
+    def resolve_user_type(
+        self,
+        chat_id: str | int | None = None,
+        session_id: str | None = None,
+    ) -> UserType:
+        if self.is_admin_chat_id(chat_id=chat_id, session_id=session_id):
+            return UserType.OWNER
+        return UserType.CUSTOMER
 
     def _get_encoder(self, model_name: str):
         if self._st_encoder is None:
@@ -137,7 +162,14 @@ class IntentClassifierService:
             return IntentLabel.SAPAAN_UMUM, 0.85
         return IntentLabel.OOT, 0.75
 
-    def predict(self, text: str, user_hint: UserType | None = None, has_image: bool = False) -> IntentPrediction:
+    def predict(
+        self,
+        text: str,
+        user_hint: UserType | None = None,
+        has_image: bool = False,
+        chat_id: str | int | None = None,
+        session_id: str | None = None,
+    ) -> IntentPrediction:
         normalized = normalize_indonesian_text(text)
 
         intent: IntentLabel | None = None
@@ -218,18 +250,9 @@ class IntentClassifierService:
             intent = IntentLabel.TANYA_PRODUK
             confidence = max(confidence, 0.80)
 
-        if user_hint is not None:
-            user_type = user_hint
-        elif intent == IntentLabel.PERMINTAAN_OWNER:
-            user_type = UserType.OWNER
-        elif self._user_type_model is not None:
-            try:
-                ut_pred = str(self._user_type_model.predict([normalized])[0])
-                user_type = UserType(ut_pred)
-            except Exception:
-                user_type = UserType.CUSTOMER
-        else:
-            user_type = UserType.CUSTOMER
+        # Validasi Owner/Admin ditentukan oleh TELEGRAM_ADMIN_CHAT_ID, bukan klasifikasi teks.
+        _ = user_hint
+        user_type = self.resolve_user_type(chat_id=chat_id, session_id=session_id)
 
         return IntentPrediction(
             original_text=text,

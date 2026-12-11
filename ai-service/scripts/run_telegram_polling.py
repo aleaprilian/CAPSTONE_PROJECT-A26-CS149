@@ -34,6 +34,7 @@ async def main() -> None:
         intent_finetuned_dir=cfg.intent_finetuned_dir,
         intent_hf_repo_id=cfg.intent_hf_repo_id,
         intent_apply_slang_norm=cfg.intent_apply_slang_norm,
+        admin_chat_ids=cfg.telegram_admin_chat_ids,
     )
     rag_store = MultimodalCatalogRAGStore(
         cfg.vector_store_dir,
@@ -82,9 +83,13 @@ async def main() -> None:
                         session_id=f"tg-{chat_id}",
                         channel="telegram",
                         sender_username=username,
+                        chat_id=chat_id,
                     )
                     await telegram_service.send_message(chat_id, res.reply)
-                    print(f"[{username} | chat_id={chat_id}] intent={res.intent.value} complaint_fwd={res.complaint_forwarded}")
+                    print(
+                        f"[{username} | chat_id={chat_id} | user_type={res.user_type.value}] "
+                        f"intent={res.intent.value} complaint_fwd={res.complaint_forwarded}"
+                    )
             except asyncio.CancelledError:
                 break
             except Exception as exc:

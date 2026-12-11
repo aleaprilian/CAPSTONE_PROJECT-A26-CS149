@@ -72,6 +72,7 @@ def create_app(
         intent_finetuned_dir=cfg.intent_finetuned_dir,
         intent_hf_repo_id=cfg.intent_hf_repo_id,
         intent_apply_slang_norm=cfg.intent_apply_slang_norm,
+        admin_chat_ids=cfg.telegram_admin_chat_ids,
     )
     rag_store = MultimodalCatalogRAGStore(
         vector_store_dir=cfg.vector_store_dir,
@@ -162,7 +163,11 @@ def create_app(
 
     @application.post("/api/v1/intent/classify", response_model=IntentClassifyResponse, tags=["Intent Classification"])
     async def classify_intent(payload: IntentClassifyRequest):
-        pred = intent_service.predict(payload.text, user_hint=payload.user_hint)
+        pred = intent_service.predict(
+            payload.text,
+            user_hint=payload.user_hint,
+            chat_id=payload.chat_id,
+        )
         return IntentClassifyResponse(
             message="Klasifikasi intent berhasil.",
             data=IntentClassifyData(
@@ -185,6 +190,7 @@ def create_app(
             session_id=payload.session_id,
             channel=payload.channel,
             sender_username=payload.sender_username,
+            chat_id=payload.chat_id,
             history=[h.model_dump() for h in payload.history] if payload.history else None,
         )
         return RagChatResponse(
@@ -350,6 +356,7 @@ def create_app(
             session_id=f"tg-{chat_id}",
             channel="telegram",
             sender_username=username,
+            chat_id=chat_id,
         )
         sent_ok = await telegram_service.send_message(chat_id=chat_id, text=chat_res.reply)
         return {
@@ -358,6 +365,7 @@ def create_app(
             "data": {
                 "update_id": update.get("update_id"),
                 "chat_id": chat_id,
+                "user_type": chat_res.user_type.value,
                 "intent": chat_res.intent.value,
                 "reply_sent": sent_ok,
                 "complaint_forwarded": chat_res.complaint_forwarded,

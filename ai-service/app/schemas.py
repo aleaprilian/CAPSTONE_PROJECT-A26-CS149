@@ -91,6 +91,10 @@ class HealthResponse(BaseModel):
 class IntentClassifyRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000, examples=["min, hoodie item size L msh ready ga?"])
     user_hint: UserType | None = None
+    chat_id: str | int | None = Field(
+        default=None,
+        description="Opsional: Chat ID Telegram pengirim untuk validasi akses Owner via TELEGRAM_ADMIN_CHAT_ID.",
+    )
 
 
 class IntentClassifyData(BaseModel):
@@ -135,6 +139,10 @@ class RagChatRequest(BaseModel):
     session_id: str | None = Field(default=None, max_length=120)
     channel: Literal["web", "streamlit", "telegram"] = "web"
     sender_username: str | None = Field(default=None, max_length=100)
+    chat_id: str | int | None = Field(
+        default=None,
+        description="Opsional: Chat ID Telegram pengirim untuk validasi akses Owner via TELEGRAM_ADMIN_CHAT_ID.",
+    )
     history: list[ChatMessageItem] = Field(default_factory=list, max_length=10)
 
 

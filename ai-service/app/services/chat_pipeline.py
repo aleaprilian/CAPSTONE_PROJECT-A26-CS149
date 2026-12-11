@@ -6,7 +6,7 @@ from typing import Any
 
 from PIL import Image
 
-from app.schemas import IntentLabel, LLMProviderUsed, RagChatData, RetrievedProductItem
+from app.schemas import IntentLabel, LLMProviderUsed, RagChatData, RetrievedProductItem, UserType
 from app.services.intent_service import IntentClassifierService
 from app.services.llm_service import LLMOrchestrator
 from app.services.memory_store import ConversationMemoryStore
@@ -99,6 +99,7 @@ class RoyalStoreChatPipeline:
         session_id: str | None = None,
         channel: str = "web",
         sender_username: str | None = None,
+        chat_id: str | int | None = None,
         history: list[dict[str, str]] | None = None,
     ) -> RagChatData:
         pil_img = image_pil
@@ -121,7 +122,12 @@ class RoyalStoreChatPipeline:
             sender_username=sender_username,
         )
 
-        prediction = self.intent_service.predict(message, has_image=(pil_img is not None))
+        prediction = self.intent_service.predict(
+            message,
+            has_image=(pil_img is not None),
+            chat_id=chat_id,
+            session_id=session_id,
+        )
         intent = prediction.intent
         norm_msg = normalize_indonesian_text(message)
 
@@ -222,7 +228,14 @@ class RoyalStoreChatPipeline:
             fallback_reason = gen.fallback_reason
 
         elif intent == IntentLabel.PERMINTAAN_OWNER:
-            reply = self._build_owner_stock_summary()
+            if prediction.user_type == UserType.OWNER:
+                reply = self._build_owner_stock_summary()
+            else:
+                reply = (
+                    "Maaf Kak, ringkasan stok internal dan insight restock hanya dapat diakses oleh "
+                    "Owner/Admin terverifikasi melalui chat_id yang terdaftar di TELEGRAM_ADMIN_CHAT_ID. "
+                    "Kalau Kakak ingin mengecek ketersediaan produk tertentu, sebutkan nama, warna, atau ukurannya ya!"
+                )
 
         elif intent == IntentLabel.TANYA_PRODUK:
             search_query = message

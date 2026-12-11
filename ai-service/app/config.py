@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_webhook_secret: str = ""
     telegram_complaint_chat_id: str = ""
+    telegram_admin_chat_id: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -51,6 +52,10 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def telegram_admin_chat_ids(self) -> set[str]:
+        return {cid.strip() for cid in self.telegram_admin_chat_id.split(",") if cid.strip()}
 
 
 @lru_cache
