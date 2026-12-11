@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight, Plus } from 'lucide-react';
 import InputWaktuTransaksi from '../../components/admin/InputWaktuTransaksi.jsx';
@@ -8,6 +8,7 @@ import { UKURAN_OPSI } from '../../constants/produk.js';
 import { KANAL_PENJUALAN } from '../../constants/transaksi.js';
 import { useProducts } from '../../context/ProductContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
+import * as mutationService from '../../services/mutationService.js';
 import {
   cariPenjualan,
   dariInputWaktu,
@@ -16,6 +17,40 @@ import {
   ubahPenjualan,
 } from '../../services/transaksiMock.js';
 
+function normalisasiSatuTransaksi(item, idFallback) {
+  if (!item) return null;
+  if (Array.isArray(item.items)) {
+    return {
+      ...item,
+      id: item.id ?? idFallback,
+      waktu:
+        typeof item.waktu === 'number'
+          ? item.waktu
+          : Date.parse(item.waktu || item.created_at || '') || Date.now(),
+      kanal: item.kanal ?? item.channel ?? KANAL_PENJUALAN[0].nilai,
+    };
+  }
+  const jumlah = Math.abs(Number(item.jumlah ?? item.qty ?? item.perubahan_stok ?? 1)) || 1;
+  return {
+    id: item.id ?? idFallback,
+    waktu:
+      typeof item.waktu === 'number'
+        ? item.waktu
+        : Date.parse(item.waktu || item.created_at || '') || Date.now(),
+    kanal: item.kanal ?? item.channel ?? KANAL_PENJUALAN[0].nilai,
+    items: [
+      {
+        produkId: item.produkId ?? item.product_id ?? item.produk_id,
+        nama: item.nama ?? item.nama_produk ?? 'Produk',
+        kategori: item.kategori ?? item.nama_kategori ?? '-',
+        warna: item.warna ?? '-',
+        ukuran: item.ukuran ?? 'M',
+        jumlah,
+      },
+    ],
+  };
+}
+
 // Satu halaman untuk dua mode:
 //   /admin/transaksi/catat       -> mode tambah (Catat Penjualan)
 //   /admin/transaksi/:id/ubah    -> mode ubah (form yang sama, data transaksi terisi otomatis)
@@ -23,9 +58,62 @@ export default function CatatPenjualanPage() {
   const { id } = useParams();
   const modeUbah = Boolean(id);
   const { produk, memuat, galat, muat } = useProducts();
-  const [transaksi] = useState(() => (modeUbah ? cariPenjualan(id) : null));
+
+  const lokalAwal = modeUbah ? cariPenjualan(id) : null;
+  const [transaksi, setTransaksi] = useState(lokalAwal);
+  const [memuatTransaksi, setMemuatTransaksi] = useState(Boolean(modeUbah && !lokalAwal));
+
+  useEffect(() => {
+    if (!modeUbah) {
+      setTransaksi(null);
+      setMemuatTransaksi(false);
+      return;
+    }
+
+    const dariMock = cariPenjualan(id);
+    if (dariMock) {
+      setTransaksi(dariMock);
+      setMemuatTransaksi(false);
+      return;
+    }
+
+    let batal = false;
+    setMemuatTransaksi(true);
+
+    const cariDariService = async () => {
+      const fnAmbil =
+        mutationService.getMutations ||
+        mutationService.listMutations ||
+        mutationService.fetchMutations ||
+        mutationService.bacaMutasi;
+
+      if (typeof fnAmbil !== 'function') {
+        if (!batal) setMemuatTransaksi(false);
+        return;
+      }
+
+      try {
+        const hasil = await fnAmbil();
+        const daftar = Array.isArray(hasil) ? hasil : hasil?.data ?? hasil?.mutations ?? hasil?.items ?? [];
+        const ditemukan = daftar.find((item, idx) => String(item.id ?? `trx-${idx}`) === String(id));
+        if (!batal) {
+          setTransaksi(ditemukan ? normalisasiSatuTransaksi(ditemukan, id) : null);
+        }
+      } catch {
+        if (!batal) setTransaksi(null);
+      } finally {
+        if (!batal) setMemuatTransaksi(false);
+      }
+    };
+
+    cariDariService();
+    return () => {
+      batal = true;
+    };
+  }, [id, modeUbah]);
 
   const judul = modeUbah ? 'Ubah Penjualan' : 'Catat Penjualan';
+  const sedangMemuat = memuat || memuatTransaksi;
 
   return (
     <div>
@@ -45,13 +133,13 @@ export default function CatatPenjualanPage() {
           : 'Catat produk yang terjual agar jumlah stok berkurang otomatis secara real-time.'}
       </p>
 
-      {memuat && (
+      {sedangMemuat && (
         <p className="flex items-center justify-center gap-2 py-24 text-sm text-slate-500" role="status">
-          <Spinner /> Memuat data produk...
+          <Spinner /> Memuat data transaksi...
         </p>
       )}
 
-      {!memuat && galat && (
+      {!sedangMemuat && galat && (
         <div role="alert" className="py-24 text-center">
           <p className="text-sm text-red-600">{galat}</p>
           <button
@@ -64,7 +152,7 @@ export default function CatatPenjualanPage() {
         </div>
       )}
 
-      {!memuat && !galat && modeUbah && !transaksi && (
+      {!sedangMemuat && !galat && modeUbah && !transaksi && (
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center">
           <p className="text-sm font-semibold text-slate-800">Transaksi tidak ditemukan.</p>
           <p className="mt-1 text-sm text-slate-500">Transaksi mungkin sudah dihapus.</p>
@@ -77,7 +165,7 @@ export default function CatatPenjualanPage() {
         </div>
       )}
 
-      {!memuat && !galat && (!modeUbah || transaksi) && (
+      {!sedangMemuat && !galat && (!modeUbah || transaksi) && (
         <FormCatatPenjualan key={id ?? 'baru'} produk={produk} transaksi={transaksi} />
       )}
     </div>
@@ -242,8 +330,29 @@ function FormCatatPenjualan({ produk, transaksi }) {
         }),
       };
 
-      if (modeUbah) ubahPenjualan(transaksi.id, data);
-      else simpanPenjualan(data);
+      if (modeUbah) {
+        const fnUbah = mutationService.updateMutation || mutationService.editMutation;
+        if (typeof fnUbah === 'function') {
+          try {
+            await fnUbah(transaksi.id, data);
+          } catch {
+            ubahPenjualan(transaksi.id, data);
+          }
+        } else {
+          ubahPenjualan(transaksi.id, data);
+        }
+      } else {
+        const fnSimpan = mutationService.createMutation || mutationService.recordSale;
+        if (typeof fnSimpan === 'function') {
+          try {
+            await fnSimpan(data);
+          } catch {
+            simpanPenjualan(data);
+          }
+        } else {
+          simpanPenjualan(data);
+        }
+      }
 
       const pcs = data.items.reduce((n, i) => n + i.jumlah, 0);
       toast.sukses(

@@ -9,10 +9,21 @@ const KOLOM = ['Kategori', 'Ukuran', 'Sisa Stok', 'Prediksi 7 Hari', 'Saran Tamb
 
 export default function TabelRestock({ data }) {
   const [tab, setTab] = useState('semua');
-  const habis = data.filter((d) => d.stok === 0);
-  const menipis = data.filter((d) => d.stok > 0);
+  const normal = data.map((d, idx) => ({
+    ...d,
+    id: d.id ?? d.product_id ?? `row-${idx}`,
+    kategori: d.kategori ?? d.nama_kategori ?? '-',
+    ukuran: d.ukuran ?? 'Semua Ukuran',
+    stok: Number(d.stok ?? d.stok_pcs ?? 0),
+    prediksi: Number(d.prediksi ?? d.prediksi_7_hari ?? 0),
+    saran: Number(d.saran ?? d.saran_tambah_pcs ?? 0),
+    prioritas: d.prioritas ?? 'Sedang',
+  }));
+
+  const habis = normal.filter((d) => d.stok === 0);
+  const menipis = normal.filter((d) => d.stok > 0);
   const daftarTab = [
-    ['semua', 'Semua', data],
+    ['semua', 'Semua', normal],
     ['habis', 'Habis', habis],
     ['menipis', 'Menipis', menipis],
   ];
@@ -61,7 +72,13 @@ export default function TabelRestock({ data }) {
                 <td className="whitespace-nowrap px-6 py-4">{d.prediksi} pcs</td>
                 <td className="whitespace-nowrap px-6 py-4 font-bold text-blue-600">+{d.saran} pcs</td>
                 <td className="px-6 py-4">
-                  <span className={`rounded-md px-3 py-1 text-xs font-bold ${WARNA_PRIORITAS[d.prioritas]}`}>{d.prioritas}</span>
+                  <span
+                    className={`rounded-md px-3 py-1 text-xs font-bold ${
+                      WARNA_PRIORITAS[d.prioritas] ?? 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {d.prioritas}
+                  </span>
                 </td>
               </tr>
             ))}
@@ -71,7 +88,7 @@ export default function TabelRestock({ data }) {
       </div>
 
       <p className="mt-4 border-t border-slate-100 pt-5 text-xs text-slate-500">
-        Menampilkan {tampil.length} dari {data.length} item prioritas · Diperbarui otomatis saat transaksi tercatat
+        Menampilkan {tampil.length} dari {normal.length} item prioritas · Diperbarui otomatis saat transaksi tercatat
       </p>
     </section>
   );
