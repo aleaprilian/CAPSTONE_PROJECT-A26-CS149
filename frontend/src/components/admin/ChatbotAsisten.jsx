@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Bot, ChevronUp, MessageCircle, Minus, Send, X } from 'lucide-react';
 import { usePengaturan } from '../../context/PengaturanContext.jsx';
 import { useProducts } from '../../context/ProductContext.jsx';
+import { sendChatMessage } from '../../services/aiChatService.js';
 import { INTENT, jawabAsisten } from '../../utils/chatbotAsisten.js';
 
+const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 const CHIP = ['Cek Stok Size M', 'Saran Restock', 'Info Toko'];
 const JEDA_BALAS_MS = 600;
 
@@ -223,20 +225,55 @@ export default function ChatbotAsisten() {
 
   const penanganUkuran = { onPointerMove: ubahUkuran, onPointerUp: selesaiUbahUkuran, onPointerCancel: selesaiUbahUkuran };
 
-  const kirim = (teks) => {
+  const kirim = async (teks) => {
     const bersih = teks.trim();
     if (!bersih) return;
+    const riwayatKini = pesan.slice(-6).map((m) => ({
+      role: m.dari === 'user' ? 'user' : 'assistant',
+      content: m.teks,
+    }));
     setPesan((p) => [...p, { id: idBerikut.current++, dari: 'user', teks: bersih }]);
     setIsi('');
     setMenunggu((n) => n + 1);
-    const timer = setTimeout(() => {
-      timers.current.delete(timer);
+
+    if (PAKAI_MOCK) {
+      const timer = setTimeout(() => {
+        timers.current.delete(timer);
+        const hasil = jawabAsisten(bersih, produkRef.current);
+        setIntent(hasil.intent);
+        setPesan((p) => [...p, { id: idBerikut.current++, dari: 'bot', teks: hasil.teks, berdata: hasil.berdata }]);
+        setMenunggu((n) => n - 1);
+      }, JEDA_BALAS_MS);
+      timers.current.add(timer);
+      return;
+    }
+
+    try {
+      const data = await sendChatMessage({
+        message: bersih,
+        sessionId: 'admin-owner-web',
+        history: riwayatKini,
+      });
+      const intentApi = String(data?.intent || '').toLowerCase();
+      if (intentApi.includes('owner') || intentApi.includes('restock')) setIntent(INTENT.RESTOCK);
+      else if (intentApi.includes('toko') || intentApi.includes('pemesanan')) setIntent(INTENT.INFO);
+      else setIntent(INTENT.STOK);
+      setPesan((p) => [
+        ...p,
+        {
+          id: idBerikut.current++,
+          dari: 'bot',
+          teks: data?.reply || 'Maaf, respons asisten belum tersedia.',
+          berdata: Boolean(data?.matched_products?.length || intentApi.includes('owner')),
+        },
+      ]);
+    } catch {
       const hasil = jawabAsisten(bersih, produkRef.current);
       setIntent(hasil.intent);
       setPesan((p) => [...p, { id: idBerikut.current++, dari: 'bot', teks: hasil.teks, berdata: hasil.berdata }]);
-      setMenunggu((n) => n - 1);
-    }, JEDA_BALAS_MS);
-    timers.current.add(timer);
+    } finally {
+      setMenunggu((n) => Math.max(0, n - 1));
+    }
   };
 
   const bukaTutupFab = () => {

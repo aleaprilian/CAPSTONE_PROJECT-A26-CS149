@@ -1,9 +1,32 @@
+import { verifyAuthToken } from '../utils/authCrypto.js';
 import { AppError } from '../utils/errors.js';
 import { assertPrivacySafeObject } from '../utils/mutationValidation.js';
 
 const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 
-export function createAiController(repo, aiBridge) {
+function resolveOptionalOwnerFromHeader(authHeader, jwtSecret) {
+  if (!authHeader || typeof authHeader !== 'string' || !jwtSecret) {
+    return { userRole: 'customer', senderUsername: null };
+  }
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!match) return { userRole: 'customer', senderUsername: null };
+  try {
+    const decoded = verifyAuthToken(match[1].trim(), jwtSecret);
+    const peran = String(decoded?.peran || '').toLowerCase();
+    const isAdminOrOwner = !peran || peran.includes('pemilik') || peran.includes('owner') || peran.includes('admin');
+    if (isAdminOrOwner) {
+      return {
+        userRole: 'owner',
+        senderUsername: decoded.nama_lengkap || decoded.nama_pengguna || 'Owner',
+      };
+    }
+  } catch {
+    // Token tidak valid/kedaluwarsa -> jatuhkan secara aman sebagai customer publik
+  }
+  return { userRole: 'customer', senderUsername: null };
+}
+
+export function createAiController(repo, aiBridge, { jwtSecret = '' } = {}) {
   return {
     async classifyClothing(req, res) {
       const file = req.file;
@@ -66,6 +89,11 @@ export function createAiController(repo, aiBridge) {
         throw new AppError(400, 'Pesan maksimal 2000 karakter.', 'VALIDATION_ERROR');
       }
 
+      const { userRole, senderUsername } = resolveOptionalOwnerFromHeader(
+        req.headers?.authorization,
+        jwtSecret,
+      );
+
       const prodResult = await repo.listProducts({});
       const replyData = await aiBridge.chatWithAssistant({
         message,
@@ -73,6 +101,8 @@ export function createAiController(repo, aiBridge) {
         history: body.history || [],
         imageBase64: body.image_base64 || null,
         products: prodResult.items,
+        userRole,
+        senderUsername,
       });
 
       res.status(200).json({

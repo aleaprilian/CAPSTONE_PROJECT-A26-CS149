@@ -135,6 +135,10 @@ class RagChatRequest(BaseModel):
     session_id: str | None = Field(default=None, max_length=120)
     channel: Literal["web", "streamlit", "telegram"] = "web"
     sender_username: str | None = Field(default=None, max_length=100)
+    user_role: Literal["customer", "owner"] = Field(
+        default="customer",
+        description="Peran terverifikasi (hanya dipercaya sebagai 'owner' bila melewati autentikasi server/webhook resmi).",
+    )
     history: list[ChatMessageItem] = Field(default_factory=list, max_length=10)
 
 

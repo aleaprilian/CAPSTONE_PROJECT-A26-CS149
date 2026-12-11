@@ -18,9 +18,9 @@ function acceptAnySingleFile(req, _res, next) {
   next();
 }
 
-export function createAiRouter(repo, aiBridge) {
+export function createAiRouter(repo, aiBridge, { jwtSecret = '' } = {}) {
   const router = Router();
-  const controller = createAiController(repo, aiBridge);
+  const controller = createAiController(repo, aiBridge, { jwtSecret });
 
   router.post(
     '/classify',
