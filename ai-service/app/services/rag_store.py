@@ -83,6 +83,24 @@ NON_CATALOG_ITEM_PHRASES: tuple[str, ...] = (
 )
 
 
+# Item fashion/pakaian lain yang TIDAK termasuk 6 kategori resmi RoyalStore (harus tetap dijawab "belum tersedia")
+_UNAVAILABLE_FASHION_ITEMS: frozenset[str] = frozenset({
+    "jaket", "jacket", "hoodie", "sweater", "sweatshirt", "kaos", "kaus", "tshirt", "t-shirt",
+    "blazer", "jas", "rompi", "vest", "gamis", "abaya", "kaftan", "tunik", "hijab", "jilbab",
+    "kerudung", "mukena", "daster", "piyama", "singlet", "tanktop", "legging", "jogger",
+    "joger", "chino", "cargo", "swimsuit", "renang", "kebaya", "batik", "sarung", "koko",
+})
+
+# Kata konteks gaya/acara untuk Adaptive RAG (rekomendasi berbasis seluruh stok live tersinkron)
+_CONTEXTUAL_RECOMMENDATION_WORDS: frozenset[str] = frozenset({
+    "outfit", "ootd", "rekomendasi", "saran", "cocok", "kondangan", "kuliah", "ngampus",
+    "kampus", "kerja", "kantor", "formal", "kasual", "casual", "santai", "hangout",
+    "nongkrong", "jalan", "acara", "pesta", "wisuda", "date", "kencan", "liburan",
+    "harian", "daily", "cerah", "gelap", "netral", "pastel", "elegan", "rapi", "simpel",
+    "simple", "keren", "bagus", "populer", "terbanyak", "banyak", "pilihan", "model", "style",
+    "wanita", "cewek", "pria", "cowok", "unisex", "kado", "hadiah",
+})
+
 # Kata pemicu & filler untuk mendeteksi pertanyaan stok/katalog umum (mis. "berikan informasi stok", "apa saja stok yang tersedia")
 _GENERAL_STOCK_TRIGGER_WORDS: frozenset[str] = frozenset({
     "stok", "katalog", "produk", "tersedia", "ready", "koleksi", "daftar", "list",
@@ -409,29 +427,49 @@ class MultimodalCatalogRAGStore:
                 return [], None
 
             known_categories = {"blouse", "cardigan", "kemeja", "dress", "rok", "celana"}
-            requested_cats = set(normalized_query.split()) & known_categories
+            q_tokens = {t.strip("?!.,;:\"'()") for t in normalized_query.split()}
+            q_tokens.discard("")
+            requested_cats = q_tokens & known_categories
             if image is None and requested_cats:
                 existing_cats = {p["nama_kategori"].lower() for p in self._catalog.values()}
                 if not (requested_cats & existing_cats):
                     return [], None
 
-            # Jika user bertanya stok/katalog secara umum ("berikan informasi stok", "apa saja stok yang tersedia"),
-            # kembalikan produk yang sedang tersedia (stok > 0) dari katalog tersinkron agar tidak dianggap item kosong.
-            q_tokens = {t.strip("?!.,;:\"'()") for t in normalized_query.split()}
-            q_tokens.discard("")
-            if (
+            # Jika user secara eksplisit menanyakan jenis pakaian di luar 6 kategori resmi (mis. jaket, hoodie, kaos)
+            if image is None and (q_tokens & _UNAVAILABLE_FASHION_ITEMS):
+                return [], None
+
+            # Adaptive RAG: jika user bertanya stok umum ("berikan informasi stok", "apa saja stok yang tersedia")
+            # atau rekomendasi kontekstual/gaya ("baju buat kondangan", "outfit santai ngampus"),
+            # berikan seluruh produk tersedia (stok > 0) sebagai grounded context agar Gemini menjawab luwes tanpa halu.
+            is_general_stock_query = (
                 image is None
                 and not requested_cats
                 and bool(q_tokens & _GENERAL_STOCK_TRIGGER_WORDS)
                 and not (q_tokens - _GENERAL_QUERY_FILLER_WORDS)
-            ):
+            )
+            is_contextual_rec_query = (
+                image is None
+                and not requested_cats
+                and bool(q_tokens & _CONTEXTUAL_RECOMMENDATION_WORDS)
+            )
+            if is_general_stock_query or is_contextual_rec_query:
                 available = [
                     dict(self._catalog[pid], score=0.95)
                     for pid in self._ordered_ids
                     if int(self._catalog[pid].get("stok_pcs", 0)) > 0
                 ]
+                # Jika user menyebut ukuran spesifik (mis. "outfit ngampus ukuran M"), prioritaskan ukuran itu dulu
+                requested_sizes = q_tokens & {"s", "m", "l", "xl"}
+                if requested_sizes:
+                    sized = [
+                        item for item in available
+                        if item["ukuran"].lower() in requested_sizes or item["ukuran"] == "Semua Ukuran"
+                    ]
+                    if sized:
+                        available = sized
                 available.sort(key=lambda item: int(item.get("stok_pcs", 0)), reverse=True)
-                limit = max(top_k, 10)
+                limit = max(top_k, 15)
                 return available[:limit], None
 
             q_vec = self._embed_texts([normalized_query])
