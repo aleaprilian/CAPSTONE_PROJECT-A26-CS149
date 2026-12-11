@@ -291,6 +291,10 @@ class VisionClassifyData(BaseModel):
     ai_detected_category: str
     ai_detected_color: str
     confidence: float = Field(..., ge=0.0, le=1.0)
+    needs_review: bool = False  # True: confidence rendah / model belum terpasang, pemilik toko harus memeriksa
+    top3: list[dict] = Field(default_factory=list)
+    source: str = "heuristic"  # "model" (ONNX) atau "heuristic" (cadangan)
+    model_version: str | None = None
 
 
 class VisionClassifyResponse(BaseModel):
