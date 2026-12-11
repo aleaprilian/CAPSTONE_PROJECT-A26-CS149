@@ -143,7 +143,14 @@ class IntentClassifierService:
             return IntentLabel.INFO_PEMESANAN, 0.84
         if any(k in normalized for k in ["jam", "alamat", "lokasi", "dimana", "toko", "buka", "dicuci", "retur", "tukar", "sortir"]):
             return IntentLabel.INFO_TOKO, 0.84
-        if any(k in normalized for k in ["stok", "tersedia", "ukuran", "baju", "kemeja", "jaket", "blouse", "dress", "rok", "celana", "cardigan", "warna", "katalog", "produk", "koleksi", "foto", "gambar", "flanel", "pesan", "beli", "order"]):
+        if any(k in normalized for k in [
+            "stok", "tersedia", "ukuran", "baju", "kemeja", "jaket", "kaos", "hoodie", "sweater",
+            "blouse", "dress", "rok", "celana", "cardigan", "warna", "katalog", "produk", "koleksi",
+            "foto", "gambar", "flanel", "pesan", "beli", "order", "jual", "outfit", "ootd",
+            "rekomendasi", "cocok", "kondangan", "kuliah", "ngampus", "kampus", "kerja", "kantor",
+            "formal", "kasual", "santai", "hangout", "nongkrong", "acara", "pesta", "wisuda",
+            "model", "style", "pilihan", "pakaian", "atasan", "bawahan",
+        ]):
             return IntentLabel.TANYA_PRODUK, 0.86
         if normalized in {"halo", "hai", "selamat pagi", "selamat siang", "selamat sore", "selamat malam", "permisi", "tes"} or any(
             normalized.startswith(p) for p in ["halo ", "hai ", "permisi ", "selamat pagi", "selamat siang", "selamat sore", "selamat malam", "terima kasih"]
