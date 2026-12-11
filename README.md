@@ -7,6 +7,21 @@ Program **Asah 2026** *led by Dicoding supported by GoTo*
 
 ---
 
+## Tautan Produksi Cloud (Live — 100% Gratis Tanpa Kartu Kredit)
+
+Seluruh layanan inti RoyalStore telah aktif secara publik dan terintegrasi *end-to-end*:
+
+| Layanan | Platform | Tautan Live |
+| :--- | :--- | :--- |
+| **Website Publik & Dashboard Admin** | Vercel *(Hobby)* | https://capstone-project-a26-cs-149.vercel.app |
+| **Backend REST API** | Vercel Serverless *(Node.js)* | https://capstone-project-a26-cs-149-av45.vercel.app/api/v1/health |
+| **Dokumentasi API Backend (Swagger)** | Vercel Serverless | https://capstone-project-a26-cs-149-av45.vercel.app/api/docs |
+| **AI Service (CV ONNX + RAG + Gemini)** | Vercel Serverless *(Python 3.12)* | https://capstone-project-a26-cs-149-9y1z-lilac.vercel.app/docs |
+| **Bot Telegram Asisten Pelanggan** | Telegram Webhook *(24/7)* | https://t.me/royalthrift_store_bot |
+| **Database PostgreSQL** | Supabase Cloud *(Free Tier)* | Terhubung live (`STORAGE_MODE=supabase`, 6 kategori resmi) |
+
+---
+
 ## Anggota Tim (`roadtogoto`)
 
 | ID | Nama | Learning Path |
@@ -81,7 +96,7 @@ CAPSTONE_PROJECT-A26-CS149/
 | **Database (`database/`)** | ✅ Live | 8 tabel PostgreSQL di Supabase Cloud, view `v_products_with_status`, trigger sinkronisasi notifikasi dinamis, RPC atomik anti-minus `record_stock_sale` & `record_stock_in`, 6 kategori resmi. |
 | **Backend (`backend/`)** | ✅ 7/7 + 11/11 Live PASS | Seluruh endpoint `/api/v1/*` lengkap (Auth JWT, CRUD Produk, Mutasi Stok Atomik, Notifikasi, Analitik Non-Finansial, Restock dengan *Weekly DB Cache* + *Rule-Based Fallback*, CV Auto-Fill, Chat RAG), Swagger UI (`/api/docs`), & Postman Collection. |
 | **Frontend (`frontend/`)** | ✅ Build PASS | Area Publik + Katalog + ChatWidget AI + seluruh 7 halaman Admin (**Beranda, Produk + CV AI Scanner, Transaksi, Analitik Penjualan, Rekomendasi Restock, Pengaturan, Profil**) terhubung ke REST API (`VITE_USE_MOCK=false`). |
-| **AI Service (`ai-service/`)** | ✅ Teruji | FastAPI + Pydantic v2: Fine-tuned IndoBERTweet intent classifier, Multimodal RAG FAISS, Smart Restock Narrative (Gemini + Fallback), Guardrails 10+ pertanyaan non-konteks, Telegram webhook, & Gradio UI. |
+| **AI Service (`ai-service/`)** | ✅ Live + ONNX | FastAPI + Pydantic v2: Model CV ONNX 6 kategori (`mobilenetv3small-ensemble3-v1`), Multimodal RAG, Intent Bahasa Indonesia + slang, Smart Restock Narrative (Gemini + Fallback), Guardrails 10+ pertanyaan non-konteks, & Telegram Webhook (`@royalthrift_store_bot`). |
 | **Data Science (`data-science/`)** | ✅ Tervalidasi | Dataset sintetis & split train/val/test 6 kategori bebas harga, benchmark multi-model forecasting (MAE `1.12`, RMSE `1.63`), & seed `restock_forecasts_seed.csv`. |
 
 ---
@@ -109,15 +124,16 @@ cp .env.example .env   # Set VITE_USE_MOCK=false & VITE_API_BASE_URL=http://loca
 npm run dev            # Berjalan di http://localhost:5173
 ```
 
-### 3. AI Service (FastAPI Python 3.11+)
+### 3. AI Service (FastAPI Python 3.11/3.12)
 ```bash
 cd ai-service
 python -m venv .venv
-pip install -r requirements.txt
+pip install -r requirements-docker.txt   # Mode lengkap lokal (Gradio + FAISS + PyTorch)
+# atau: pip install -r requirements.txt  # Mode ringan cloud/serverless (FastAPI + ONNX CV)
 cp .env.example .env
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
-Buka `http://127.0.0.1:8000/` (Gradio UI) dan `http://127.0.0.1:8000/docs` (Swagger UI).
+Buka `http://127.0.0.1:8000/` (Gradio UI bila terpasang) dan `http://127.0.0.1:8000/docs` (Swagger UI).
 
 ### 4. Semua Layanan via Docker Compose
 ```bash
@@ -132,9 +148,10 @@ docker compose up --build
 | Layanan | Platform | Root Directory / Pengaturan Utama |
 | :--- | :--- | :--- |
 | **Database & Storage** | **Supabase Cloud** *(Free Tier)* | Jalankan `database/supabase_schema.sql` di SQL Editor. |
-| **Frontend** | **Vercel** *(Free Hobby)* | Root Directory: `frontend`, Env: `VITE_USE_MOCK=false`, `VITE_API_BASE_URL=https://<backend-url>/api/v1`. File `frontend/vercel.json` sudah tersedia untuk SPA routing. |
-| **Backend REST API** | **Koyeb / Render** *(Free Tier)* | Root Directory: `backend`, Build: `npm ci`, Start: `npm start`, Env: `DB_MODE=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `AI_SERVICE_URL`, `CORS_ORIGIN`. |
-| **AI Service (FastAPI)** | **Hugging Face Spaces** *(Docker, 16 GB RAM Free)* | Gunakan `ai-service/Dockerfile` (port `7860`), Env Secrets: `GEMINI_API_KEY`, `BACKEND_BASE_URL`, `AI_SYNC_API_KEY`, `TELEGRAM_BOT_TOKEN` *(opsional)*. |
+| **Frontend** | **Vercel** *(Free Hobby)* | Root Directory: `frontend`, Env: `VITE_USE_MOCK=false`, `VITE_API_BASE_URL=https://capstone-project-a26-cs-149-av45.vercel.app/api/v1`. File `frontend/vercel.json` menangani SPA routing. |
+| **Backend REST API** | **Vercel Serverless** *(Free Hobby)* | Root Directory: `backend`, Entrypoint: `backend/api/index.js` + `backend/vercel.json`, Env: `STORAGE_MODE=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `AI_SERVICE_URL`, `AI_SYNC_API_KEY`, `CORS_ORIGIN`. |
+| **AI Service (FastAPI + ONNX)** | **Vercel Python Serverless** *(Free Hobby)* | Root Directory: `ai-service`, Zero-Config FastAPI (`app/main.py` + `ai-service/vercel.json` dengan `includeFiles: "models/cv/**"` & `requirements.txt` ringan < 200 MB), Env: `BACKEND_API_URL`, `CORS_ORIGINS`, `USE_TRANSFORMER_EMBEDDINGS=false`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `AI_SYNC_API_KEY`. |
+| **Bot Telegram** | **Telegram Bot API Webhook** | Daftarkan webhook via `setWebhook` ke `https://<ai-service-url>/api/v1/telegram/webhook` beserta `secret_token`. |
 
 ---
 

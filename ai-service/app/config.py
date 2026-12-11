@@ -14,7 +14,7 @@ class Settings(BaseSettings):
 
     # LLM Providers & Fallback
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     local_llm_base_url: str = "http://localhost:11434"
     local_llm_model: str = "qwen2.5:3b"
     llm_timeout_seconds: float = 15.0
