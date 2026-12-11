@@ -70,6 +70,8 @@ services:
       TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
       TELEGRAM_COMPLAINT_CHAT_ID: ${TELEGRAM_COMPLAINT_CHAT_ID:-}
       TELEGRAM_ADMIN_CHAT_ID: ${TELEGRAM_ADMIN_CHAT_ID:-}
+    volumes:
+      - ai_vector_store:/app/data/vector_store
     ports:
       - "${AI_PORT:-8000}:8000"
     healthcheck:
@@ -100,4 +102,5 @@ services:
 
 volumes:
   postgres_data:
+  ai_vector_store:
 

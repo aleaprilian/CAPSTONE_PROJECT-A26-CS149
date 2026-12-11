@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/wh
     pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=user:user . .
+RUN mkdir -p /app/data/vector_store && chown -R user:user /app/data/vector_store
 USER user
 
 ENV PORT=7860
