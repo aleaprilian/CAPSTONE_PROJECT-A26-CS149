@@ -61,7 +61,7 @@ export function createApp(
   apiRouter.use('/notifications', createNotificationRouter(repo));
   apiRouter.use('/analytics', createAnalyticsRouter(repo));
   apiRouter.use('/restock', createRestockRouter(repo, bridge, { refreshCooldownMs: restockRefreshCooldownMs }));
-  apiRouter.use('/ai', createAiRouter(repo, bridge));
+  apiRouter.use('/ai', createAiRouter(repo, bridge, { jwtSecret }));
 
   app.get('/', (_req, res) => {
     res.status(200).json({

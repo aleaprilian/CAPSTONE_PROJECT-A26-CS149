@@ -137,8 +137,11 @@ class IntentClassifierService:
     def _heuristic_fallback(self, normalized: str) -> tuple[IntentLabel, float]:
         if any(k in normalized for k in ["keluhan", "rusak", "robek", "noda", "kecewa", "salah kirim", "berlubang", "copot", "macet"]):
             return IntentLabel.KELUHAN, 0.88
-        if any(k in normalized for k in ["restock", "ringkasan", "menipis", "insight", "rekap", "evaluasi", "diprediksi"]):
-            return IntentLabel.PERMINTAAN_OWNER, 0.84
+        if any(k in normalized for k in [
+            "restock", "ringkasan", "menipis", "insight", "rekap", "evaluasi", "diprediksi",
+            "/owner", "/rekap", "/ringkasan", "/restock", "laporan stok", "stok kritis",
+        ]):
+            return IntentLabel.PERMINTAAN_OWNER, 0.86
         if any(k in normalized for k in ["cara pesan", "bayar di tempat", "ongkos kirim", "transfer", "ekspedisi"]):
             return IntentLabel.INFO_PEMESANAN, 0.84
         if any(k in normalized for k in ["jam", "alamat", "lokasi", "dimana", "toko", "buka", "dicuci", "retur", "tukar", "sortir"]):

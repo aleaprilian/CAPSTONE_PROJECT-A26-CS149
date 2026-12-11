@@ -260,8 +260,17 @@ export function createAiBridgeService({
       };
     },
 
-    async chatWithAssistant({ message, sessionId = 'web-default', history = [], imageBase64 = null, products = [] }) {
+    async chatWithAssistant({
+      message,
+      sessionId = 'web-default',
+      history = [],
+      imageBase64 = null,
+      products = [],
+      userRole = 'customer',
+      senderUsername = null,
+    }) {
       const cleanMsg = String(message || '').trim();
+      const verifiedRole = userRole === 'owner' ? 'owner' : 'customer';
 
       // Guardrail cepat di sisi backend untuk privasi harga & topik di luar toko
       if (PRICE_QUERY_PATTERNS.test(cleanMsg)) {
@@ -288,13 +297,19 @@ export function createAiBridgeService({
 
       if (baseUrl) {
         try {
+          const reqHeaders = { 'Content-Type': 'application/json' };
+          if (verifiedRole === 'owner' && aiSyncApiKey) {
+            reqHeaders['X-API-Key'] = aiSyncApiKey;
+          }
           const resp = await fetchWithTimeout(`${baseUrl}/api/v1/rag/chat`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: reqHeaders,
             body: JSON.stringify({
               message: cleanMsg,
               session_id: sessionId,
               channel: 'web',
+              user_role: verifiedRole,
+              ...(senderUsername ? { sender_username: senderUsername } : {}),
               history: Array.isArray(history) ? history.slice(-6) : [],
               ...(imageBase64 ? { image_base64: imageBase64 } : {}),
             }),
