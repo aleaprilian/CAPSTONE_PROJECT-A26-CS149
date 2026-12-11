@@ -1,64 +1,55 @@
-# RoyalStore - Frontend (Royal Thrift Store)
+# RoyalStore — Frontend (Royal Thrift Store)
 
-Antarmuka web pemilik toko untuk sistem manajemen dan pencatatan stok pakaian Royal Thrift Store
-(Capstone Asah 2026, tim A26-CS149). Tahap saat ini: **Minggu 1** (pengaturan proyek frontend dan
-halaman Daftar Produk).
+Antarmuka web publik dan dashboard admin untuk sistem manajemen stok pakaian **Royal Thrift Store** (Capstone Asah 2026, Tim **`A26-CS149`**). Seluruh tampilan mematuhi penuh batasan privasi UMKM (**100% bebas data harga modal, harga jual, omzet, margin laba, maupun identitas pribadi pelanggan**).
 
-> **Catatan data:** seluruh data yang tampil adalah **data contoh (dummy)** di `src/data/mockProducts.js`.
-> Belum ada koneksi ke backend. Data tidak memuat harga jual, harga beli, omzet, maupun margin keuntungan
-> sesuai batasan privasi UMKM.
-
-## Tech stack
+## Tech Stack
 
 | Kebutuhan | Teknologi |
 | --- | --- |
-| Framework dan bundler | React 19 + Vite |
+| Framework & Bundler | React 19 + Vite 8 |
 | Styling | Tailwind CSS 4 (`@tailwindcss/vite`) |
-| Routing | React Router |
-| Ikon | lucide-react |
-| Font | Inter (`@fontsource-variable/inter`) |
-| Networking (placeholder) | Axios |
+| Routing | React Router 7 |
+| Ikon | `lucide-react` |
+| Tipografi | Inter (`@fontsource-variable/inter`) & Poppins (`@fontsource/poppins`) |
+| HTTP Client | Axios (`src/services/api.js`) |
 
-## Cara menjalankan
+## Cara Menjalankan
 
 Prasyarat: Node.js 20 atau lebih baru.
 
 ```bash
 npm install
+cp .env.example .env
 npm run dev
 ```
 
-Buka `http://localhost:5173`. Perintah lain:
+Buka `http://localhost:5173`.
 
+### Mode Simulasi vs Mode Backend Nyata
+Atur variabel di `.env`:
+- `VITE_USE_MOCK=true` — berjalan mandiri di browser menggunakan data contoh & `localStorage` (cocok untuk preview cepat tanpa server).
+- `VITE_USE_MOCK=false` — seluruh modul otomatis terhubung ke Backend Express di `VITE_API_BASE_URL` (default `http://localhost:3000/api/v1`).
+
+Perintah lainnya:
 ```bash
-npm run build     # build produksi ke folder dist
-npm run preview   # menjalankan hasil build secara lokal
+npm run build     # build produksi ke folder dist/
+npm run preview   # pratinjau hasil build produksi secara lokal
 ```
 
-Untuk tahap integrasi nanti, salin `.env.example` menjadi `.env` lalu sesuaikan `VITE_API_BASE_URL`.
+## Modul & Halaman yang Sudah Terimplementasi
 
-## Struktur folder
+### 1. Area Publik Pelanggan
+- **Katalog Publik (`/`) & Detail Produk (`/katalog/:id`)**: Pencarian cepat, filter 6 kategori resmi (`Blouse`, `Cardigan`, `Kemeja`, `Dress`, `Rok`, `Celana`), filter ukuran, dan status stok *real-time*.
+- **Cara Pemesanan (`/cara-pemesanan`) & Info Lokasi (`/info-lokasi`)**: Tautan langsung ke WhatsApp resmi toko & Instagram.
+- **Asisten Katalog (`ChatWidget`)**: Terhubung ke `POST /api/v1/ai/chat` (dengan *guardrail* privasi harga & *fallback* katalog lokal).
 
-```
-frontend/
-  src/
-    components/   Sidebar, Topbar, ProductToolbar, ProductTable, StatusBadge, Pagination, dll.
-    layouts/      DashboardLayout (sidebar kiri + topbar kanan atas)
-    pages/        ProdukPage (Daftar Produk), PlaceholderPage (menu lain)
-    data/         mockProducts.js (data contoh)
-    services/     api.js (instance Axios), productService.js (titik pergantian ke REST API)
-    utils/        stock.js (aturan status stok)
-```
+### 2. Autentikasi Admin (`/masuk`, `/lupa-kata-sandi`, `/verifikasi-kode`, `/atur-ulang-kata-sandi`)
+- Login pemilik toko (`POST /api/v1/auth/login`), penyimpanan sesi JWT, dan alur pemulihan kata sandi.
 
-## Fitur Minggu 1
-
-- Layout utama sesuai desain: sidebar RoyalStore, topbar dengan notifikasi dan profil `Egi - Admin`.
-- Halaman **Produk**: tabel 24 data contoh (field selaras skema DB: `id`, `category_id`, `nama_kategori`, `nama_produk`, `warna`, `ukuran`, `stok_pcs`, `foto_url`, `ai_detected_category`, `ai_detected_color`), pencarian nama, filter Kategori (master: Blouse, Cardigan, Kemeja, Dress, Rok, Celana) / Ukuran / Status Stok,
-  pengurutan, dan paginasi (8 data per halaman). Produk berukuran "Semua Ukuran" ikut tampil pada filter ukuran apa pun.
-- Status stok otomatis: `Habis` (0 pcs), `Menipis` (1 sampai 3 pcs), `Tersedia` (lebih dari 3 pcs).
-- Tombol `+ Tambah Produk`, `Ubah`, dan `Hapus` baru berupa tampilan dan menampilkan pesan bahwa fitur belum tersedia.
-- Responsif: sidebar menjadi menu geser dan tabel menjadi daftar kartu di ponsel.
-
-## Belum dikerjakan (tahap berikutnya)
-
-Form CRUD produk, transaksi dan mutasi stok, analitik, rekomendasi restock, serta integrasi REST API.
+### 3. Dashboard Admin (`/admin/*`)
+- **Beranda (`/admin/beranda`)**: 4 KPI utama, grafik tren penjualan & stok masuk 7 hari terakhir, cuplikan narasi AI Restock mingguan, daftar peringatan stok habis/menipis, dan 5 mutasi terakhir.
+- **Produk (`/admin/produk`, `/tambah`, `/:id/ubah`)**: CRUD produk penuh, filter multi-kriteria, dan **AI Scanner CV Auto-Fill** (`POST /api/v1/ai/classify`) untuk deteksi otomatis kategori & warna dari foto pakaian.
+- **Transaksi (`/admin/transaksi`)**: Pencatatan **Stok Keluar (Penjualan)** & **Stok Masuk (Restock)** atomik (`POST /api/v1/mutations/sale` & `/restock`), proteksi anti-minus saat stok `0`, sinkronisasi kanal aktif dari Pengaturan, serta tabel riwayat mutasi berfilter.
+- **Analitik Penjualan (`/admin/analitik-penjualan`)**: Tren 7 hari, performa 6 kategori resmi, distribusi kanal penjualan, sebaran ukuran, dan Top 10 produk terlaris murni berbasis unit (`pcs`).
+- **Rekomendasi Restock (`/admin/rekomendasi-restock`)**: Prediksi kebutuhan 7 hari ke depan, **Ringkasan Narasi AI Mingguan** dengan cache & tombol *Perbarui Insight* (`GET /api/v1/restock` & `POST /api/v1/restock/narrative`), serta tombol **+ Restock** cepat per produk.
+- **Pengaturan (`/admin/pengaturan`) & Profil (`/admin/profil`)**: Pengaturan batas stok menipis dinamis (`GET & PUT /api/v1/settings`), pengelolaan kanal penjualan aktif, pembaruan profil, dan ubah kata sandi.

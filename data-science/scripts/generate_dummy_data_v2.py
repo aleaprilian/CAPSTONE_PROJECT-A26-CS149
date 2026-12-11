@@ -6,7 +6,7 @@ generate_dummy_data_v2.py
 Generator dataset SINTETIS v2 untuk Royal Thrift Store (Tim A26-CS149, Asah 2026),
 dibentuk persis mengikuti skema database/supabase_schema.sql:
 
-  categories        6 kategori   : Blouse, Cardigan, Kemeja, Dress, Rok, Celana
+  categories        6 kategori   : Blouse, Cardigan, Kemeja, Dress, Rok, Celana (Jaket dikeluarkan, 7 Des 2026)
   products          varian unik  : UNIQUE (nama_produk, warna, ukuran); ukuran S/M/L/XL/Semua Ukuran
   stock_mutations   jenis KELUAR/MASUK; kanal sesuai chk_mutations_kanal_jenis:
                       KELUAR -> Toko Offline | WhatsApp | Instagram | Penyesuaian
@@ -54,12 +54,16 @@ RESTOCK_COVER = (0.90, 1.08)      # ASUMSI: pemilik kulakan ~ 90-108% dari rata-
 P_OPNAME_FOUND = 0.15             # ASUMSI: sebagian koreksi opname adalah barang ditemukan (MASUK/Penyesuaian)
 TZ = "+07:00"                     # WIB
 
-# Master kategori = urutan seed di skema (id 1..6)
+# Master kategori. REVISI 7 Des 2026: Jaket dikeluarkan atas keputusan tim (stok thrift Egi didominasi
+# Blouse/Cardigan/Kemeja). Sisa 6 kategori dengan urutan seed skema (Jaket dilewati).
 CATEGORIES = ["Blouse", "Cardigan", "Kemeja", "Dress", "Rok", "Celana"]
 
-# ASUMSI TIM: proporsi 6 kategori resmi RoyalStore (dinormalkan ulang setelah Jaket dihapus).
-CATEGORY_SHARE = {"Blouse": 0.12, "Cardigan": 0.10, "Kemeja": 0.21, "Dress": 0.16,
-                  "Rok": 0.08, "Celana": 0.33}
+# ASUMSI TIM: proporsi kategori. Diturunkan dari v1 dengan membuang Kaos & Sweater/Hoodie lalu
+# menormalkan ulang (Kemeja/Blouse dibelah ~1:2 setelah Kemeja Flanel digabung ke Kemeja;
+# tiga jenis celana digabung). Perlu dikalibrasi dengan catatan penjualan Egi.
+# Setelah Jaket dikeluarkan (semula 12%), sisanya dinormalkan ulang secara proporsional.
+_SHARE_RAW = {"Blouse": 0.10, "Cardigan": 0.08, "Kemeja": 0.19, "Dress": 0.14, "Rok": 0.07, "Celana": 0.30}
+CATEGORY_SHARE = {c: v / sum(_SHARE_RAW.values()) for c, v in _SHARE_RAW.items()}
 
 # Enum product_size di skema. Bentuk lonceng berpusat di M/L (heuristik size-curve ritel).
 SIZES = ["S", "M", "L", "XL", "Semua Ukuran"]

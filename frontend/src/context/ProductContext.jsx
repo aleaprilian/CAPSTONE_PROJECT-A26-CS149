@@ -43,9 +43,17 @@ export function ProductProvider({ children }) {
     setProduk((daftar) => daftar.filter((p) => p.id !== id));
   }, []);
 
+  // Menyinkronkan perubahan stok lokal secara instan setelah transaksi keluar/masuk dicatat.
+  const sinkronProduk = useCallback((produkTerbaru) => {
+    if (!produkTerbaru?.id) return;
+    setProduk((daftar) =>
+      daftar.map((p) => (p.id === produkTerbaru.id ? { ...p, ...produkTerbaru } : p)),
+    );
+  }, []);
+
   const nilai = useMemo(
-    () => ({ produk, memuat, galat, muat, tambah, ubah, hapus }),
-    [produk, memuat, galat, muat, tambah, ubah, hapus],
+    () => ({ produk, memuat, galat, muat, tambah, ubah, hapus, sinkronProduk }),
+    [produk, memuat, galat, muat, tambah, ubah, hapus, sinkronProduk],
   );
 
   return <ProductContext.Provider value={nilai}>{children}</ProductContext.Provider>;

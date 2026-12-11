@@ -3,8 +3,11 @@ import { Bot, ChevronUp, MessageCircle, Minus, Send, X } from 'lucide-react';
 import { IkonInstagram, IkonWhatsApp } from '../ui/BrandIcons.jsx';
 import { KONTAK_TOKO } from '../../constants/produk.js';
 import { useProducts } from '../../context/ProductContext.jsx';
+import { sendChatMessage } from '../../services/aiChatService.js';
 
+const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 const CHIP = ['Cek Stok Ukuran M', 'Info Lokasi Toko', 'Cara Pemesanan'];
+const POLA_PRIVASI_HARGA = /\b(harga|berapaan|rupiah|rp\b|modal|margin|untung|laba|omzet|diskon|murah|mahal)\b/i;
 
 const SAPAAN = {
   dari: 'bot',
@@ -89,167 +92,222 @@ const PEGANGAN = [
   { arah: 'se', kelas: 'bottom-0 right-0 h-5 w-5 cursor-nwse-resize' },
 ];
 
-// Widget asisten pelanggan. Jawaban saat ini disusun dari data stok lokal (tanpa AI).
-// Saat layanan chatbot RAG dari tim AI Engineer siap, ganti fungsi `jawab` dengan pemanggilan API backend
-// (Gen AI diakses lewat backend, bukan langsung dari frontend).
 export default function ChatWidget() {
   const { produk } = useProducts();
   const [buka, setBuka] = useState(false);
+  const [diperkecil, setDiperkecil] = useState(false);
   const [pesan, setPesan] = useState([SAPAAN]);
   const [isi, setIsi] = useState('');
-  const [diperkecil, setDiperkecil] = useState(false);
-  const [kotak, setKotak] = useState(null); // null = letak awal; berisi { x, y, w, h } setelah ukurannya diubah (di luar pergeseran)
-  const [geser, setGeser] = useState({ dx: 0, dy: 0 }); // pergeseran tombol bulat; kotak ikut bergeser sama persis
-  const [, setUkuranJendela] = useState(0);
+  const [mengetik, setMengetik] = useState(false);
+  const [k, setK] = useState(() => kotakAwal(false));
+  const [geser, setGeser] = useState({ dx: 0, dy: 0 });
 
   const akhirRef = useRef(null);
   const panelRef = useRef(null);
-  const gerakRef = useRef(null);
-  const fabRef = useRef(null);
   const habisTarikRef = useRef(false);
-  const kiniRef = useRef({});
-  kiniRef.current = { geser, kotak, buka, diperkecil };
+  const aksiRef = useRef(null);
+  const baseKotakRef = useRef(null);
+  const sessionIdRef = useRef(`session-${Date.now()}`);
 
   useEffect(() => {
-    if (buka && !diperkecil) akhirRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [pesan, buka, diperkecil]);
+    akhirRef.current?.scrollIntoView({ block: 'end' });
+  }, [pesan, buka, mengetik]);
 
-  // Saat kotak dibuka atau diperbesar, geser seperlunya agar seluruh kotak tetap di dalam layar.
   useEffect(() => {
-    if (!buka) return;
-    const { kotak: kb } = kiniRef.current;
-    const base = kb ?? kotakAwal(diperkecil);
-    setGeser((g) => batasGeser(g, base, diperkecil ? TINGGI_JUDUL : base.h, true));
-  }, [buka, diperkecil]);
-
-  // Jaga tombol dan kotak tetap di dalam layar saat jendela diubah ukurannya.
-  useEffect(() => {
-    const saatUbah = () => {
-      const { geser: g, kotak: kb, buka: terbuka, diperkecil: kecil } = kiniRef.current;
-      let base = kb ?? kotakAwal(kecil);
-      if (kb) {
-        const tampil = klem({ ...kb, x: kb.x + g.dx, y: kb.y + g.dy }, panelRef.current?.offsetHeight);
-        base = { ...tampil, x: tampil.x - g.dx, y: tampil.y - g.dy };
-        setKotak(base);
-      }
-      setGeser(batasGeser(g, base, panelRef.current?.offsetHeight ?? base.h, terbuka));
-      setUkuranJendela((n) => n + 1);
+    const tanganiResize = () => {
+      setK((prev) => klem(prev, diperkecil ? TINGGI_JUDUL : undefined));
+      setGeser((prev) => batasGeser(prev, baseKotakRef.current, diperkecil ? TINGGI_JUDUL : k.h, buka));
     };
-    window.addEventListener('resize', saatUbah);
-    return () => window.removeEventListener('resize', saatUbah);
-  }, []);
+    window.addEventListener('resize', tanganiResize);
+    return () => window.removeEventListener('resize', tanganiResize);
+  }, [diperkecil, k.h, buka]);
 
-  // Posisi kotak yang tampil = letak dasar + pergeseran tombol bulat.
-  const base = kotak ?? kotakAwal(diperkecil);
-  const k = { x: base.x + geser.dx, y: base.y + geser.dy, w: base.w, h: base.h };
+  useEffect(() => {
+    const tanganiGerak = (e) => {
+      const aksi = aksiRef.current;
+      if (!aksi) return;
 
-  // --- Memindah: tahan dan tarik tombol bulat; kotak ikut. ---
-  const mulaiFab = (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    habisTarikRef.current = false;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    fabRef.current = { px: e.clientX, py: e.clientY, awal: { ...geser }, bergerak: false };
-  };
+      const dx = e.clientX - aksi.xAwal;
+      const dy = e.clientY - aksi.yAwal;
 
-  const gerakFab = (e) => {
-    const f = fabRef.current;
-    if (!f) return;
-    const dx = e.clientX - f.px;
-    const dy = e.clientY - f.py;
-    if (!f.bergerak && Math.hypot(dx, dy) < AMBANG_TARIK) return;
-    f.bergerak = true;
-    const tinggi = buka ? (panelRef.current?.offsetHeight ?? base.h) : 0;
-    setGeser(batasGeser({ dx: f.awal.dx + dx, dy: f.awal.dy + dy }, base, tinggi, buka));
-  };
-
-  const lepasFab = () => {
-    if (fabRef.current?.bergerak) habisTarikRef.current = true;
-    fabRef.current = null;
-  };
-
-  // --- Mengubah ukuran: tarik tepi atau sudut kotak. ---
-  const mulaiUbahUkuran = (e, arah) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    gerakRef.current = { arah, px: e.clientX, py: e.clientY, awal: { ...k }, geser: { ...geser } };
-  };
-
-  const ubahUkuran = (e) => {
-    const g = gerakRef.current;
-    if (!g) return;
-    const dx = e.clientX - g.px;
-    const dy = e.clientY - g.py;
-    const vw = lebarLayar();
-    const vh = tinggiLayar();
-    const a = g.awal;
-    let { x, y, w, h } = a;
-    if (g.arah.includes('e')) w = batasi(a.w + dx, LEBAR_MIN, vw - JARAK_TEPI - a.x);
-    if (g.arah.includes('w')) {
-      const kanan = a.x + a.w;
-      w = batasi(a.w - dx, LEBAR_MIN, kanan - JARAK_TEPI);
-      x = kanan - w;
-    }
-    // Tinggi hanya bisa diubah saat kotak tidak diperkecil.
-    if (!diperkecil) {
-      // Bagian bawah kotak tidak boleh menutupi tombol bulat.
-      const bawahMaks = Math.min(vh - JARAK_TEPI, fabAwal().y + g.geser.dy - JARAK_TEPI);
-      if (g.arah.includes('s')) h = batasi(a.h + dy, TINGGI_MIN, Math.max(TINGGI_MIN, bawahMaks - a.y));
-      if (g.arah.includes('n')) {
-        const bawah = a.y + a.h;
-        h = batasi(a.h - dy, TINGGI_MIN, bawah - JARAK_TEPI);
-        y = bawah - h;
+      if (aksi.jenis === 'fab') {
+        if (!aksi.bergerak && Math.hypot(dx, dy) < AMBANG_TARIK) return;
+        if (!aksi.bergerak) {
+          aksi.bergerak = true;
+          habisTarikRef.current = true;
+          if (buka && !baseKotakRef.current) {
+            baseKotakRef.current = { ...k };
+          }
+        }
+        const tinggiTampil = diperkecil ? TINGGI_JUDUL : k.h;
+        const terikat = batasGeser({ dx: aksi.dxAwal + dx, dy: aksi.yAwalGeser + dy }, baseKotakRef.current, tinggiTampil, buka);
+        setGeser(terikat);
+        if (buka && baseKotakRef.current) {
+          setK(klem({ ...baseKotakRef.current, x: baseKotakRef.current.x + terikat.dx, y: baseKotakRef.current.y + terikat.dy }, diperkecil ? TINGGI_JUDUL : undefined));
+        }
+        return;
       }
-    }
-    // Simpan tanpa pergeseran tombol, supaya kotak tetap ikut saat tombol dipindah.
-    setKotak({ x: x - g.geser.dx, y: y - g.geser.dy, w, h });
-  };
 
-  const selesaiUbahUkuran = () => {
-    gerakRef.current = null;
-  };
+      if (aksi.jenis === 'ubah-ukuran') {
+        const { arah, awal } = aksi;
+        let x = awal.x;
+        let y = awal.y;
+        let w = awal.w;
+        let h = awal.h;
 
-  const penanganUkuran = { onPointerMove: ubahUkuran, onPointerUp: selesaiUbahUkuran, onPointerCancel: selesaiUbahUkuran };
+        if (arah.includes('e')) {
+          w = batasi(awal.w + dx, LEBAR_MIN, lebarLayar() - JARAK_TEPI - awal.x);
+        }
+        if (arah.includes('w')) {
+          const xMaks = awal.x + awal.w - LEBAR_MIN;
+          x = batasi(awal.x + dx, JARAK_TEPI, xMaks);
+          w = awal.w - (x - awal.x);
+        }
+        if (arah.includes('s')) {
+          h = batasi(awal.h + dy, TINGGI_MIN, tinggiLayar() - JARAK_TEPI - awal.y);
+        }
+        if (arah.includes('n')) {
+          const yMaks = awal.y + awal.h - TINGGI_MIN;
+          y = batasi(awal.y + dy, JARAK_TEPI, yMaks);
+          h = awal.h - (y - awal.y);
+        }
 
-  const jawab = (tanya) => {
+        const hasil = klem({ x, y, w, h });
+        setK(hasil);
+        if (geser.dx !== 0 || geser.dy !== 0) {
+          baseKotakRef.current = { ...hasil };
+        }
+      }
+    };
+
+    const tanganiLepas = () => {
+      aksiRef.current = null;
+    };
+
+    window.addEventListener('pointermove', tanganiGerak);
+    window.addEventListener('pointerup', tanganiLepas);
+    window.addEventListener('pointercancel', tanganiLepas);
+    return () => {
+      window.removeEventListener('pointermove', tanganiGerak);
+      window.removeEventListener('pointerup', tanganiLepas);
+      window.removeEventListener('pointercancel', tanganiLepas);
+    };
+  }, [buka, diperkecil, geser.dx, geser.dy, k]);
+
+  const jawabLokal = (tanya) => {
     const t = tanya.toLowerCase();
+    if (POLA_PRIVASI_HARGA.test(t)) {
+      return 'Maaf kak, informasi harga tidak ditampilkan di sistem katalog. Untuk info harga & pemesanan langsung, silakan hubungi admin Royal Thrift Store via WhatsApp ya!';
+    }
     const ukuran = (t.match(/\b(xl|s|m|l)\b/i) || [])[1]?.toUpperCase();
-    if (ukuran || t.includes('stok') || t.includes('ukuran')) {
-      const tersedia = produk
-        .filter((p) => p.stok_pcs > 0 && (!ukuran || p.ukuran === ukuran || p.ukuran === 'Semua Ukuran'))
+    const kategoriCocok = ['blouse', 'cardigan', 'kemeja', 'dress', 'rok', 'celana'].find((kItem) => t.includes(kItem));
+    if (ukuran || kategoriCocok || t.includes('stok') || t.includes('ukuran') || t.includes('ada')) {
+      const tersedia = (produk || [])
+        .filter((p) => {
+          if (p.stok_pcs <= 0) return false;
+          if (ukuran && p.ukuran !== ukuran && p.ukuran !== 'Semua Ukuran') return false;
+          if (kategoriCocok && p.nama_kategori?.toLowerCase() !== kategoriCocok) return false;
+          return true;
+        })
         .sort((a, b) => b.stok_pcs - a.stok_pcs)
         .slice(0, 3);
       if (tersedia.length === 0) {
-        return `Untuk ukuran ${ukuran ?? 'yang dicari'}, stok belum tersedia saat ini. Pantau katalog karena koleksi baru ditambahkan berkala.`;
+        return `Untuk ${kategoriCocok ? `kategori ${kategoriCocok} ` : ''}${
+          ukuran ? `ukuran ${ukuran}` : 'pencarian tersebut'
+        }, stok belum tersedia saat ini. Pantau katalog karena koleksi baru ditambahkan berkala.`;
       }
-      return `Ukuran ${ukuran ?? 'yang tersedia'}: ${tersedia
-        .map((p) => `${p.nama_produk} (${p.warna}, ${p.stok_pcs} pcs)`)
+      return `Tersedia saat ini: ${tersedia
+        .map((p) => `${p.nama_produk} (${p.warna}, ${p.ukuran}, ${p.stok_pcs} pcs)`)
         .join('; ')}. Konfirmasi ke admin sebelum membayar ya.`;
     }
-    if (t.includes('lokasi') || t.includes('alamat') || t.includes('toko')) {
+    if (t.includes('lokasi') || t.includes('alamat') || t.includes('toko') || t.includes('buka')) {
       return `Toko kami di ${KONTAK_TOKO.alamat}, buka ${KONTAK_TOKO.jamOperasional}. Lihat halaman Info & Lokasi Toko untuk peta.`;
     }
     if (t.includes('pesan') || t.includes('beli') || t.includes('bayar')) {
       return 'Cek stok di katalog, konfirmasi ke admin lewat WhatsApp atau Instagram, lalu bayar tunai, transfer, atau QRIS.';
     }
-    return 'Maaf, saya baru bisa membantu cek stok, lokasi toko, dan cara pemesanan. Untuk pertanyaan lain, hubungi admin lewat WhatsApp.';
+    return 'Maaf, saya baru bisa membantu cek stok, kategori/ukuran pakaian, lokasi toko, dan cara pemesanan. Untuk pertanyaan lain, hubungi admin lewat WhatsApp.';
   };
 
-  const kirim = (teks) => {
+  const kirim = async (teks) => {
     const bersih = teks.trim();
-    if (!bersih) return;
-    setPesan((p) => [...p, { dari: 'user', teks: bersih }, { dari: 'bot', teks: jawab(bersih) }]);
+    if (!bersih || mengetik) return;
+
+    const riwayatBaru = [...pesan, { dari: 'user', teks: bersih }];
+    setPesan(riwayatBaru);
     setIsi('');
+
+    if (PAKAI_MOCK) {
+      setPesan((p) => [...p, { dari: 'bot', teks: jawabLokal(bersih) }]);
+      return;
+    }
+
+    setMengetik(true);
+    try {
+      const historyPayload = riwayatBaru.slice(-6).map((m) => ({
+        role: m.dari === 'user' ? 'user' : 'assistant',
+        content: m.teks,
+      }));
+      const hasil = await sendChatMessage({
+        message: bersih,
+        sessionId: sessionIdRef.current,
+        history: historyPayload,
+      });
+      const balasan = hasil?.reply || hasil?.message || jawabLokal(bersih);
+      setPesan((p) => [...p, { dari: 'bot', teks: balasan }]);
+    } catch {
+      setPesan((p) => [...p, { dari: 'bot', teks: jawabLokal(bersih) }]);
+    } finally {
+      setMengetik(false);
+    }
   };
 
   const bukaTutupFab = () => {
-    // Klik yang berasal dari akhir tarikan tidak membuka/menutup kotak.
     if (habisTarikRef.current) {
       habisTarikRef.current = false;
       return;
     }
+    const akanBuka = !buka;
     setDiperkecil(false);
-    setBuka((b) => !b);
+    setBuka(akanBuka);
+    if (akanBuka) {
+      const awal = kotakAwal(false);
+      const tergeser = klem({
+        ...awal,
+        x: awal.x + geser.dx,
+        y: awal.y + geser.dy,
+      });
+      baseKotakRef.current = { ...awal };
+      setK(tergeser);
+    }
+  };
+
+  const mulaiFab = (e) => {
+    if (e.button !== 0) return;
+    aksiRef.current = {
+      jenis: 'fab',
+      xAwal: e.clientX,
+      yAwal: e.clientY,
+      dxAwal: geser.dx,
+      yAwalGeser: geser.dy,
+      bergerak: false,
+    };
+  };
+
+  const gerakFab = () => {};
+  const lepasFab = () => {};
+
+  const mulaiUbahUkuran = (arah) => (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    aksiRef.current = {
+      jenis: 'ubah-ukuran',
+      arah,
+      xAwal: e.clientX,
+      yAwal: e.clientY,
+      awal: { ...k },
+    };
   };
 
   return (
@@ -262,6 +320,15 @@ export default function ChatWidget() {
           style={{ left: k.x, top: k.y, width: k.w, height: diperkecil ? undefined : k.h }}
           className="fixed z-[45] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)]"
         >
+          {!diperkecil &&
+            PEGANGAN.map((peg) => (
+              <div
+                key={peg.arah}
+                onPointerDown={mulaiUbahUkuran(peg.arah)}
+                className={`absolute z-20 touch-none ${peg.kelas}`}
+              />
+            ))}
+
           <div className="flex items-center gap-3 bg-[#2563EB] px-3.5 py-2.5 text-white">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20">
               <Bot size={20} />
@@ -309,6 +376,11 @@ export default function ChatWidget() {
                     {m.teks}
                   </div>
                 ))}
+                {mengetik && (
+                  <div className="max-w-[88%] self-start rounded-2xl rounded-tl-md bg-slate-100 px-3 py-1.5 text-[12px] text-slate-400">
+                    Sedang mengetik...
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2 self-start pt-1">
                   <a
                     href={KONTAK_TOKO.whatsappUrl}
@@ -364,22 +436,6 @@ export default function ChatWidget() {
               </form>
             </>
           )}
-
-          {PEGANGAN.filter((p) => !diperkecil || p.arah === 'e' || p.arah === 'w').map((p) => (
-            <div
-              key={p.arah}
-              {...penanganUkuran}
-              onPointerDown={(e) => mulaiUbahUkuran(e, p.arah)}
-              aria-hidden="true"
-              className={`absolute z-10 touch-none ${p.kelas}`}
-            >
-              {p.arah === 'se' && (
-                <svg viewBox="0 0 16 16" className="pointer-events-none absolute bottom-0.5 right-0.5 h-3 w-3 text-slate-400">
-                  <path d="M14 6 6 14M14 10l-4 4M14 2 2 14" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" fill="none" />
-                </svg>
-              )}
-            </div>
-          ))}
         </section>
       )}
 

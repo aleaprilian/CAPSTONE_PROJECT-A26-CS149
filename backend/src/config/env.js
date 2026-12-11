@@ -11,6 +11,7 @@ export function getEnvConfig() {
 
   const supabaseUrl = (process.env.SUPABASE_URL || '').trim();
   const supabaseServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const supabaseStorageBucket = (process.env.SUPABASE_STORAGE_BUCKET || 'product-images').trim();
   const requestedMode = (process.env.STORAGE_MODE || 'auto').trim().toLowerCase();
 
   let storageMode = 'memory';
@@ -25,6 +26,8 @@ export function getEnvConfig() {
     storageMode = 'supabase';
   }
 
+  const aiTimeoutMs = Number.parseInt(process.env.AI_TIMEOUT_MS || '12000', 10);
+
   return {
     port: Number.isNaN(port) ? 3000 : port,
     nodeEnv: process.env.NODE_ENV || 'development',
@@ -32,5 +35,13 @@ export function getEnvConfig() {
     storageMode,
     supabaseUrl,
     supabaseServiceRoleKey,
+    supabaseStorageBucket,
+    jwtSecret: (process.env.JWT_SECRET || 'royalstore-dev-jwt-secret-a26-cs149').trim(),
+    adminDefaultUsername: (process.env.ADMIN_DEFAULT_USERNAME || 'egi_royalthrift').trim(),
+    adminDefaultEmail: (process.env.ADMIN_DEFAULT_EMAIL || 'egi@royalstore.id').trim(),
+    adminDefaultPassword: process.env.ADMIN_DEFAULT_PASSWORD || 'royalstore123',
+    aiServiceUrl: (process.env.AI_SERVICE_URL || 'http://localhost:8000').trim().replace(/\/+$/, ''),
+    aiSyncApiKey: (process.env.AI_SYNC_API_KEY || '').trim(),
+    aiTimeoutMs: Number.isNaN(aiTimeoutMs) ? 12000 : aiTimeoutMs,
   };
 }

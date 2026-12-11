@@ -10,13 +10,29 @@ export function notFoundHandler(req, res, next) {
   next(new AppError(404, `Endpoint ${req.method} ${req.originalUrl} tidak ditemukan.`, 'NOT_FOUND'));
 }
 
-export function errorHandler(err, req, res, _next) {
+export function errorHandler(err, _req, res, _next) {
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     return res.status(400).json({
       success: false,
+      message: 'Format JSON pada request body tidak valid.',
       error: {
         code: 'INVALID_JSON',
         message: 'Format JSON pada request body tidak valid.',
+      },
+    });
+  }
+
+  if (err?.name === 'MulterError') {
+    const msg =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'Ukuran foto melebihi batas maksimal 10 MB.'
+        : `Gagal membaca unggahan foto (${err.message}).`;
+    return res.status(400).json({
+      success: false,
+      message: msg,
+      error: {
+        code: 'INVALID_UPLOAD',
+        message: msg,
       },
     });
   }
@@ -30,6 +46,8 @@ export function errorHandler(err, req, res, _next) {
 
   return res.status(statusCode).json({
     success: false,
+    message,
+    ...(err.fieldErrors ? { errors: err.fieldErrors } : {}),
     error: {
       code,
       message,

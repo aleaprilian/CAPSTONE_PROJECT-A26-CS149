@@ -1,232 +1,291 @@
-import { useState } from 'react';
-import { Layers, Package, Sparkles, TrendingUp } from 'lucide-react';
-import { PanelKanal, PanelKategori, PanelUkuran, PanelWawasan } from '../../components/admin/PanelAnalitik.jsx';
-import TabelProdukTerlaris from '../../components/admin/TabelProdukTerlaris.jsx';
+import { useCallback, useEffect, useState } from 'react';
+import { Award, BarChart3, Layers, Package, RefreshCw, TrendingUp } from 'lucide-react';
+import StatusBadge from '../../components/admin/StatusBadge.jsx';
 import TrenPenjualanChart from '../../components/admin/TrenPenjualanChart.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
-import { KATEGORI_MASTER, UKURAN_OPSI } from '../../constants/produk.js';
-import { useProducts } from '../../context/ProductContext.jsx';
-import { HARI_INI, METRIK_MODEL, PENJUALAN_CONTOH, PREDIKSI_7_HARI } from '../../data/mockAnalitik.js';
-import { bacaRiwayat } from '../../services/transaksiMock.js';
+import * as analyticsService from '../../services/analyticsService.js';
 
-const PERIODE = [7, 14, 30];
-const KANAL = ['Offline', 'WhatsApp', 'Instagram'];
-
-const jumlahkan = (daftar) => daftar.reduce((n, s) => n + s.jumlah, 0);
-
-function tanggal(selisih) {
-  const d = new Date(HARI_INI);
-  d.setDate(d.getDate() + selisih);
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-}
-
-// Persentase bulat yang totalnya tetap 100.
-function persentase(nilai) {
-  const total = nilai.reduce((a, b) => a + b, 0) || 1;
-  const mentah = nilai.map((n) => (n / total) * 100);
-  const hasil = mentah.map(Math.floor);
-  const sisa = total && nilai.some(Boolean) ? 100 - hasil.reduce((a, b) => a + b, 0) : 0;
-  mentah
-    .map((m, i) => [m - hasil[i], i])
-    .sort((a, b) => b[0] - a[0])
-    .slice(0, sisa)
-    .forEach(([, i]) => (hasil[i] += 1));
-  return hasil;
-}
-
-function kelompok(penjualan, daftarNama, ambil) {
-  const unit = daftarNama.map((nama) => jumlahkan(penjualan.filter((s) => ambil(s) === nama)));
-  const persen = persentase(unit);
-  return daftarNama.map((nama, i) => ({ nama, unit: unit[i], persen: persen[i] }));
-}
-
-// Penjualan baru dari halaman Transaksi ikut dihitung. Entri baru ditandai dengan adanya `kategori`.
-function penjualanBaru() {
-  return bacaRiwayat()
-    .filter((m) => m.kategori && m.jenis === 'Keluar')
-    .map((m) => ({ ...m, lalu: Math.max(0, Math.floor((HARI_INI - new Date(m.waktu).setHours(0, 0, 0, 0)) / 86400000)) }));
-}
-
-function Kartu({ judul, nilai, satuan, keterangan, ikon: Ikon, warna, sorot = false }) {
-  return (
-    <div className={`rounded-2xl border bg-white p-5 ${sorot ? 'border-blue-300' : 'border-slate-200'}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm text-slate-600">{judul}</p>
-          <p className="mt-1 text-3xl font-extrabold tracking-tight">
-            {nilai}
-            {satuan && <span className="ml-2 text-sm font-medium text-slate-500">{satuan}</span>}
-          </p>
-        </div>
-        <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${warna}`}>
-          <Ikon size={20} strokeWidth={1.8} />
-        </span>
-      </div>
-      <p className="mt-3 text-xs text-slate-500">{keterangan}</p>
-    </div>
-  );
-}
+const WARNA_KANAL = ['bg-blue-600', 'bg-emerald-500', 'bg-violet-500', 'bg-amber-500'];
 
 export default function AnalitikPenjualanPage() {
-  const { produk, memuat, galat, muat } = useProducts();
-  const [hari, setHari] = useState(7);
-  const [baru] = useState(penjualanBaru);
+  const [data, setData] = useState(null);
+  const [memuat, setMemuat] = useState(true);
+  const [galat, setGalat] = useState('');
 
-  if (memuat) {
-    return (
-      <p className="flex items-center justify-center gap-2 py-24 text-sm text-slate-500" role="status">
-        <Spinner /> Memuat analitik penjualan...
-      </p>
-    );
-  }
-  if (galat) {
-    return (
-      <div role="alert" className="py-24 text-center">
-        <p className="text-sm text-red-600">{galat}</p>
-        <button type="button" onClick={muat} className="mt-4 h-10 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold">
-          Coba lagi
-        </button>
-      </div>
-    );
-  }
+  const muat = useCallback(async () => {
+    setMemuat(true);
+    setGalat('');
+    try {
+      const hasil = await analyticsService.getAnalyticsSummary();
+      setData(hasil);
+    } catch (err) {
+      setGalat(err.message);
+    } finally {
+      setMemuat(false);
+    }
+  }, []);
 
-  const semuaPenjualan = [
-    ...PENJUALAN_CONTOH.map((s) => {
-      const p = produk.find((x) => x.id === s.produkId);
-      return p && { ...s, nama: p.nama_produk, kategori: p.nama_kategori, ukuran: p.ukuran };
-    }).filter(Boolean),
-    ...baru,
-  ];
-  const kini = semuaPenjualan.filter((s) => s.lalu < hari);
-  const sebelum = semuaPenjualan.filter((s) => s.lalu >= hari && s.lalu < hari * 2);
+  useEffect(() => {
+    muat();
+  }, [muat]);
 
-  const total = jumlahkan(kini);
-  const totalSebelum = jumlahkan(sebelum);
-  const selisih = totalSebelum ? Math.round(((total - totalSebelum) / totalSebelum) * 100) : null;
+  const rankingKategori = data?.ranking_kategori ?? [];
+  const maksKategori = Math.max(...rankingKategori.map((k) => k.unit_terjual || 0), 1);
 
-  const kategori = kelompok(kini, KATEGORI_MASTER.map((k) => k.nama_kategori), (s) => s.kategori).sort((a, b) => b.unit - a.unit);
-  const ukuran = kelompok(kini, UKURAN_OPSI, (s) => s.ukuran);
-  const kanal = kelompok(kini, KANAL, (s) => s.kanal);
-  const ukuranTeratas = [...ukuran].sort((a, b) => b.unit - a.unit)[0];
-  const prediksi = PREDIKSI_7_HARI.reduce((a, b) => a + b, 0);
-
-  // Per produk: hanya dipakai untuk catatan stok kritis di panel Wawasan AI (tidak ditampilkan di laporan).
-  const produkTerjual = produk
-    .map((p) => ({ ...p, unit: jumlahkan(kini.filter((s) => s.produkId === p.id)) }))
-    .filter((p) => p.unit > 0);
-
-  // Laporan terlaris per kategori dan ukuran: unit terjual dijumlahkan dari semua produk pada kategori + ukuran yang sama.
-  const urutKategori = KATEGORI_MASTER.map((k) => k.nama_kategori);
-  const terlaris = urutKategori
-    .flatMap((nama) => UKURAN_OPSI.map((uk) => ({ nama, uk })))
-    .map(({ nama, uk }) => {
-      const milik = kini.filter((s) => s.kategori === nama && s.ukuran === uk);
-      if (milik.length === 0) return null;
-      const kanalUtama = kelompok(milik, KANAL, (s) => s.kanal).sort((a, b) => b.unit - a.unit)[0].nama;
-      const stok = produk.filter((p) => p.nama_kategori === nama && p.ukuran === uk).reduce((n, p) => n + p.stok_pcs, 0);
-      return { id: `${nama}|${uk}`, kategori: nama, ukuran: uk, unit: jumlahkan(milik), stok_pcs: stok, kanal: kanalUtama };
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.unit - a.unit);
-
-  const tren = [
-    ...Array.from({ length: hari }, (_, i) => {
-      const lalu = hari - 1 - i;
-      return { hari: tanggal(-lalu), aktual: jumlahkan(kini.filter((s) => s.lalu === lalu)), prediksi: null };
-    }),
-    ...PREDIKSI_7_HARI.map((n, i) => ({ hari: tanggal(i + 1), aktual: null, prediksi: n })),
-  ];
-
-  const perluIsi = produkTerjual.find((p) => p.stok_pcs <= 3);
-  const wawasan = total
-    ? `${kategori[0].nama} dan ${kategori[1].nama} paling laris dalam ${hari} hari terakhir, dan ukuran ${ukuranTeratas.nama} paling banyak terjual.` +
-      (perluIsi ? ` Stok ${perluIsi.nama_produk} (${perluIsi.ukuran}) tinggal ${perluIsi.stok_pcs} pcs, sebaiknya segera diisi ulang.` : '')
-    : 'Belum ada penjualan pada periode ini.';
+  const distribusiUkuran = data?.distribusi_ukuran ?? [];
+  const maksUkuran = Math.max(...distribusiUkuran.map((u) => Math.max(u.unit_terjual || 0, u.stok_pcs || 0)), 1);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="mx-auto max-w-[1100px] lg:max-w-none">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">Analitik Penjualan</h1>
-          <p className="mt-1 text-sm text-slate-500">Analisis unit terjual, kategori terlaris, dan proyeksi permintaan.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Performa perputaran unit pakaian berdasarkan 6 kategori, ukuran, dan kanal penjualan (murni kuantitas pcs).
+          </p>
         </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Periode">
-          {PERIODE.map((n) => (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={hari === n}
-              onClick={() => setHari(n)}
-              className={`h-11 rounded-xl border px-4 text-sm font-semibold transition-colors ${
-                hari === n ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              {n} Hari Terakhir
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          onClick={muat}
+          disabled={memuat}
+          className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        >
+          <RefreshCw size={15} className={memuat ? 'animate-spin' : ''} />
+          Muat Ulang
+        </button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kartu
-          judul="Total Unit Terjual"
-          nilai={total}
-          satuan="pcs"
-          keterangan={selisih === null ? 'Belum ada data pembanding' : `${selisih > 0 ? '+' : ''}${selisih}% dibanding ${hari} hari sebelumnya`}
-          ikon={Package}
-          warna="bg-blue-100 text-blue-700"
-        />
-        <Kartu
-          judul="Kategori Terlaris"
-          nilai={total ? kategori[0].nama : '-'}
-          keterangan={`${kategori[0].unit} pcs keluar (${kategori[0].persen}% total)`}
-          ikon={Layers}
-          warna="bg-amber-100 text-amber-700"
-        />
-        <Kartu
-          judul="Ukuran Terlaris"
-          nilai={total ? ukuranTeratas.nama : '-'}
-          keterangan={`${ukuranTeratas.unit} pcs keluar (${ukuranTeratas.persen}% total)`}
-          ikon={TrendingUp}
-          warna="bg-emerald-100 text-emerald-700"
-        />
-        <Kartu
-          judul="Prediksi 7 Hari"
-          nilai={`~${prediksi}`}
-          satuan="pcs"
-          keterangan={`Estimasi contoh · MAE ${METRIK_MODEL.mae} unit`}
-          ikon={Sparkles}
-          warna="bg-blue-100 text-blue-700"
-          sorot
-        />
-      </div>
+      {memuat && (
+        <div className="rounded-2xl border border-slate-200 bg-white py-20 text-center">
+          <p className="flex items-center justify-center gap-2 text-sm text-slate-500" role="status">
+            <Spinner /> Menghitung ringkasan analitik penjualan...
+          </p>
+        </div>
+      )}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-          <h2 className="text-lg font-bold">Tren Penjualan Unit &amp; Proyeksi Penjualan</h2>
-          <div className="mt-2 flex gap-5 text-xs font-semibold text-slate-700">
-            <span className="flex items-center gap-2">
-              <span className="w-6 border-t-[3px] border-blue-600" aria-hidden="true" />
-              Aktual
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="w-6 border-t-[3px] border-dashed border-amber-600" aria-hidden="true" />
-              Prediksi AI (contoh)
-            </span>
+      {!memuat && galat && (
+        <div role="alert" className="rounded-2xl border border-slate-200 bg-white py-16 text-center">
+          <p className="text-sm text-red-600">{galat}</p>
+          <button
+            type="button"
+            onClick={muat}
+            className="mt-4 h-10 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Coba lagi
+          </button>
+        </div>
+      )}
+
+      {!memuat && !galat && data && (
+        <div className="space-y-6">
+          {/* 4 KPI Utama */}
+          <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex items-center justify-between">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Terjual 7 Hari</dt>
+                <TrendingUp size={18} className="text-blue-600" />
+              </div>
+              <dd className="mt-2 flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold text-slate-900">{data.kpis?.unit_terjual_7_hari ?? 0}</span>
+                <span className="text-xs text-slate-500">pcs</span>
+              </dd>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex items-center justify-between">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Terjual 30 Hari</dt>
+                <BarChart3 size={18} className="text-emerald-600" />
+              </div>
+              <dd className="mt-2 flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold text-slate-900">{data.kpis?.unit_terjual_30_hari ?? 0}</span>
+                <span className="text-xs text-slate-500">pcs</span>
+              </dd>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex items-center justify-between">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Stok Aktif</dt>
+                <Package size={18} className="text-slate-600" />
+              </div>
+              <dd className="mt-2 flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold text-slate-900">{data.kpis?.total_stok_pcs ?? 0}</span>
+                <span className="text-xs text-slate-500">pcs ({data.kpis?.total_produk ?? 0} produk)</span>
+              </dd>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex items-center justify-between">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Kategori Terlaris</dt>
+                <Award size={18} className="text-amber-500" />
+              </div>
+              <dd className="mt-2">
+                <p className="truncate text-2xl font-extrabold text-blue-600">
+                  {data.kpis?.kategori_terlaris || '-'}
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-400">Berdasarkan volume unit terjual</p>
+              </dd>
+            </div>
+          </dl>
+
+          {/* Tren 7 Hari + Kanal Penjualan */}
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <h2 className="text-lg font-bold text-slate-900">Tren Pergerakan Stok 7 Hari Terakhir</h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Perbandingan jumlah unit terjual dan restock masuk setiap hari
+              </p>
+              <div className="mt-5">
+                <TrenPenjualanChart data={data.tren_harian} tampilkanMasuk />
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <h2 className="text-lg font-bold text-slate-900">Distribusi Kanal Penjualan</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Proporsi unit terjual di tiap kanal aktif toko</p>
+
+              <div className="mt-5 space-y-4">
+                {(data.distribusi_kanal ?? []).map((item, idx) => (
+                  <div key={item.kanal}>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="font-semibold text-slate-800">{item.kanal}</span>
+                      <span className="text-xs text-slate-500">
+                        <strong className="text-slate-900">{item.unit_terjual} pcs</strong> ({item.persentase}%)
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-3 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className={`h-full rounded-full ${WARNA_KANAL[idx % WARNA_KANAL.length]}`}
+                        style={{ width: `${Math.max(item.persentase, item.unit_terjual > 0 ? 6 : 0)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-6 rounded-xl bg-slate-50 p-3.5 text-xs text-slate-600">
+                <p className="font-semibold text-slate-800">Kepatuhan Privasi Data UMKM</p>
+                <p className="mt-1 leading-relaxed text-slate-500">
+                  Seluruh metrik analitik menggunakan satuan kuantitas fisik (<strong>pcs</strong>) tanpa menyimpan atau
+                  menghitung harga modal, harga jual, omzet, maupun margin laba.
+                </p>
+              </div>
+            </section>
           </div>
-          <p className="mt-4 text-xs text-slate-500">Unit terjual (pcs) per hari</p>
-          <TrenPenjualanChart data={tren} />
-        </section>
-        <PanelKanal data={kanal} total={total} />
-      </div>
 
-      <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
-        <PanelKategori data={kategori} />
-        <PanelUkuran data={ukuran} />
-        <PanelWawasan hari={hari} teks={wawasan} />
-      </div>
+          {/* 6 Kategori + Distribusi Ukuran */}
+          <div className="grid gap-6 lg:grid-cols-2">
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">Performa 6 Kategori Resmi</h2>
+                  <p className="mt-0.5 text-xs text-slate-500">Urutan kategori berdasarkan unit terjual</p>
+                </div>
+                <Layers size={18} className="text-slate-400" />
+              </div>
 
-      <TabelProdukTerlaris data={terlaris} />
+              <div className="mt-5 space-y-4">
+                {rankingKategori.map((kat, idx) => {
+                  const persen = Math.round(((kat.unit_terjual || 0) / maksKategori) * 100);
+                  return (
+                    <div key={kat.id ?? kat.nama_kategori}>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-slate-800">
+                          {idx + 1}. {kat.nama_kategori}
+                        </span>
+                        <span className="text-slate-500">
+                          Terjual <strong className="text-blue-600">{kat.unit_terjual} pcs</strong> • Sisa{' '}
+                          <strong className="text-slate-800">{kat.total_stok_pcs} pcs</strong>
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-blue-600"
+                          style={{ width: `${kat.unit_terjual > 0 ? Math.max(persen, 8) : 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <h2 className="text-lg font-bold text-slate-900">Sebaran Ukuran (Size Demand)</h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Bantu menentukan proporsi ukuran saat belanja bal pakaian thrift
+              </p>
+
+              <div className="mt-5 space-y-4">
+                {distribusiUkuran.map((uk) => {
+                  const pJual = Math.round(((uk.unit_terjual || 0) / maksUkuran) * 100);
+                  const pStok = Math.round(((uk.stok_pcs || 0) / maksUkuran) * 100);
+                  return (
+                    <div key={uk.ukuran} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-slate-900">Ukuran {uk.ukuran}</span>
+                        <span className="text-slate-600">
+                          Terjual <strong className="text-blue-600">{uk.unit_terjual} pcs</strong> • Stok{' '}
+                          <strong className="text-slate-900">{uk.stok_pcs} pcs</strong>
+                        </span>
+                      </div>
+                      <div className="mt-2 space-y-1">
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/70">
+                          <div
+                            className="h-full rounded-full bg-blue-600"
+                            style={{ width: `${uk.unit_terjual > 0 ? Math.max(pJual, 5) : 0}%` }}
+                          />
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/70">
+                          <div
+                            className="h-full rounded-full bg-slate-400"
+                            style={{ width: `${uk.stok_pcs > 0 ? Math.max(pStok, 5) : 0}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+
+          {/* Tabel Produk Terlaris */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+            <h2 className="text-lg font-bold text-slate-900">Top 10 Produk Terlaris</h2>
+            <p className="mt-0.5 text-xs text-slate-500">Daftar produk dengan volume penjualan unit tertinggi</p>
+
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[660px] text-left text-sm">
+                <thead>
+                  <tr className="bg-slate-50 text-xs font-semibold text-slate-600">
+                    <th className="rounded-l-lg px-4 py-3">#</th>
+                    <th className="px-4 py-3">Nama Produk</th>
+                    <th className="px-4 py-3">Kategori</th>
+                    <th className="px-4 py-3">Warna & Ukuran</th>
+                    <th className="px-4 py-3">Terjual</th>
+                    <th className="px-4 py-3">Sisa Stok</th>
+                    <th className="rounded-r-lg px-4 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(data.ranking_produk ?? []).map((p, idx) => (
+                    <tr key={p.product_id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/60">
+                      <td className="px-4 py-3 text-xs font-bold text-slate-400">{idx + 1}</td>
+                      <td className="px-4 py-3 font-bold text-slate-900">{p.nama_produk}</td>
+                      <td className="px-4 py-3 text-slate-700">{p.nama_kategori}</td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {p.warna} • {p.ukuran}
+                      </td>
+                      <td className="px-4 py-3 font-bold text-blue-600">{p.unit_terjual} pcs</td>
+                      <td className="px-4 py-3 font-semibold text-slate-900">{p.stok_pcs} pcs</td>
+                      <td className="px-4 py-3">
+                        <StatusBadge stok={p.stok_pcs} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

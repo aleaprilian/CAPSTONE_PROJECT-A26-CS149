@@ -1,226 +1,368 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ChevronRight,
-  Layers,
+  AlertTriangle,
+  ArrowDownLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Award,
+  CheckCircle2,
   Package,
   Plus,
   ShoppingBag,
+  Sparkles,
   TrendingUp,
-  TriangleAlert,
 } from 'lucide-react';
-import ProductThumb from '../../components/admin/ProductThumb.jsx';
+import StatusBadge from '../../components/admin/StatusBadge.jsx';
 import TrenPenjualanChart from '../../components/admin/TrenPenjualanChart.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
+import { usePengaturan } from '../../context/PengaturanContext.jsx';
 import { useProducts } from '../../context/ProductContext.jsx';
-import { MUTASI_TERBARU, TREN_MINGGUAN, UNIT_TERJUAL_BULAN_INI } from '../../data/mockBeranda.js';
-import { STATUS_STOK, getStatusStok } from '../../utils/stock.js';
+import * as analyticsService from '../../services/analyticsService.js';
+import * as mutationService from '../../services/mutationService.js';
+import * as restockService from '../../services/restockService.js';
+import { STATUS_STOK, getBatasMenipis, getStatusStok } from '../../utils/stock.js';
 
-const jumlahStok = (daftar) => daftar.reduce((total, p) => total + p.stok_pcs, 0);
-const jumlahStatus = (daftar, status) => daftar.filter((p) => getStatusStok(p.stok_pcs) === status).length;
-
-function KartuRingkasan({ judul, nilai, satuan, keterangan, ikon: Ikon, warnaIkon, bahaya = false, to }) {
-  const isi = (
-    <>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm text-slate-600">{judul}</p>
-          <p className={`mt-1 text-3xl font-extrabold tracking-tight ${bahaya ? 'text-red-700' : 'text-slate-900'}`}>
-            {nilai}
-            {satuan && <span className="ml-2 text-sm font-medium text-slate-500">{satuan}</span>}
-          </p>
-        </div>
-        <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${warnaIkon}`}>
-          <Ikon size={20} strokeWidth={1.8} />
-        </span>
-      </div>
-      <p className="mt-3 text-xs text-slate-500">{keterangan}</p>
-    </>
-  );
-  const kelas = `block rounded-2xl border bg-white p-5 ${bahaya ? 'border-red-200' : 'border-slate-200'}`;
-  if (!to) return <div className={kelas}>{isi}</div>;
-  return (
-    <Link to={to} className={`${kelas} transition-shadow hover:shadow-md`}>
-      {isi}
-    </Link>
-  );
-}
-
-function TautanLanjut({ to, children }) {
-  return (
-    <Link to={to} className="flex items-center gap-1 text-sm font-semibold text-blue-600 hover:text-blue-700">
-      {children}
-      <ChevronRight size={15} />
-    </Link>
-  );
+function formatWaktuRingkas(iso) {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 export default function BerandaPage() {
-  const { produk, memuat, galat, muat } = useProducts();
+  const { profil } = usePengaturan();
+  const { produk } = useProducts();
 
-  if (memuat) {
-    return (
-      <p className="flex items-center justify-center gap-2 py-24 text-sm text-slate-500" role="status">
-        <Spinner /> Memuat ringkasan toko...
-      </p>
-    );
-  }
+  const [analitik, setAnalitik] = useState(null);
+  const [restock, setRestock] = useState(null);
+  const [mutasiTerbaru, setMutasiTerbaru] = useState([]);
+  const [memuat, setMemuat] = useState(true);
+  const [galat, setGalat] = useState('');
 
-  if (galat) {
-    return (
-      <div role="alert" className="py-24 text-center">
-        <p className="text-sm text-red-600">{galat}</p>
-        <button
-          type="button"
-          onClick={muat}
-          className="mt-4 h-10 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          Coba lagi
-        </button>
-      </div>
-    );
-  }
+  const muatSemua = useCallback(async () => {
+    setMemuat(true);
+    setGalat('');
+    try {
+      const [resAnalitik, resRestock, resMutasi] = await Promise.all([
+        analyticsService.getAnalyticsSummary(),
+        restockService.getRestockRecommendations(),
+        mutationService.getMutations({ limit: 5 }),
+      ]);
+      setAnalitik(resAnalitik);
+      setRestock(resRestock);
+      setMutasiTerbaru(Array.isArray(resMutasi) ? resMutasi.slice(0, 5) : []);
+    } catch (err) {
+      setGalat(err.message);
+    } finally {
+      setMemuat(false);
+    }
+  }, []);
 
-  const habis = jumlahStatus(produk, STATUS_STOK.HABIS);
-  const menipis = jumlahStatus(produk, STATUS_STOK.MENIPIS);
-  const mutasi = MUTASI_TERBARU.map((m) => ({ ...m, produk: produk.find((p) => p.id === m.produkId) })).filter(
-    (m) => m.produk,
+  useEffect(() => {
+    muatSemua();
+  }, [muatSemua]);
+
+  // Daftar produk butuh perhatian langsung dari ProductContext agar selalu real-time
+  const produkPerhatian = useMemo(
+    () =>
+      produk
+        .filter((p) => getStatusStok(p.stok_pcs) !== STATUS_STOK.TERSEDIA)
+        .sort((a, b) => a.stok_pcs - b.stok_pcs || a.nama_produk.localeCompare(b.nama_produk, 'id'))
+        .slice(0, 5),
+    [produk],
+  );
+
+  const totalStokLive = useMemo(() => produk.reduce((acc, p) => acc + p.stok_pcs, 0), [produk]);
+  const perhatianLiveCount = useMemo(
+    () => produk.filter((p) => getStatusStok(p.stok_pcs) !== STATUS_STOK.TERSEDIA).length,
+    [produk],
   );
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="mx-auto max-w-[1100px] lg:max-w-none">
+      {/* Header sambutan & aksi cepat */}
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Beranda</h1>
-          <p className="mt-1 text-sm text-slate-500">Ringkasan stok Royal Thrift Store.</p>
+          <h1 className="text-3xl font-extrabold tracking-tight">
+            Beranda
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Ringkasan operasional stok Royal Thrift Store — selamat bertugas, {profil?.namaLengkap || 'Admin'}.
+          </p>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            to="/admin/transaksi"
+            className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+          >
+            <ShoppingBag size={16} />
+            Catat Penjualan
+          </Link>
           <Link
             to="/admin/produk/tambah"
-            className="flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
           >
             <Plus size={16} strokeWidth={2.2} />
             Tambah Produk
           </Link>
-          <Link
-            to="/admin/transaksi"
-            className="flex h-11 items-center gap-2 rounded-xl border border-blue-200 bg-white px-5 text-sm font-semibold text-blue-600 transition-colors hover:bg-blue-50"
+        </div>
+      </div>
+
+      {memuat && (
+        <div className="rounded-2xl border border-slate-200 bg-white py-20 text-center">
+          <p className="flex items-center justify-center gap-2 text-sm text-slate-500" role="status">
+            <Spinner /> Memuat ringkasan dashboard...
+          </p>
+        </div>
+      )}
+
+      {!memuat && galat && (
+        <div role="alert" className="rounded-2xl border border-slate-200 bg-white py-16 text-center">
+          <p className="text-sm text-red-600">{galat}</p>
+          <button
+            type="button"
+            onClick={muatSemua}
+            className="mt-4 h-10 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            <ShoppingBag size={16} strokeWidth={2} />
-            Catat Penjualan
-          </Link>
+            Coba lagi
+          </button>
         </div>
-      </div>
+      )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KartuRingkasan
-          judul="Total Produk"
-          nilai={produk.length}
-          keterangan="Produk terdaftar"
-          ikon={Package}
-          warnaIkon="bg-blue-100 text-blue-700"
-          to="/admin/produk"
-        />
-        <KartuRingkasan
-          judul="Total Stok"
-          nilai={jumlahStok(produk)}
-          satuan="pcs"
-          keterangan="Gabungan semua ukuran"
-          ikon={Layers}
-          warnaIkon="bg-amber-100 text-amber-700"
-        />
-        <KartuRingkasan
-          judul="Unit Terjual Bulan Ini"
-          nilai={UNIT_TERJUAL_BULAN_INI}
-          satuan="pcs"
-          keterangan="Toko offline + online"
-          ikon={TrendingUp}
-          warnaIkon="bg-emerald-100 text-emerald-700"
-        />
-        <KartuRingkasan
-          judul="Stok Menipis / Habis"
-          nilai={habis + menipis}
-          satuan="produk"
-          keterangan={`${habis} habis & ${menipis} stok menipis`}
-          ikon={TriangleAlert}
-          warnaIkon="bg-red-100 text-red-700"
-          bahaya
-          to="/admin/rekomendasi-restock"
-        />
-      </div>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold">Tren Penjualan &amp; Proyeksi Penjualan</h2>
-            <div className="mt-2 flex gap-5 text-xs font-semibold text-slate-700">
-              <span className="flex items-center gap-2">
-                <span className="w-6 border-t-[3px] border-blue-600" aria-hidden="true" />
-                Aktual
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="w-6 border-t-[3px] border-dashed border-amber-600" aria-hidden="true" />
-                Prediksi AI
-              </span>
+      {!memuat && !galat && (
+        <div className="space-y-6">
+          {/* 4 KPI Cards */}
+          <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex items-center justify-between">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Stok Aktif</dt>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                  <Package size={18} />
+                </span>
+              </div>
+              <dd className="mt-3 flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold text-slate-900">
+                  {produk.length > 0 ? totalStokLive : (analitik?.kpis?.total_stok_pcs ?? 0)}
+                </span>
+                <span className="text-xs text-slate-500">pcs ({produk.length || analitik?.kpis?.total_produk || 0} varian)</span>
+              </dd>
             </div>
-          </div>
-          <span className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-500">
-            7–13 Desember 2026
-          </span>
-        </div>
-        <p className="mt-4 text-xs text-slate-500">Jumlah penjualan (pcs) per hari · data contoh</p>
-        <TrenPenjualanChart data={TREN_MINGGUAN} />
-      </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">Mutasi Stok Terbaru</h2>
-        </div>
-        {mutasi.length === 0 ? (
-          <p className="py-10 text-center text-sm text-slate-500">Belum ada mutasi stok.</p>
-        ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead>
-                <tr className="bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="rounded-l-lg px-4 py-3.5">Nama Produk</th>
-                  <th className="px-4 py-3.5">Kategori</th>
-                  <th className="px-4 py-3.5">Ukuran</th>
-                  <th className="px-4 py-3.5">Jenis</th>
-                  <th className="px-4 py-3.5">Jumlah</th>
-                  <th className="px-4 py-3.5">Kanal</th>
-                  <th className="rounded-r-lg px-4 py-3.5">Tanggal - Waktu</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mutasi.map((m) => (
-                  <tr key={m.id} className="border-b border-slate-100 last:border-0">
-                    <td className="px-4 py-3">
-                      <span className="flex items-center gap-3 whitespace-nowrap">
-                        <ProductThumb foto={m.produk.foto_url} nama={m.produk.nama_produk} />
-                        {m.produk.nama_produk}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{m.produk.nama_kategori}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-700">{m.ukuran}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          m.jenis === 'Masuk' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'
-                        }`}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex items-center justify-between">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Terjual 7 Hari</dt>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                  <TrendingUp size={18} />
+                </span>
+              </div>
+              <dd className="mt-3 flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold text-slate-900">
+                  {analitik?.kpis?.unit_terjual_7_hari ?? 0}
+                </span>
+                <span className="text-xs text-slate-500">
+                  pcs (30 hari: {analitik?.kpis?.unit_terjual_30_hari ?? 0} pcs)
+                </span>
+              </dd>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex items-center justify-between">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Perlu Restock</dt>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                  <AlertTriangle size={18} />
+                </span>
+              </div>
+              <dd className="mt-3 flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold text-amber-600">
+                  {produk.length > 0 ? perhatianLiveCount : (analitik?.kpis?.perlu_perhatian_count ?? 0)}
+                </span>
+                <span className="text-xs text-slate-500">produk ≤ {getBatasMenipis()} pcs</span>
+              </dd>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex items-center justify-between">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Kategori Terlaris</dt>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+                  <Award size={18} />
+                </span>
+              </div>
+              <dd className="mt-3">
+                <p className="truncate text-2xl font-extrabold text-slate-900">
+                  {analitik?.kpis?.kategori_terlaris || '-'}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Saran restock minggu ini: +{restock?.kpis?.total_saran_tambah_pcs ?? 0} pcs
+                </p>
+              </dd>
+            </div>
+          </dl>
+
+          {/* Grid Utama: Grafik Tren + Cuplikan AI Restock */}
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">Tren Penjualan 7 Hari Terakhir</h2>
+                  <p className="text-xs text-slate-500">Volume unit pakaian keluar dan masuk per hari</p>
+                </div>
+                <Link
+                  to="/admin/analitik-penjualan"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                >
+                  Analitik lengkap <ArrowRight size={14} />
+                </Link>
+              </div>
+              <div className="mt-5">
+                <TrenPenjualanChart data={analitik?.tren_harian} tampilkanMasuk />
+              </div>
+            </section>
+
+            {/* Cuplikan Narasi AI Restock */}
+            <section className="flex flex-col justify-between rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/70 via-white to-white p-5 sm:p-6">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
+                      <Sparkles size={16} />
+                    </span>
+                    <div>
+                      <h2 className="text-base font-bold text-slate-900">Insight Restock AI</h2>
+                      <p className="text-[11px] text-slate-500">Periode {restock?.periode_label || 'Minggu ini'}</p>
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
+                    +{restock?.kpis?.total_saran_tambah_pcs ?? 0} pcs
+                  </span>
+                </div>
+
+                <ul className="mt-4 space-y-2.5">
+                  {(restock?.narrative?.narasi_poin ?? []).slice(0, 2).map((poin, idx) => {
+                    const teks = typeof poin === 'string' ? poin : poin?.isi || poin?.judul || '';
+                    const judul = typeof poin === 'object' && poin?.judul ? poin.judul : null;
+                    return (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-2 rounded-xl border border-slate-100 bg-white p-3 text-xs leading-relaxed text-slate-700"
                       >
-                        {m.jenis}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{m.jumlah}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-700">{m.kanal}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-700">{m.waktu}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-blue-600" />
+                        <span>
+                          {judul && <strong className="mr-1 text-slate-900">{judul}:</strong>}
+                          {teks}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
+              <Link
+                to="/admin/rekomendasi-restock"
+                className="mt-4 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-blue-700"
+              >
+                Lihat Semua Rekomendasi Restock <ArrowRight size={14} />
+              </Link>
+            </section>
           </div>
-        )}
-      </section>
+
+          {/* Grid Bawah: Peringatan Stok + Aktivitas Transaksi Terbaru */}
+          <div className="grid gap-6 lg:grid-cols-2">
+            {/* Peringatan Stok Menipis / Habis */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">Peringatan Stok Habis & Menipis</h2>
+                  <p className="text-xs text-slate-500">Ambang menipis saat ini: ≤ {getBatasMenipis()} pcs</p>
+                </div>
+                <Link
+                  to="/admin/produk?status=menipis"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                >
+                  Lihat di Produk <ArrowRight size={14} />
+                </Link>
+              </div>
+
+              {produkPerhatian.length === 0 ? (
+                <p className="rounded-xl bg-emerald-50 px-4 py-6 text-center text-sm font-medium text-emerald-800">
+                  Semua produk berada di atas batas stok menipis.
+                </p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {produkPerhatian.map((p) => (
+                    <li key={p.id} className="flex items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-slate-900">{p.nama_produk}</p>
+                        <p className="text-xs text-slate-500">
+                          {p.nama_kategori} • {p.warna} • {p.ukuran}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <span className={`text-sm font-bold ${p.stok_pcs === 0 ? 'text-red-600' : 'text-slate-900'}`}>
+                          {p.stok_pcs} pcs
+                        </span>
+                        <StatusBadge stok={p.stok_pcs} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {/* Aktivitas Transaksi Terbaru */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">Aktivitas Transaksi Terbaru</h2>
+                  <p className="text-xs text-slate-500">5 pergerakan stok keluar & masuk terakhir</p>
+                </div>
+                <Link
+                  to="/admin/transaksi"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                >
+                  Semua transaksi <ArrowRight size={14} />
+                </Link>
+              </div>
+
+              {mutasiTerbaru.length === 0 ? (
+                <p className="py-10 text-center text-sm text-slate-500">Belum ada aktivitas transaksi tercatat.</p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {mutasiTerbaru.map((m) => {
+                    const keluar = m.jenis === 'KELUAR';
+                    return (
+                      <li key={m.id} className="flex items-center justify-between gap-3 py-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                              keluar ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600'
+                            }`}
+                          >
+                            {keluar ? <ArrowUpRight size={15} /> : <ArrowDownLeft size={15} />}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-slate-900">
+                              {m.nama_produk || `Produk #${m.product_id}`}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {m.kanal} • {formatWaktuRingkas(m.waktu_transaksi)}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 text-sm font-bold ${keluar ? 'text-red-600' : 'text-emerald-700'}`}
+                        >
+                          {keluar ? `-${m.jumlah}` : `+${m.jumlah}`} pcs
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

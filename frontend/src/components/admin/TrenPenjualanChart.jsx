@@ -1,104 +1,89 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMemo } from 'react';
 
-const TINGGI = 260;
-const TEPI = { atas: 28, kanan: 24, bawah: 30, kiri: 36 };
-const WARNA_AKTUAL = '#2563eb';
-const WARNA_PREDIKSI = '#d97706';
+function labelHariSingkat(isoTanggal) {
+  if (!isoTanggal) return '-';
+  const d = new Date(`${isoTanggal}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return isoTanggal.slice(5);
+  return d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' });
+}
 
-// Grafik garis SVG tanpa library tambahan. Garis utuh = aktual, garis putus-putus = prediksi AI.
-export default function TrenPenjualanChart({ data }) {
-  const wadah = useRef(null);
-  const [lebar, setLebar] = useState(600);
-  const [aktif, setAktif] = useState(null);
+/**
+ * Grafik batang SVG ringan untuk tren unit terjual vs stok masuk 7 hari terakhir.
+ * Murni berbasis kuantitas pcs (tanpa nilai rupiah / omzet).
+ */
+export default function TrenPenjualanChart({ data = [], tampilkanMasuk = true }) {
+  const { items, maksNilai } = useMemo(() => {
+    const daftar = Array.isArray(data) ? data : [];
+    const puncak = Math.max(
+      ...daftar.map((d) => Math.max(Number(d.unit_terjual || 0), tampilkanMasuk ? Number(d.unit_masuk || 0) : 0)),
+      4,
+    );
+    return { items: daftar, maksNilai: puncak };
+  }, [data, tampilkanMasuk]);
 
-  // Ukur lebar wadah agar teks grafik tetap terbaca di ponsel.
-  useEffect(() => {
-    const pengamat = new ResizeObserver(([isi]) => setLebar(Math.max(isi.contentRect.width, 260)));
-    pengamat.observe(wadah.current);
-    return () => pengamat.disconnect();
-  }, []);
-
-  const nilai = (d) => d.aktual ?? d.prediksi;
-  const maks = Math.max(4, Math.ceil(Math.max(...data.map(nilai)) / 4) * 4);
-  const lebarPlot = lebar - TEPI.kiri - TEPI.kanan;
-  const tinggiPlot = TINGGI - TEPI.atas - TEPI.bawah;
-  const jarak = lebarPlot / (data.length - 1);
-  const x = (i) => TEPI.kiri + jarak * i;
-  const y = (v) => TEPI.atas + tinggiPlot * (1 - v / maks);
-  const titik = data.map((d, i) => ({ ...d, x: x(i), y: y(nilai(d)), prakiraan: d.aktual === null }));
-
-  const garis = (daftar) => daftar.map((t, i) => `${i ? 'L' : 'M'}${t.x},${t.y}`).join(' ');
-  const jumlahAktual = titik.filter((t) => !t.prakiraan).length;
-  const terpilih = aktif === null ? null : titik[aktif];
-  const singkat = lebar < 460;
-  // Jika titiknya banyak, label dan titik dijarangkan agar tidak bertumpuk.
-  const langkah = Math.ceil(data.length / Math.max(1, Math.floor(lebarPlot / 44)));
-  const padat = jarak < 20;
+  if (items.length === 0) {
+    return (
+      <div className="flex h-52 items-center justify-center rounded-xl bg-slate-50 text-xs text-slate-400">
+        Belum ada data tren harian.
+      </div>
+    );
+  }
 
   return (
-    <div ref={wadah} className="relative w-full">
-      <svg width={lebar} height={TINGGI} role="img" aria-label="Grafik penjualan harian dalam pcs, aktual dan prediksi">
-        {[0, 1, 2, 3, 4].map((n) => {
-          const v = (maks / 4) * n;
+    <div>
+      <div className="mb-4 flex flex-wrap items-center gap-4 text-xs text-slate-500">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-xs bg-blue-600" />
+          Unit Terjual (pcs)
+        </span>
+        {tampilkanMasuk && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-xs bg-emerald-400" />
+            Stok Masuk (pcs)
+          </span>
+        )}
+      </div>
+
+      <div className="grid h-52 grid-cols-7 items-end gap-2 sm:gap-3" role="img" aria-label="Grafik tren unit 7 hari terakhir">
+        {items.map((item) => {
+          const keluar = Number(item.unit_terjual || 0);
+          const masuk = Number(item.unit_masuk || 0);
+          const tinggiKeluar = Math.round((keluar / maksNilai) * 100);
+          const tinggiMasuk = Math.round((masuk / maksNilai) * 100);
+
           return (
-            <g key={n}>
-              <line x1={TEPI.kiri} x2={lebar - TEPI.kanan} y1={y(v)} y2={y(v)} stroke="#f1f5f9" />
-              <text x={TEPI.kiri - 10} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#94a3b8">
-                {v}
-              </text>
-            </g>
+            <div key={item.tanggal} className="flex h-full flex-col items-center justify-end gap-1.5">
+              <div className="flex w-full flex-1 items-end justify-center gap-1 border-b border-slate-100 pb-1">
+                <div className="group relative flex h-full w-4 flex-col justify-end sm:w-6">
+                  <span className="mb-1 text-center text-[10px] font-bold text-slate-600">
+                    {keluar > 0 ? keluar : ''}
+                  </span>
+                  <div
+                    className="w-full rounded-t-md bg-blue-600 transition-all group-hover:bg-blue-700"
+                    style={{ height: `${keluar > 0 ? Math.max(tinggiKeluar, 8) : 3}%` }}
+                    title={`${labelHariSingkat(item.tanggal)}: ${keluar} pcs terjual`}
+                  />
+                </div>
+                {tampilkanMasuk && (
+                  <div className="group relative flex h-full w-3 flex-col justify-end sm:w-4">
+                    <span className="mb-1 text-center text-[10px] font-semibold text-emerald-700">
+                      {masuk > 0 ? `+${masuk}` : ''}
+                    </span>
+                    <div
+                      className="w-full rounded-t-md bg-emerald-400 transition-all group-hover:bg-emerald-500"
+                      style={{ height: `${masuk > 0 ? Math.max(tinggiMasuk, 8) : 2}%` }}
+                      title={`${labelHariSingkat(item.tanggal)}: +${masuk} pcs stok masuk`}
+                    />
+                  </div>
+                )}
+              </div>
+              <span className="truncate text-[11px] font-medium text-slate-500">
+                {labelHariSingkat(item.tanggal)}
+              </span>
+            </div>
           );
         })}
-
-        <path d={garis(titik.slice(0, jumlahAktual))} fill="none" stroke={WARNA_AKTUAL} strokeWidth="2" />
-        {/* Garis prediksi disambung dari titik aktual terakhir */}
-        <path
-          d={garis(titik.slice(Math.max(jumlahAktual - 1, 0)))}
-          fill="none"
-          stroke={WARNA_PREDIKSI}
-          strokeWidth="2"
-          strokeDasharray="6 5"
-        />
-
-        {titik.map((t, i) => (
-          <g key={t.hari}>
-            <circle
-              cx={t.x}
-              cy={t.y}
-              r={aktif === i ? 6 : padat ? 2.5 : 4.5}
-              fill={t.prakiraan ? WARNA_PREDIKSI : WARNA_AKTUAL}
-              stroke="#fff"
-              strokeWidth="2"
-            />
-            <text x={t.x} y={TINGGI - 8} textAnchor="middle" fontSize="11" fill="#64748b">
-              {(data.length - 1 - i) % langkah === 0 && (singkat && !/^\d/.test(t.hari) ? t.hari.slice(0, 3) : t.hari)}
-            </text>
-            {/* Area sentuh yang lebih lebar daripada titiknya */}
-            <rect
-              x={t.x - jarak / 2}
-              y={0}
-              width={jarak}
-              height={TINGGI}
-              fill="transparent"
-              tabIndex={0}
-              aria-label={`${t.hari}: ${nilai(t)} pcs (${t.prakiraan ? 'prediksi' : 'aktual'})`}
-              onMouseEnter={() => setAktif(i)}
-              onMouseLeave={() => setAktif(null)}
-              onFocus={() => setAktif(i)}
-              onBlur={() => setAktif(null)}
-            />
-          </g>
-        ))}
-      </svg>
-
-      {terpilih && (
-        <div
-          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white"
-          style={{ left: Math.min(Math.max(terpilih.x, 60), lebar - 60), top: terpilih.y - 10 }}
-        >
-          {nilai(terpilih)} pcs · {terpilih.prakiraan ? 'Prediksi' : 'Aktual'}
-        </div>
-      )}
+      </div>
     </div>
   );
 }
