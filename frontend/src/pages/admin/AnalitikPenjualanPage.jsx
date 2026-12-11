@@ -110,14 +110,24 @@ export default function AnalitikPenjualanPage() {
   const ukuranTeratas = [...ukuran].sort((a, b) => b.unit - a.unit)[0];
   const prediksi = PREDIKSI_7_HARI.reduce((a, b) => a + b, 0);
 
-  const terlaris = produk
-    .map((p) => {
-      const milik = kini.filter((s) => s.produkId === p.id);
+  // Per produk: hanya dipakai untuk catatan stok kritis di panel Wawasan AI (tidak ditampilkan di laporan).
+  const produkTerjual = produk
+    .map((p) => ({ ...p, unit: jumlahkan(kini.filter((s) => s.produkId === p.id)) }))
+    .filter((p) => p.unit > 0);
+
+  // Laporan terlaris per kategori dan ukuran: unit terjual dijumlahkan dari semua produk pada kategori + ukuran yang sama.
+  const urutKategori = KATEGORI_MASTER.map((k) => k.nama_kategori);
+  const terlaris = urutKategori
+    .flatMap((nama) => UKURAN_OPSI.map((uk) => ({ nama, uk })))
+    .map(({ nama, uk }) => {
+      const milik = kini.filter((s) => s.kategori === nama && s.ukuran === uk);
+      if (milik.length === 0) return null;
       const kanalUtama = kelompok(milik, KANAL, (s) => s.kanal).sort((a, b) => b.unit - a.unit)[0].nama;
-      return { ...p, unit: jumlahkan(milik), kanal: kanalUtama };
+      const stok = produk.filter((p) => p.nama_kategori === nama && p.ukuran === uk).reduce((n, p) => n + p.stok_pcs, 0);
+      return { id: `${nama}|${uk}`, kategori: nama, ukuran: uk, unit: jumlahkan(milik), stok_pcs: stok, kanal: kanalUtama };
     })
-    .filter((p) => p.unit > 0)
-    .sort((a, b) => b.unit - a.unit || a.nama_produk.localeCompare(b.nama_produk, 'id'));
+    .filter(Boolean)
+    .sort((a, b) => b.unit - a.unit);
 
   const tren = [
     ...Array.from({ length: hari }, (_, i) => {
@@ -127,7 +137,7 @@ export default function AnalitikPenjualanPage() {
     ...PREDIKSI_7_HARI.map((n, i) => ({ hari: tanggal(i + 1), aktual: null, prediksi: n })),
   ];
 
-  const perluIsi = terlaris.find((p) => p.stok_pcs <= 3);
+  const perluIsi = produkTerjual.find((p) => p.stok_pcs <= 3);
   const wawasan = total
     ? `${kategori[0].nama} dan ${kategori[1].nama} paling laris dalam ${hari} hari terakhir, dan ukuran ${ukuranTeratas.nama} paling banyak terjual.` +
       (perluIsi ? ` Stok ${perluIsi.nama_produk} (${perluIsi.ukuran}) tinggal ${perluIsi.stok_pcs} pcs, sebaiknya segera diisi ulang.` : '')

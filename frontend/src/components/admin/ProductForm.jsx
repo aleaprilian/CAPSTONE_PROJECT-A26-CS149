@@ -3,7 +3,7 @@ import { Camera, ChevronDown, ScanLine, TriangleAlert } from 'lucide-react';
 import SizeSelector from './SizeSelector.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import Spinner from '../ui/Spinner.jsx';
-import { KATEGORI_MASTER } from '../../constants/produk.js';
+import { BATAS_STOK_MAKS, KATEGORI_MASTER } from '../../constants/produk.js';
 import { pindaiFoto } from '../../services/scanService.js';
 import { perkecilFoto, validasiFoto } from '../../utils/gambar.js';
 import { validasiProduk, validasiStok } from '../../utils/validasi.js';
@@ -40,6 +40,14 @@ function LencanaAI() {
   );
 }
 
+function LencanaReview() {
+  return (
+    <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Perlu Review</span>
+  );
+}
+
+const persen = (skor) => `${Math.round(skor * 100)}%`;
+
 function Galat({ id, children }) {
   if (!children) return null;
   return (
@@ -70,6 +78,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
   const [memindai, setMemindai] = useState(false);
   const [hasilPindai, setHasilPindai] = useState(null);
   const [aiField, setAiField] = useState({ kategori: false, warna: false });
+  const [sudahReview, setSudahReview] = useState(false); // admin sudah memastikan kategori setelah pindai ragu
   const [seret, setSeret] = useState(false);
   const fileRef = useRef(null);
   const inputFileRef = useRef(null);
@@ -78,7 +87,10 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
     setNilai((n) => ({ ...n, [kunci]: isi }));
     setGalat((g) => ({ ...g, [kunci]: '' }));
     setGalatForm('');
-    if (kunci === 'category_id') setAiField((a) => ({ ...a, kategori: false }));
+    if (kunci === 'category_id') {
+      setAiField((a) => ({ ...a, kategori: false }));
+      setSudahReview(true);
+    }
     if (kunci === 'warna') setAiField((a) => ({ ...a, warna: false }));
   };
 
@@ -100,6 +112,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
       fileRef.current = file;
       setNilai((n) => ({ ...n, foto_url: url, ai_detected_category: null, ai_detected_color: null }));
       setHasilPindai(null);
+      setSudahReview(false);
     } catch (e) {
       setGalatFoto(e.message);
     }
@@ -114,15 +127,19 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
     setGalatFoto('');
     try {
       const hasil = await pindaiFoto(fileRef.current);
+      // Hasil yakin: kategori terisi otomatis. Hasil ragu (Perlu Review): kategori TIDAK diisi,
+      // admin harus memilih sendiri dari Top 3 atau daftar kategori.
+      const isiOtomatis = !hasil.perlu_review && Boolean(hasil.category_id);
       setNilai((n) => ({
         ...n,
-        category_id: hasil.category_id ?? n.category_id,
+        category_id: isiOtomatis ? hasil.category_id : aiField.kategori ? '' : n.category_id,
         warna: hasil.warna ?? n.warna,
         ai_detected_category: hasil.kategori,
         ai_detected_color: hasil.warna,
       }));
-      setGalat((g) => ({ ...g, category_id: hasil.category_id ? '' : g.category_id, warna: hasil.warna ? '' : g.warna }));
-      setAiField({ kategori: Boolean(hasil.category_id), warna: Boolean(hasil.warna) });
+      setGalat((g) => ({ ...g, category_id: isiOtomatis ? '' : g.category_id, warna: hasil.warna ? '' : g.warna }));
+      setAiField({ kategori: isiOtomatis, warna: Boolean(hasil.warna) });
+      setSudahReview(false);
       setHasilPindai(hasil);
     } catch (e) {
       setGalatFoto(e.message);
@@ -158,6 +175,10 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
   const idInput = (k) => `${idForm}-${k}`;
   const stokValid = nilai.stok_pcs !== '' && !validasiStok(nilai.stok_pcs);
 
+  // Top 3 dan Perlu Review hanya muncul pada halaman Tambah Produk setelah foto dipindai.
+  const top3 = tambah && hasilPindai?.top_kategori?.length ? hasilPindai.top_kategori : [];
+  const perluReview = tambah && Boolean(hasilPindai?.perlu_review) && !sudahReview;
+
   const bidangDetail = (
     <>
       <div>
@@ -180,11 +201,56 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <div>
+        <div className={top3.length > 0 ? 'sm:col-span-2' : ''}>
           <label htmlFor={idInput('category_id')} className="text-sm font-semibold text-slate-800">
             Kategori
             {aiField.kategori && <LencanaAI />}
+            {perluReview && <LencanaReview />}
           </label>
+
+          {top3.length > 0 && (
+            <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <p id={idInput('judul-top3')} className="text-xs font-semibold text-slate-600">
+                Rekomendasi AI: Top 3 kategori. Klik untuk memilih.
+              </p>
+              <div role="group" aria-labelledby={idInput('judul-top3')} className="mt-2 grid grid-cols-3 gap-2">
+                {top3.map((item, i) => {
+                  const aktif = String(nilai.category_id) === String(item.category_id);
+                  return (
+                    <button
+                      key={item.category_id}
+                      type="button"
+                      aria-pressed={aktif}
+                      onClick={() => ubah('category_id', String(item.category_id))}
+                      className={`rounded-xl border px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
+                        aktif
+                          ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600'
+                          : 'border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/40'
+                      }`}
+                    >
+                      <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                        Peringkat {i + 1}
+                      </span>
+                      <span className="mt-0.5 block text-sm font-bold text-slate-900">{item.kategori}</span>
+                      {item.skor !== null && (
+                        <>
+                          <span className="mt-0.5 block text-xs font-semibold text-slate-600">{persen(item.skor)} cocok</span>
+                          <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                            <span
+                              className={`block h-full rounded-full ${aktif ? 'bg-blue-600' : 'bg-slate-400'}`}
+                              style={{ width: persen(item.skor) }}
+                            />
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-3 text-xs text-slate-500">Tidak ada yang sesuai? Pilih kategori lain dari daftar di bawah.</p>
+            </div>
+          )}
+
           <div className="relative mt-2">
             <select
               id={idInput('category_id')}
@@ -251,8 +317,11 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
           <div className={`relative mt-2 ${tambah ? 'max-w-[220px]' : ''}`}>
             <input
               id={idInput('stok_pcs')}
-              type="text"
+              type="number"
               inputMode="numeric"
+              min="0"
+              max={BATAS_STOK_MAKS}
+              step="1"
               autoComplete="off"
               value={nilai.stok_pcs}
               onChange={(e) => ubah('stok_pcs', e.target.value)}
@@ -277,7 +346,15 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
   );
 
   const aksi = (
-    <div className="mt-2 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-6">
+    <div className="mt-2 flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-6">
+      <button
+        type="button"
+        onClick={onBatal}
+        disabled={memproses}
+        className="h-12 rounded-xl border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+      >
+        Batal
+      </button>
       <button
         type="submit"
         disabled={memproses}
@@ -292,14 +369,6 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
         ) : (
           'Simpan Perubahan'
         )}
-      </button>
-      <button
-        type="button"
-        onClick={onBatal}
-        disabled={memproses}
-        className="h-12 rounded-xl border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-      >
-        Batal
       </button>
     </div>
   );
@@ -329,6 +398,22 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
       </form>
     );
   }
+
+  const bannerReview = perluReview && (
+    <div
+      role="alert"
+      className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+    >
+      <TriangleAlert size={18} className="mt-0.5 shrink-0 text-amber-600" />
+      <div>
+        <p className="font-bold">Perlu Review</p>
+        <p className="mt-0.5">
+          AI kurang yakin dengan kategori pakaian ini, misalnya dress tanpa lengan yang bisa mirip blouse atau kemeja. Pastikan
+          kategori sudah benar: pilih salah satu dari Top 3 di bawah atau pilih kategori lain dari daftar.
+        </p>
+      </div>
+    </div>
+  );
 
   return (
     <form onSubmit={kirim} noValidate className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -414,20 +499,25 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
           <p
             role="status"
             className={`mt-4 rounded-xl border px-4 py-3 text-sm ${
-              hasilPindai.kategori
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                : 'border-amber-200 bg-amber-50 text-amber-900'
+              hasilPindai.perlu_review
+                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
             }`}
           >
-            {hasilPindai.kategori ? (
+            {hasilPindai.perlu_review ? (
               <>
-                Hasil pindai: kategori <strong>{hasilPindai.kategori}</strong>, warna <strong>{hasilPindai.warna}</strong>.
-                Formulir di sebelah kanan terisi otomatis dan masih bisa diubah.
+                {hasilPindai.warna && (
+                  <>
+                    Warna terdeteksi: <strong>{hasilPindai.warna}</strong>.{' '}
+                  </>
+                )}
+                Kategori masih ragu dan <strong>perlu direview</strong>. Lihat rekomendasi Top 3 pada kolom Kategori di sebelah
+                kanan.
               </>
             ) : (
               <>
-                Warna terdeteksi: <strong>{hasilPindai.warna}</strong>. Kategori belum dapat dikenali, pilih kategori
-                secara manual.
+                Hasil pindai: kategori <strong>{hasilPindai.kategori}</strong>, warna <strong>{hasilPindai.warna}</strong>.
+                Formulir di sebelah kanan terisi otomatis dan masih bisa diubah.
               </>
             )}
           </p>
@@ -437,6 +527,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
       <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
         <h2 className="text-lg font-bold text-slate-900">Detail Produk</h2>
         {banner}
+        {bannerReview}
         {bidangDetail}
         {aksi}
       </section>

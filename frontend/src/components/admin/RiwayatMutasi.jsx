@@ -55,7 +55,7 @@ function DetailMutasi({ mutasi, onTutup }) {
     ['Jumlah', `${mutasi.jumlah} pcs`],
     ['Kanal', mutasi.kanal],
     ['Tanggal - Waktu', formatWaktu(mutasi.waktu)],
-    ['Stok Saat Ini', mutasi.stokKini === null ? 'Produk sudah dihapus' : `${mutasi.stokKini} pcs`],
+    ['Stok Saat Ini', mutasi.stokKini === null ? (mutasi.restock ? 'Dicatat per kategori' : 'Produk sudah dihapus') : `${mutasi.stokKini} pcs`],
   ];
 
   return (
