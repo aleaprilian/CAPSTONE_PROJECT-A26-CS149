@@ -1,17 +1,27 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import json
+import os
 import threading
 from pathlib import Path
 from typing import Any
 
-import faiss
 import httpx
 import numpy as np
 from PIL import Image
-from sklearn.feature_extraction.text import HashingVectorizer
+
+try:
+    import faiss
+except ImportError:
+    faiss = None  # type: ignore[assignment]
+
+try:
+    from sklearn.feature_extraction.text import HashingVectorizer
+except ImportError:
+    HashingVectorizer = None  # type: ignore[assignment]
 
 from app.services.store_knowledge import DEFAULT_SEED_PRODUCTS
 from app.services.vision_service import ClothingVisionService
@@ -121,8 +131,28 @@ def decode_image_from_input(image_base64: str | None = None, image_url: str | No
     return None
 
 
+def _numpy_char_wb_hash_embed(texts: list[str], n_features: int = 384) -> np.ndarray:
+    """Fallback ringan berbasis NumPy (char_wb n-gram 3-5) bila scikit-learn tidak terpasang (serverless)."""
+    mat = np.zeros((len(texts), n_features), dtype=np.float32)
+    for row_idx, text in enumerate(texts):
+        for token in str(text).lower().split():
+            padded = f" {token} "
+            length = len(padded)
+            for n in (3, 4, 5):
+                if length < n:
+                    continue
+                for i in range(length - n + 1):
+                    gram = padded[i : i + n]
+                    digest = hashlib.blake2b(gram.encode("utf-8"), digest_size=4).digest()
+                    bucket = int.from_bytes(digest, "little") % n_features
+                    mat[row_idx, bucket] += 1.0
+    norms = np.linalg.norm(mat, axis=1, keepdims=True)
+    norms[norms == 0] = 1.0
+    return mat / norms
+
+
 class MultimodalCatalogRAGStore:
-    """Vector DB (FAISS) persisten + metadata store tersinkron untuk katalog RoyalStore."""
+    """Vector DB (FAISS atau NumPy serverless fallback) + metadata store tersinkron untuk katalog RoyalStore."""
 
     def __init__(
         self,
@@ -131,8 +161,16 @@ class MultimodalCatalogRAGStore:
         use_transformer: bool = True,
         seed_on_empty: bool = True,
     ) -> None:
-        self.store_dir = Path(vector_store_dir)
-        self.store_dir.mkdir(parents=True, exist_ok=True)
+        target_dir = Path("/tmp/royalstore_vector_store") if os.environ.get("VERCEL") else Path(vector_store_dir)
+        try:
+            target_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            target_dir = Path("/tmp/royalstore_vector_store")
+            try:
+                target_dir.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
+        self.store_dir = target_dir
         self.metadata_path = self.store_dir / "catalog.json"
         self.faiss_path = self.store_dir / "catalog.faiss"
 
@@ -141,17 +179,22 @@ class MultimodalCatalogRAGStore:
         self._lock = threading.RLock()
         self.vision = ClothingVisionService()
         self._st_encoder: Any | None = None
-        self._hash_vectorizer = HashingVectorizer(
-            n_features=384,
-            analyzer="char_wb",
-            ngram_range=(3, 5),
-            alternate_sign=False,
-            norm="l2",
+        self._hash_vectorizer = (
+            HashingVectorizer(
+                n_features=384,
+                analyzer="char_wb",
+                ngram_range=(3, 5),
+                alternate_sign=False,
+                norm="l2",
+            )
+            if HashingVectorizer is not None
+            else None
         )
 
         self._catalog: dict[int, dict[str, Any]] = {}
         self._ordered_ids: list[int] = []
-        self._index: faiss.IndexFlatIP | None = None
+        self._index: Any | None = None
+        self._vectors: np.ndarray | None = None
 
         self._load_or_seed(seed_on_empty=seed_on_empty)
 
@@ -173,10 +216,12 @@ class MultimodalCatalogRAGStore:
         if encoder is not None:
             vecs = encoder.encode(texts, normalize_embeddings=True, show_progress_bar=False)
             return np.asarray(vecs, dtype=np.float32)
-        mat = self._hash_vectorizer.transform(texts).toarray().astype(np.float32)
-        norms = np.linalg.norm(mat, axis=1, keepdims=True)
-        norms[norms == 0] = 1.0
-        return mat / norms
+        if self._hash_vectorizer is not None:
+            mat = self._hash_vectorizer.transform(texts).toarray().astype(np.float32)
+            norms = np.linalg.norm(mat, axis=1, keepdims=True)
+            norms[norms == 0] = 1.0
+            return mat / norms
+        return _numpy_char_wb_hash_embed(texts, n_features=384)
 
     @staticmethod
     def _product_to_document(prod: dict[str, Any]) -> str:
@@ -194,31 +239,44 @@ class MultimodalCatalogRAGStore:
         self._ordered_ids = sorted(self._catalog.keys())
         if not self._ordered_ids:
             self._index = None
+            self._vectors = None
             return
         docs = [self._product_to_document(self._catalog[pid]) for pid in self._ordered_ids]
         vecs = self._embed_texts(docs)
-        dim = vecs.shape[1]
-        index = faiss.IndexFlatIP(dim)
-        index.add(vecs)
-        self._index = index
+        self._vectors = vecs
+        if faiss is not None:
+            dim = vecs.shape[1]
+            index = faiss.IndexFlatIP(dim)
+            index.add(vecs)
+            self._index = index
+        else:
+            self._index = None
 
     def _persist(self) -> None:
         serializable = {str(k): v for k, v in self._catalog.items()}
-        self.metadata_path.write_text(
-            json.dumps(serializable, indent=2, ensure_ascii=False),
-            encoding="utf-8",
-        )
-        if self._index is not None:
-            faiss.write_index(self._index, str(self.faiss_path))
+        try:
+            self.metadata_path.write_text(
+                json.dumps(serializable, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            if faiss is not None and self._index is not None:
+                faiss.write_index(self._index, str(self.faiss_path))
+        except OSError:
+            pass
 
     def _load_or_seed(self, seed_on_empty: bool) -> None:
         with self._lock:
+            loaded = False
             if self.metadata_path.exists():
-                raw = json.loads(self.metadata_path.read_text(encoding="utf-8"))
-                self._catalog = {int(k): v for k, v in raw.items()}
-                self._rebuild_index()
-                self._persist()
-            elif seed_on_empty:
+                try:
+                    raw = json.loads(self.metadata_path.read_text(encoding="utf-8"))
+                    self._catalog = {int(k): v for k, v in raw.items()}
+                    self._rebuild_index()
+                    self._persist()
+                    loaded = True
+                except Exception:
+                    self._catalog = {}
+            if not loaded and seed_on_empty:
                 for p in DEFAULT_SEED_PRODUCTS:
                     item = dict(p)
                     item["status_stok"] = compute_stock_status(item["stok_pcs"], item.get("batas_menipis", 3))
@@ -315,9 +373,9 @@ class MultimodalCatalogRAGStore:
         image: Image.Image | None = None,
         top_k: int = 5,
     ) -> tuple[list[dict[str, Any]], dict[str, str] | None]:
-        """Pencarian multimodal RAG (teks + slang + konteks visual gambar) pada indeks FAISS dengan filter relevansi ketat."""
+        """Pencarian multimodal RAG (teks + slang + konteks visual gambar) pada indeks FAISS/NumPy dengan filter relevansi ketat."""
         with self._lock:
-            if not self._ordered_ids or self._index is None:
+            if not self._ordered_ids or (self._index is None and self._vectors is None):
                 return [], None
 
             normalized_query = normalize_indonesian_text(query_text)
@@ -341,7 +399,13 @@ class MultimodalCatalogRAGStore:
 
             q_vec = self._embed_texts([normalized_query])
             k = min(top_k, len(self._ordered_ids))
-            scores, indices = self._index.search(q_vec, k)
+            if self._index is not None:
+                scores, indices = self._index.search(q_vec, k)
+            else:
+                sims = (self._vectors @ q_vec[0]).astype(np.float32)
+                top_idx = np.argsort(-sims)[:k]
+                scores = np.array([sims[top_idx]], dtype=np.float32)
+                indices = np.array([top_idx], dtype=np.int64)
 
             q_tokens = set(normalized_query.split())
             catalog_vocab: set[str] = set()
