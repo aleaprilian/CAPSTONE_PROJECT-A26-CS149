@@ -2,6 +2,7 @@
 @import "@fontsource-variable/inter";
 @import "@fontsource/poppins/600.css";
 @import "@fontsource/poppins/700.css";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
@@ -32,3 +33,102 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===== Tema Gelap =====
+   Aktif kalau <html> punya kelas "dark" (dipasang AdminLayout sesuai Pengaturan > Tema). */
+.dark {
+  color-scheme: dark;
+  --color-slate-50: #0b1120;
+  --color-slate-100: #172033;
+  --color-slate-200: #263349;
+  --color-slate-300: #3a4a63;
+  --color-slate-400: #7c8aa0;
+  --color-slate-500: #94a3b8;
+  --color-slate-600: #b0bccd;
+  --color-slate-700: #cbd5e1;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f1f5f9;
+  --color-slate-950: #f8fafc;
+}
+
+.dark :focus-visible {
+  outline-color: #60a5fa;
+}
+
+/* Permukaan kartu, input, dan popup */
+.dark .bg-white {
+  background-color: #111a2c;
+}
+.dark .bg-white\/95 {
+  background-color: rgb(17 26 44 / 0.95);
+}
+
+/* Latar gelap di belakang popup dan drawer tetap gelap */
+.dark .bg-slate-900\/40,
+.dark .bg-slate-900\/50,
+.dark .bg-slate-900\/60 {
+  background-color: rgb(0 0 0 / 0.6);
+}
+
+/* Latar lembut warna status (biru, merah, hijau, kuning, ungu) */
+.dark .bg-blue-50,
+.dark .hover\:bg-blue-50:hover { background-color: rgb(37 99 235 / 0.12); }
+.dark .bg-blue-100,
+.dark .hover\:bg-blue-100:hover { background-color: rgb(37 99 235 / 0.22); }
+.dark .bg-red-50,
+.dark .hover\:bg-red-50:hover { background-color: rgb(220 38 38 / 0.12); }
+.dark .bg-red-100,
+.dark .hover\:bg-red-100:hover { background-color: rgb(220 38 38 / 0.22); }
+.dark .bg-emerald-50 { background-color: rgb(16 185 129 / 0.12); }
+.dark .bg-emerald-100 { background-color: rgb(16 185 129 / 0.22); }
+.dark .bg-amber-50 { background-color: rgb(245 158 11 / 0.12); }
+.dark .bg-amber-100 { background-color: rgb(245 158 11 / 0.22); }
+.dark .bg-purple-100 { background-color: rgb(147 51 234 / 0.22); }
+.dark .from-blue-50\/70 { --tw-gradient-from: rgb(37 99 235 / 0.14); }
+.dark .via-white { --tw-gradient-via: #111a2c; }
+.dark .to-white { --tw-gradient-to: #111a2c; }
+.dark .bg-blue-50\/40,
+.dark .bg-blue-50\/50,
+.dark .hover\:bg-blue-50\/40:hover { background-color: rgb(37 99 235 / 0.1); }
+.dark .hover\:bg-blue-100\/60:hover { background-color: rgb(37 99 235 / 0.18); }
+
+/* Teks berwarna dibuat lebih terang supaya terbaca di latar gelap */
+.dark .text-blue-600,
+.dark .text-blue-700 { color: #60a5fa; }
+.dark .text-blue-800,
+.dark .text-blue-900 { color: #93c5fd; }
+.dark .hover\:text-blue-600:hover,
+.dark .hover\:text-blue-700:hover { color: #93c5fd; }
+.dark .text-red-600,
+.dark .text-red-700 { color: #f87171; }
+.dark .text-red-800,
+.dark .text-red-900 { color: #fca5a5; }
+.dark .text-emerald-600,
+.dark .text-emerald-700 { color: #34d399; }
+.dark .text-emerald-800,
+.dark .text-emerald-900 { color: #6ee7b7; }
+.dark .text-amber-600,
+.dark .text-amber-700 { color: #fbbf24; }
+.dark .text-amber-800,
+.dark .text-amber-900 { color: #fcd34d; }
+.dark .text-purple-700,
+.dark .text-purple-800 { color: #c4b5fd; }
+.dark .text-violet-600 { color: #a78bfa; }
+.dark .text-orange-700 { color: #fdba74; }
+
+/* Garis tepi dan cincin fokus berwarna */
+.dark .border-blue-100,
+.dark .border-blue-200,
+.dark .border-blue-300 { border-color: rgb(96 165 250 / 0.35); }
+.dark .ring-blue-100,
+.dark .ring-blue-200,
+.dark .ring-blue-300 { --tw-ring-color: rgb(96 165 250 / 0.35); }
+.dark .border-red-100,
+.dark .border-red-200,
+.dark .border-red-300 { border-color: rgb(248 113 113 / 0.35); }
+.dark .border-emerald-200 { border-color: rgb(52 211 153 / 0.35); }
+.dark .border-amber-200 { border-color: rgb(251 191 36 / 0.35); }
+
+.dark .text-\[\#0F172A\] { color: #f1f5f9; }
+
+.dark .text-\[\#2563EB\] { color: #60a5fa; }
