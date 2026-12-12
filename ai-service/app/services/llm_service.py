@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -183,32 +184,53 @@ class LLMOrchestrator:
         messages.append({"role": "user", "content": prompt})
 
         client, should_close = await self._get_client()
+        api_key = self.settings.local_llm_api_key.strip()
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+
+        if base_url.endswith("/v1/chat/completions"):
+            openai_url = base_url
+        elif base_url.endswith("/v1"):
+            openai_url = f"{base_url}/chat/completions"
+        else:
+            openai_url = f"{base_url}/v1/chat/completions"
+
+        openai_payload = {
+            "model": self.settings.local_llm_model,
+            "messages": messages,
+            "temperature": 0.3,
+            "max_tokens": 512,
+        }
+
         try:
-            # Coba format Ollama (/api/chat), lalu OpenAI-compatible (/v1/chat/completions)
-            ollama_url = f"{base_url}/api/chat"
-            payload = {
-                "model": self.settings.local_llm_model,
-                "messages": messages,
-                "stream": False,
-                "options": {"num_predict": 256, "temperature": 0.3},
-            }
-            resp = await client.post(
-                ollama_url,
-                json=payload,
-                timeout=local_timeout,
-            )
-            if resp.status_code == 404:
-                openai_url = f"{base_url}/v1/chat/completions"
+            # Jika memakai provider OpenAI-compatible (ada API key atau URL berakhiran /v1),
+            # langsung hit endpoint /chat/completions; selain itu coba Ollama (/api/chat) dulu.
+            if api_key or base_url.endswith("/v1") or base_url.endswith("/v1/chat/completions"):
                 resp = await client.post(
                     openai_url,
-                    json={
-                        "model": self.settings.local_llm_model,
-                        "messages": payload["messages"],
-                        "temperature": 0.3,
-                        "max_tokens": 256,
-                    },
+                    headers=headers,
+                    json=openai_payload,
                     timeout=local_timeout,
                 )
+            else:
+                ollama_url = f"{base_url}/api/chat"
+                payload = {
+                    "model": self.settings.local_llm_model,
+                    "messages": messages,
+                    "stream": False,
+                    "options": {"num_predict": 256, "temperature": 0.3},
+                }
+                resp = await client.post(
+                    ollama_url,
+                    json=payload,
+                    timeout=local_timeout,
+                )
+                if resp.status_code == 404:
+                    resp = await client.post(
+                        openai_url,
+                        headers=headers,
+                        json=openai_payload,
+                        timeout=local_timeout,
+                    )
             if resp.status_code >= 400:
                 raise LLMError(
                     f"Local LLM error HTTP {resp.status_code}: {resp.text[:200]}",
@@ -217,13 +239,16 @@ class LLMOrchestrator:
             data = resp.json()
             # Parse Ollama response
             if isinstance(data.get("message"), dict) and data["message"].get("content"):
-                return str(data["message"]["content"]).strip()
+                raw_msg = str(data["message"]["content"])
+                cleaned = re.sub(r"<think>.*?</think>\s*", "", raw_msg, flags=re.DOTALL).strip()
+                return cleaned or raw_msg.strip()
             # Parse OpenAI-compatible response
             choices = data.get("choices") or []
             if choices:
                 msg = choices[0].get("message", {}).get("content", "")
                 if msg:
-                    return str(msg).strip()
+                    cleaned = re.sub(r"<think>.*?</think>\s*", "", str(msg), flags=re.DOTALL).strip()
+                    return cleaned or str(msg).strip()
             raise LLMError("Respons model lokal kosong atau format tidak dikenali.")
         except httpx.ConnectTimeout as exc:
             raise LLMError(

@@ -2,12 +2,15 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import html
+import logging
 import re
 from typing import Any
 
 import httpx
 
 from app.config import Settings
+
+logger = logging.getLogger("royalstore-ai")
 
 
 def _markdown_to_telegram_html(text: str) -> str:
@@ -33,28 +36,47 @@ class TelegramService:
     async def send_message(self, chat_id: str | int, text: str) -> bool:
         token = self.settings.telegram_bot_token.strip()
         if not token or not str(chat_id).strip():
+            logger.warning("Telegram send_message dilewati: TELEGRAM_BOT_TOKEN atau chat_id kosong.")
             return False
 
+        safe_text = text[:4080] + "..." if len(text) > 4096 else text
         url = f"https://api.telegram.org/bot{token}/sendMessage"
         client, should_close = await self._get_client()
         try:
-            formatted = _markdown_to_telegram_html(text)
-            resp = await client.post(
-                url,
-                json={"chat_id": chat_id, "text": formatted, "parse_mode": "HTML"},
-                timeout=10.0,
-            )
-            if resp.status_code == 200:
-                return True
-            # Fallback otomatis ke plain text jika HTML ditolak Telegram
-            fallback_plain = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+            formatted = _markdown_to_telegram_html(safe_text)
+            if len(formatted) <= 4096:
+                resp = await client.post(
+                    url,
+                    json={"chat_id": chat_id, "text": formatted, "parse_mode": "HTML"},
+                    timeout=10.0,
+                )
+                if resp.status_code == 200:
+                    return True
+                logger.warning(
+                    "Telegram sendMessage HTML gagal (HTTP %s) untuk chat_id=%s, fallback ke plain text: %s",
+                    resp.status_code,
+                    chat_id,
+                    resp.text[:300],
+                )
+            # Fallback otomatis ke plain text jika HTML ditolak atau melampaui batas 4096 karakter
+            fallback_plain = re.sub(r"\*\*(.+?)\*\*", r"\1", safe_text)
+            fallback_plain = fallback_plain[:4090] + "..." if len(fallback_plain) > 4096 else fallback_plain
             resp_plain = await client.post(
                 url,
                 json={"chat_id": chat_id, "text": fallback_plain},
                 timeout=10.0,
             )
-            return resp_plain.status_code == 200
-        except httpx.HTTPError:
+            if resp_plain.status_code != 200:
+                logger.warning(
+                    "Telegram sendMessage gagal (HTTP %s) untuk chat_id=%s: %s",
+                    resp_plain.status_code,
+                    chat_id,
+                    resp_plain.text[:300],
+                )
+                return False
+            return True
+        except httpx.HTTPError as exc:
+            logger.warning("Telegram sendMessage network error untuk chat_id=%s: %s", chat_id, exc)
             return False
         finally:
             if should_close:

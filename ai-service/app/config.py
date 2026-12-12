@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     local_llm_base_url: str = "http://localhost:11434"
     local_llm_model: str = "qwen2.5:3b"
+    local_llm_api_key: str = ""
     llm_timeout_seconds: float = 15.0
     local_llm_timeout_seconds: float = 15.0
 
@@ -42,6 +43,7 @@ class Settings(BaseSettings):
     telegram_webhook_secret: str = ""
     telegram_complaint_chat_id: str = ""
     telegram_owner_ids: str = ""
+    telegram_admin_chat_id: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -55,11 +57,16 @@ class Settings(BaseSettings):
 
     @property
     def telegram_owner_set(self) -> set[str]:
+        combined = f"{self.telegram_owner_ids},{self.telegram_admin_chat_id}"
         return {
             item.strip().lstrip("@").lower()
-            for item in self.telegram_owner_ids.split(",")
+            for item in combined.split(",")
             if item.strip()
         }
+
+    @property
+    def telegram_admin_chat_ids(self) -> set[str]:
+        return self.telegram_owner_set
 
 
 @lru_cache
