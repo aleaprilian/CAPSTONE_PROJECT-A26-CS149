@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
 import Logo from '../ui/Logo.jsx';
-import { IkonInstagram, IkonWhatsApp } from '../ui/BrandIcons.jsx';
+import { IkonInstagram, IkonTelegram, IkonWhatsApp } from '../ui/BrandIcons.jsx';
 import { KONTAK_TOKO } from '../../constants/produk.js';
 
 export default function PublicFooter() {
@@ -26,9 +26,15 @@ export default function PublicFooter() {
                 </a>
               </li>
               <li>
-                <a href={KONTAK_TOKO.instagramUrl} className="inline-flex items-center gap-2.5 hover:text-white">
+                <a href={KONTAK_TOKO.instagramUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2.5 hover:text-white">
                   <IkonInstagram className="h-4 w-4 text-pink-400" />
                   Instagram {KONTAK_TOKO.instagramNama}
+                </a>
+              </li>
+              <li>
+                <a href={KONTAK_TOKO.telegramUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2.5 hover:text-white">
+                  <IkonTelegram className="h-4 w-4 text-sky-400" />
+                  Bot Telegram {KONTAK_TOKO.telegramNama}
                 </a>
               </li>
             </ul>

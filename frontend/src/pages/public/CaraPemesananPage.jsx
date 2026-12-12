@@ -1,13 +1,13 @@
 import { Link } from 'react-router-dom';
 import { Banknote, Landmark, MessageCircle, QrCode, Search, Store, Truck, Wallet } from 'lucide-react';
-import { IkonInstagram, IkonWhatsApp } from '../../components/ui/BrandIcons.jsx';
+import { IkonInstagram, IkonTelegram, IkonWhatsApp } from '../../components/ui/BrandIcons.jsx';
 import { KONTAK_TOKO } from '../../constants/produk.js';
 
 const langkah = [
   {
     ikon: Search,
     judul: 'Cek Ketersediaan Stok & Ukuran',
-    isi: 'Cari pakaian yang diinginkan melalui halaman Katalog Pakaian atau tanyakan langsung ke Asisten untuk memastikan ukuran dan warna masih tersedia.',
+    isi: `Cari pakaian yang diinginkan melalui halaman Katalog Pakaian, widget Asisten di pojok kanan bawah, atau Bot Telegram (${KONTAK_TOKO.telegramNama}) yang aktif 24/7.`,
   },
   {
     ikon: MessageCircle,
@@ -147,9 +147,19 @@ export default function CaraPemesananPage() {
             </a>
             <a
               href={KONTAK_TOKO.instagramUrl}
+              target="_blank"
+              rel="noreferrer"
               className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-500 px-6 text-sm font-semibold text-white hover:bg-white/10"
             >
               <IkonInstagram className="h-4 w-4" /> Kunjungi Instagram
+            </a>
+            <a
+              href={KONTAK_TOKO.telegramUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-sky-500 px-6 text-sm font-semibold text-white hover:bg-sky-600"
+            >
+              <IkonTelegram className="h-4 w-4" /> Bot Telegram
             </a>
           </div>
         </div>

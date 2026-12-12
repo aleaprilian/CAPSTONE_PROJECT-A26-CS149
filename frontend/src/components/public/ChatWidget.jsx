@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bot, ChevronUp, MessageCircle, Minus, Send, X } from 'lucide-react';
-import { IkonInstagram, IkonWhatsApp } from '../ui/BrandIcons.jsx';
+import { IkonInstagram, IkonTelegram, IkonWhatsApp } from '../ui/BrandIcons.jsx';
 import FormattedChatText from '../ui/FormattedChatText.jsx';
 import { KONTAK_TOKO } from '../../constants/produk.js';
 import { useProducts } from '../../context/ProductContext.jsx';
@@ -391,9 +391,19 @@ export default function ChatWidget() {
                   </a>
                   <a
                     href={KONTAK_TOKO.instagramUrl}
+                    target="_blank"
+                    rel="noreferrer"
                     className="inline-flex h-7 items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     <IkonInstagram className="h-3.5 w-3.5" /> Instagram
+                  </a>
+                  <a
+                    href={KONTAK_TOKO.telegramUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-7 items-center gap-1.5 rounded-xl bg-sky-500 px-3 text-xs font-semibold text-white hover:bg-sky-600"
+                  >
+                    <IkonTelegram className="h-3.5 w-3.5" /> Telegram
                   </a>
                 </div>
                 <div ref={akhirRef} />
