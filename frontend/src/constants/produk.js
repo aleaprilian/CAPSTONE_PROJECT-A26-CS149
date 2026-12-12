@@ -23,6 +23,8 @@ export const KONTAK_TOKO = {
   whatsappUrl: 'https://wa.me/6285271968290',
   instagramNama: '@royalstore522',
   instagramUrl: 'https://instagram.com/royalstore522',
+  telegramNama: '@royalthrift_store_bot',
+  telegramUrl: 'https://t.me/royalthrift_store_bot',
   mapsUrl: 'https://maps.app.goo.gl/n2mFEcZDXB4oPbD46',
   jamOperasional: 'Setiap Hari, 10.00 – 21.00 WIB',
   alamat: 'Pekanbaru, Riau',

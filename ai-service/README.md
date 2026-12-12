@@ -97,6 +97,7 @@ Dijalankan via [`scripts/test_guardrails.py`](./scripts/test_guardrails.py) ([`a
 - **Vector Database:** `faiss-cpu` (indeks persisten + metadata JSON katalog tersinkron)
 - **Framework & UI:** `FastAPI`, `Uvicorn`, `Pydantic v2`, `Gradio 5`, `scikit-learn`, `Pillow`, `httpx`, `pytest`
 - **Channel Integration:** Telegram Bot API (`sendMessage`, `getFile`, `getUpdates` / webhook)
+- **Computer Vision (klasifikasi pakaian):** model [MobileNetV3Small](https://pytorch.org/vision/stable/models/mobilenetv3.html) (bobot ImageNet, torchvision), dijalankan dengan `onnxruntime`. Data latih: dataset publik [`ashraq/fashion-product-images-small`](https://huggingface.co/datasets/ashraq/fashion-product-images-small) dan foto asli Royal Thrift Store (rincian di bagian Computer Vision)
 - **Dataset:** `ai-service/data/intent_dataset.csv` & `ai-service/data/intent_test.csv` (dataset kurasi tim A26-CS149 bebas data finansial) serta seed katalog selaras [`../database/supabase_schema.sql`](../database/supabase_schema.sql)
 
 ---
@@ -169,22 +170,101 @@ Layanan aktif di:
 
 ## Computer Vision: Klasifikasi Kategori Pakaian (auto-fill)
 
-Endpoint `POST /api/v1/vision/classify-clothing` memakai model **MobileNetV3Small** (transfer learning, PyTorch) yang diekspor ke **ONNX** dan dijalankan dengan `onnxruntime` di CPU. Kode: `app/services/vision_service.py`. Dipakai juga oleh pencarian RAG berbasis gambar (`rag_store.classify_clothing_image`).
+Endpoint `POST /api/v1/vision/classify-clothing` (dan alias `/api/v1/ai/classify`) mengenali kategori pakaian dari foto dan mengisi kolom kategori secara otomatis. Modelnya **MobileNetV3Small** (transfer learning, PyTorch) yang diekspor ke **ONNX** dan dijalankan dengan `onnxruntime` di CPU. Kode: `app/services/vision_service.py`. Dipakai juga oleh pencarian RAG berbasis gambar (`rag_store.classify_clothing_image`).
+
+### A. Ringkasan
 
 | Hal | Isi |
 | :--- | :--- |
 | Kelas | 6 kategori resmi: Blouse, Cardigan, Kemeja, Dress, Rok, Celana (selaras penuh dengan tabel `categories`). |
 | Praproses | EXIF diputar, RGB, resize 224x224 BILINEAR, normalisasi ImageNet. Harus sama dengan saat training |
 | Keluaran | `ai_detected_category`, `ai_detected_color`, `confidence`, `needs_review`, `top3`, `source`, `model_version` |
-| `needs_review` | `true` bila `confidence` < `CV_CONFIDENCE_THRESHOLD` (default `0.7`). Pemilik toko memeriksa dan memilih kategori sendiri |
-| Warna | Bukan hasil model: pencocokan rata-rata warna bagian tengah foto ke palet (`detect_dominant_color_from_image`). Bisa meleset pada latar berwarna atau motif ramai |
+| `needs_review` | `true` bila `confidence` < `CV_CONFIDENCE_THRESHOLD` (default **`0.7`**, lihat tabel ambang). Pemilik toko memeriksa dan memilih kategori sendiri |
+| Warna | Bukan hasil model CV: baju dipisahkan dari latar (warna latar dipelajari dari tepi foto), kelompok warna terbesar dicocokkan ke palet 18 warna di ruang warna CIE Lab (`detect_dominant_color_from_image`). Foto redup dikoreksi untuk warna netral. Bisa meleset pada baju bermotif ramai atau latar yang mirip warna baju |
 | Cadangan | Jika `models/cv/clothing_cv.onnx` atau `labels.json` tidak ada, dipakai heuristik lama (`source: "heuristic"`, `needs_review: true`) sehingga layanan tetap berjalan |
+| Model akhir | Ensemble 3 model (seed berbeda), `model_version = mobilenetv3small-ensemble3-v2`, ~17,5 MB, sekitar 34 ms per gambar di CPU |
 
-File model: `models/cv/clothing_cv.onnx` dan `models/cv/labels.json`. Dibuat di Colab dengan `scripts/export_cv_colab.py` setelah training. Variabel opsional: `CV_MODEL_PATH`, `CV_LABELS_PATH`, `CV_CONFIDENCE_THRESHOLD`.
+File model: `models/cv/clothing_cv.onnx` dan `models/cv/labels.json`. Dibuat di Colab dengan notebook training dan `scripts/export_cv_colab.py`. Variabel opsional: `CV_MODEL_PATH`, `CV_LABELS_PATH`, `CV_CONFIDENCE_THRESHOLD`.
 
-Uji: `pytest tests/test_vision_service.py -q` (memakai sesi ONNX tiruan, tanpa file model).
+### B. Data dan sumbernya
 
-Catatan jujur: metrik model (macro F1, akurasi, latensi CPU) dicantumkan dari hasil notebook training di dokumen metrik, dan baru valid setelah model asli terpasang. Dataset berasal dari sumber publik/dummy dan tidak memuat harga atau keuntungan.
+| Sumber | Isi | Catatan |
+| :--- | :--- | :--- |
+| [`ashraq/fashion-product-images-small`](https://huggingface.co/datasets/ashraq/fashion-product-images-small) (data **publik**, bukan milik toko) | 150 Blouse, 90 Cardigan, 150 Kemeja, 150 Dress, 128 Rok, 150 Celana | Dipilih dari `articleType`, nama produk, dan gender; pemetaan ke 6 kelas adalah keputusan tim. Lisensi tidak dinyatakan jelas di kartu dataset |
+| Foto produk preloved Instagram | Blouse 26, Cardigan 40, Kemeja 33, Dress 25, Rok 24, Celana 15 (total 163) | Dipakai untuk latih, validasi, dan **uji nyata** |
+
+- Kelas **Cardigan** hanya punya 9 foto publik yang bernama cardigan/shrug; sisanya (81) pengisi dari "sweater perempuan". Foto pengisi diperiksa satu per satu dan 5 yang jelas bukan cardigan dibuang. Label Cardigan publik tetap kurang bersih dan tercatat sebagai keterbatasan.
+- Dataset tidak memuat harga atau keuntungan.
+
+### C. Preprocessing dan keseimbangan kelas
+
+- Praproses gambar sama persis di training dan server (EXIF, RGB, 224x224, normalisasi ImageNet). Kesamaan ini diuji: selisih keluaran ONNX terhadap praproses server `2e-5`, dan **40 dari 40 prediksi sama**.
+- Foto publik dibagi **70/15/15** (latih/validasi/tes) per kelas, sehingga tiap kelas terwakili (1032 latih, 141 validasi, 123 tes). Jumlah publik per kelas berkisar 90-150 (rasio terbesar/terkecil sekitar 1,7x).
+- Loss memakai **bobot kelas** (`CrossEntropyLoss(weight=...)`) agar kelas yang lebih sedikit tidak diabaikan.
+- Foto asli toko dibagi menurut nomor file: **1-5 untuk uji nyata (30 foto)**, 6-8 untuk validasi, sisanya (115 foto) untuk latih. Karena jumlahnya sedikit, foto asli latih **diperbanyak 4x** agar tidak tenggelam oleh foto publik.
+
+### D. Perbandingan konfigurasi (Main Quest)
+
+Tiga konfigurasi dilatih dengan data dan pembagian yang sama, lalu dipilih lewat macro-F1 **validasi**:
+
+| Konfigurasi | Macro-F1 validasi | Macro-F1 tes publik | Macro-F1 tes nyata (30 foto) |
+| :--- | :---: | :---: | :---: |
+| A: backbone dibekukan (hanya kepala) | 0.833 | 0.757 | 0.627 |
+| B: seluruh jaringan di-fine-tune | 0.809 | 0.678 | 0.675 |
+| **C: bertahap** (kepala dulu 3 epoch, lalu seluruh jaringan) | **0.881** | **0.817** | 0.622 |
+
+**Alasan memilih C:** nilai validasi tertinggi dan tes publik tertinggi (tes publik 123 foto, lebih bisa dipercaya). Pada tes nyata ketiganya berdekatan (0,62-0,68); dengan hanya 30 foto, selisih itu belum bermakna, sehingga pemilihan tetap berdasarkan validasi. Melatih kepala dulu menjaga bobot pretrained dari rusak, baru kemudian seluruh jaringan disesuaikan.
+
+### E. Teknik peningkatan performa
+
+| Teknik | Tujuan |
+| :--- | :--- |
+| Augmentasi (crop acak, flip horizontal, rotasi 10°, perubahan warna, perspektif, grayscale acak, random erasing) | Model tahan terhadap sudut, cahaya, dan warna foto |
+| Label smoothing 0.1 | Mengurangi keyakinan berlebihan pada label publik yang kurang bersih |
+| Foto asli diperbanyak 4x | Memberi bobot lebih pada foto toko |
+| Pelatihan bertahap (konfigurasi C) | Paling baik di tes publik pada tabel D (sekitar +0,06 macro-F1 dibanding A dan +0,14 dibanding B) |
+| Ensemble 3 seed | Menstabilkan prediksi; keluaran ONNX adalah rata-rata probabilitas ketiga model |
+
+**Ensemble:** dibanding model tunggal C, ensemble sedikit lebih baik, yaitu macro-F1 tes publik 0.834 vs 0.817 dan tes nyata 0.644 vs 0.622. Model yang diekspor adalah ensemble yang **dilatih ulang dengan seluruh foto asli** (epoch tetap), sehingga **tidak ada data uji murni untuk model akhir**; angka di bawah adalah angka ensemble sebelum dilatih ulang.
+
+**Perkembangan:** pada 30 foto uji nyata yang sama (nomor 1-5), macro-F1 ensemble naik dari **0.485** (versi pertama: 15-21 foto asli per kelas) menjadi **0.644** (versi ini: 15-40 foto asli per kelas dan pembersihan sebagian data Cardigan).
+
+### F. Hasil evaluasi (ensemble, tes yang tidak dipakai melatih)
+
+| Kelas | F1 tes publik (123 foto) | Precision tes nyata | Recall tes nyata | F1 tes nyata (30 foto) |
+| :--- | :---: | :---: | :---: | :---: |
+| Blouse | 0.714 | 0.500 | 0.400 | 0.444 |
+| Cardigan | 0.800 | 1.000 | 0.600 | 0.750 |
+| Kemeja | 0.913 | 0.400 | 0.800 | 0.533 |
+| Dress | 0.800 | 1.000 | 0.800 | 0.889 |
+| Rok | 0.824 | 0.500 | 0.400 | 0.444 |
+| Celana | 0.955 | 0.800 | 0.800 | 0.800 |
+| **Akurasi / macro-F1** | **0.837 / 0.834** | | | **0.633 / 0.644** |
+
+- **Akurasi top-3:** 0.992 pada tes publik dan **0.867** pada tes nyata. Artinya pada foto toko, kategori yang benar muncul di tiga tebakan teratas pada sekitar 87% foto, sehingga daftar `top3` berguna bagi pemilik toko saat memilih manual.
+- **Blouse dan Rok** paling lemah di foto toko (recall 0.4); Blouse sering terbaca Kemeja. **Dress** dan **Cardigan** presisinya tinggi.
+- Skor tes nyata memakai hanya 5 foto per kelas, jadi mudah naik-turun (satu foto salah mengubah angka sekitar 3 poin persen).
+
+**Pemilihan ambang `needs_review`** (ensemble, 30 foto uji nyata; angka kecil sehingga tidak selalu naik rapi):
+
+| Ambang | Foto lolos otomatis | Benar di antara yang lolos |
+| :---: | :---: | :---: |
+| 0.5 | 70% | 67% |
+| 0.6 | 40% | 75% |
+| **0.7 (dipakai)** | 33% | 90% |
+| 0.8 | 20% | 83% |
+
+Artinya model belum boleh dipercaya penuh pada foto asli: sebagian besar foto akan ditandai `needs_review` supaya pemilik toko memeriksanya.
+
+### G. Keterbatasan dan rencana lanjutan
+
+- Foto asli per kelas masih 15-40 (Celana hanya 15) dan uji nyata hanya 30 foto; akurasi pada foto toko sekitar 63%.
+- Label Cardigan di data publik belum bersih.
+- Rencana: menambah foto asli (terutama Blouse, Rok, Celana) sampai minimal 30 per kelas agar uji nyata bisa diperbesar menjadi 10 foto per kelas, merapikan lagi data Cardigan, lalu melatih ulang dan memperbarui `model_version`.
+
+### H. Pengujian
+
+`pytest tests/test_vision_service.py tests/test_color_detection.py -q` (6 tes vision + 10 tes deteksi warna). Hasil lengkap dan angka lain ada di dokumen metrik.
 
 ---
 
