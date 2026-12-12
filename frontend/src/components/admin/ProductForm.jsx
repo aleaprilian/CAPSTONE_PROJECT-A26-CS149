@@ -3,9 +3,17 @@ import { Camera, ChevronDown, ScanLine, TriangleAlert } from 'lucide-react';
 import SizeSelector from './SizeSelector.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import Spinner from '../ui/Spinner.jsx';
+import {
+  DialogBelumDisimpan,
+  DialogBerhasil,
+  DialogKonfirmasiSimpan,
+  DialogMenyimpan,
+} from '../ui/PopupSimpan.jsx';
 import { BATAS_STOK_MAKS, KATEGORI_MASTER } from '../../constants/produk.js';
+import { useUnsavedGuard } from '../../hooks/useUnsavedGuard.js';
 import { pindaiFoto } from '../../services/scanService.js';
 import { perkecilFoto, validasiFoto } from '../../utils/gambar.js';
+import { adaPerubahan, hitungPerubahan } from '../../utils/perubahanProduk.js';
 import { validasiProduk, validasiStok } from '../../utils/validasi.js';
 import { useToast } from '../../context/ToastContext.jsx';
 
@@ -61,17 +69,25 @@ function Galat({ id, children }) {
  * Form produk untuk Tambah dan Ubah.
  * - mode "tambah": ada panel foto + tombol Pindai Foto Produk (auto-fill kategori & warna).
  * - mode "ubah": hanya detail produk.
+ * Alur simpan: Simpan -> popup konfirmasi -> popup loading -> popup berhasil.
  * onSimpan(nilai) harus mengembalikan Promise; galat dari server ditampilkan di form.
+ * onLihatProduk dipanggil dari tombol "Lihat Produk" di popup berhasil.
  */
-export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
+export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLihatProduk }) {
   const tambah = mode === 'tambah';
   const toast = useToast();
   const idForm = useId();
 
   const [nilai, setNilai] = useState({ ...NILAI_KOSONG, ...nilaiAwal });
+  const [asli, setAsli] = useState({ ...NILAI_KOSONG, ...nilaiAwal }); // acuan untuk deteksi perubahan
   const [galat, setGalat] = useState({});
   const [galatForm, setGalatForm] = useState('');
   const [memproses, setMemproses] = useState(false);
+
+  // Alur popup
+  const [tahap, setTahap] = useState('tutup'); // tutup | konfirmasi | memuat | berhasil
+  const [hasilSimpan, setHasilSimpan] = useState(null);
+  const [tanyaKeluar, setTanyaKeluar] = useState(false);
 
   // Panel foto & pemindaian (hanya mode tambah)
   const [galatFoto, setGalatFoto] = useState('');
@@ -82,6 +98,9 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
   const [seret, setSeret] = useState(false);
   const fileRef = useRef(null);
   const inputFileRef = useRef(null);
+
+  const adaPerubahanForm = adaPerubahan(asli, nilai) || (tambah && Boolean(nilai.foto_url));
+  useUnsavedGuard(adaPerubahanForm && tahap === 'tutup');
 
   const ubah = (kunci, isi) => {
     setNilai((n) => ({ ...n, [kunci]: isi }));
@@ -149,7 +168,8 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
     }
   };
 
-  const kirim = async (e) => {
+  // Tombol Simpan: validasi dulu, lalu tampilkan popup konfirmasi (belum menyimpan apa pun).
+  const kirim = (e) => {
     e.preventDefault();
     const hasil = validasiProduk(nilai);
     setGalat(hasil);
@@ -159,17 +179,56 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
       document.getElementById(`${idForm}-${ID_FIELD[pertama]}`)?.focus();
       return;
     }
-
-    setMemproses(true);
+    if (!tambah && !adaPerubahan(asli, nilai)) {
+      toast.info('Belum ada perubahan untuk disimpan.');
+      return;
+    }
     setGalatForm('');
+    setTahap('konfirmasi');
+  };
+
+  // Tombol "Ya, Simpan" di popup konfirmasi: loading -> berhasil (atau kembali ke form bila gagal).
+  const simpanSekarang = async () => {
+    setTahap('memuat');
+    setMemproses(true);
     try {
-      await onSimpan(nilai);
+      const tersimpan = await onSimpan(nilai);
+      setHasilSimpan({
+        nama: tersimpan?.nama_produk ?? nilai.nama_produk.trim(),
+        stok: Number(nilai.stok_pcs),
+      });
+      if (!tambah) setAsli({ ...nilai }); // perubahan sudah tersimpan: jadi acuan baru
+      setTahap('berhasil');
     } catch (err) {
+      setTahap('tutup');
       if (err.fieldErrors) setGalat((g) => ({ ...g, ...err.fieldErrors }));
       setGalatForm(err.message);
       toast.gagal(err.message);
+    } finally {
       setMemproses(false);
     }
+  };
+
+  // Tombol kiri di popup berhasil: Ubah = tetap di halaman, Tambah = form dikosongkan untuk produk berikutnya.
+  const tutupBerhasil = () => {
+    setTahap('tutup');
+    if (tambah) {
+      setNilai({ ...NILAI_KOSONG });
+      setGalat({});
+      setGalatForm('');
+      setGalatFoto('');
+      setHasilPindai(null);
+      setAiField({ kategori: false, warna: false });
+      setSudahReview(false);
+      fileRef.current = null;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  // Tombol Batal: kalau ada perubahan, tanya dulu lewat popup "Perubahan belum disimpan".
+  const batal = () => {
+    if (adaPerubahanForm) setTanyaKeluar(true);
+    else onBatal();
   };
 
   const idInput = (k) => `${idForm}-${k}`;
@@ -178,6 +237,36 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
   // Top 3 dan Perlu Review hanya muncul pada halaman Tambah Produk setelah foto dipindai.
   const top3 = tambah && hasilPindai?.top_kategori?.length ? hasilPindai.top_kategori : [];
   const perluReview = tambah && Boolean(hasilPindai?.perlu_review) && !sudahReview;
+
+  const popup = (
+    <>
+      <DialogKonfirmasiSimpan
+        buka={tahap === 'konfirmasi'}
+        mode={mode}
+        ringkasan={hitungPerubahan(tambah ? NILAI_KOSONG : asli, nilai)}
+        onPeriksa={() => setTahap('tutup')}
+        onSimpan={simpanSekarang}
+      />
+      <DialogMenyimpan buka={tahap === 'memuat'} />
+      <DialogBerhasil
+        buka={tahap === 'berhasil'}
+        mode={mode}
+        namaProduk={hasilSimpan?.nama ?? ''}
+        stok={hasilSimpan?.stok ?? 0}
+        labelTetap={tambah ? 'Tambah Produk Lagi' : 'Tetap di Halaman'}
+        onTetap={tutupBerhasil}
+        onLihat={onLihatProduk ?? onBatal}
+      />
+      <DialogBelumDisimpan
+        buka={tanyaKeluar}
+        onKeluar={() => {
+          setTanyaKeluar(false);
+          onBatal();
+        }}
+        onLanjut={() => setTanyaKeluar(false)}
+      />
+    </>
+  );
 
   const bidangDetail = (
     <>
@@ -349,7 +438,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
     <div className="mt-2 flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-6">
       <button
         type="button"
-        onClick={onBatal}
+        onClick={batal}
         disabled={memproses}
         className="h-12 rounded-xl border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
       >
@@ -385,17 +474,20 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
 
   if (!tambah) {
     return (
-      <form onSubmit={kirim} noValidate className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-slate-900">Ubah Data Produk</h2>
-          <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-            Mengubah: {nilaiAwal.nama_produk}
-          </span>
-        </div>
-        {banner}
-        {bidangDetail}
-        {aksi}
-      </form>
+      <>
+        <form onSubmit={kirim} noValidate className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-bold text-slate-900">Ubah Data Produk</h2>
+            <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
+              Mengubah: {nilaiAwal.nama_produk}
+            </span>
+          </div>
+          {banner}
+          {bidangDetail}
+          {aksi}
+        </form>
+        {popup}
+      </>
     );
   }
 
@@ -416,121 +508,124 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal }) {
   );
 
   return (
-    <form onSubmit={kirim} noValidate className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h2 className="text-lg font-bold text-slate-900">Foto Produk</h2>
+    <>
+      <form onSubmit={kirim} noValidate className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6">
+          <h2 className="text-lg font-bold text-slate-900">Foto Produk</h2>
 
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setSeret(true);
-          }}
-          onDragLeave={() => setSeret(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setSeret(false);
-            pilihFoto(e.dataTransfer.files?.[0]);
-          }}
-          className={`relative mt-5 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed ${
-            seret ? 'border-blue-500 bg-blue-50' : 'border-blue-300 bg-blue-50/40'
-          }`}
-        >
-          {nilai.foto_url ? (
-            <>
-              <img src={nilai.foto_url} alt="Pratinjau foto produk" className="absolute inset-0 h-full w-full object-cover" />
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setSeret(true);
+            }}
+            onDragLeave={() => setSeret(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setSeret(false);
+              pilihFoto(e.dataTransfer.files?.[0]);
+            }}
+            className={`relative mt-5 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed ${
+              seret ? 'border-blue-500 bg-blue-50' : 'border-blue-300 bg-blue-50/40'
+            }`}
+          >
+            {nilai.foto_url ? (
+              <>
+                <img src={nilai.foto_url} alt="Pratinjau foto produk" className="absolute inset-0 h-full w-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => inputFileRef.current?.click()}
+                  className="absolute bottom-3 right-3 rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow hover:bg-white"
+                >
+                  Ganti foto
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
                 onClick={() => inputFileRef.current?.click()}
-                className="absolute bottom-3 right-3 rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow hover:bg-white"
+                className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center"
               >
-                Ganti foto
+                <Camera size={34} strokeWidth={1.6} className="text-blue-600" />
+                <span className="text-sm font-semibold text-slate-800">Unggah atau ambil foto pakaian</span>
+                <span className="text-xs text-slate-500">JPG atau PNG, maksimal 5 MB</span>
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => inputFileRef.current?.click()}
-              className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center"
-            >
-              <Camera size={34} strokeWidth={1.6} className="text-blue-600" />
-              <span className="text-sm font-semibold text-slate-800">Unggah atau ambil foto pakaian</span>
-              <span className="text-xs text-slate-500">JPG atau PNG, maksimal 5 MB</span>
-            </button>
+            )}
+            <input
+              ref={inputFileRef}
+              type="file"
+              accept="image/jpeg,image/png"
+              capture="environment"
+              className="sr-only"
+              tabIndex={-1}
+              aria-label="Pilih file foto produk"
+              onChange={(e) => {
+                pilihFoto(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+          </div>
+
+          {galatFoto && (
+            <p role="alert" className="mt-3 text-xs font-medium text-red-600">
+              {galatFoto}
+            </p>
           )}
-          <input
-            ref={inputFileRef}
-            type="file"
-            accept="image/jpeg,image/png"
-            capture="environment"
-            className="sr-only"
-            tabIndex={-1}
-            aria-label="Pilih file foto produk"
-            onChange={(e) => {
-              pilihFoto(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
-        </div>
 
-        {galatFoto && (
-          <p role="alert" className="mt-3 text-xs font-medium text-red-600">
-            {galatFoto}
-          </p>
-        )}
-
-        <button
-          type="button"
-          onClick={pindai}
-          disabled={memindai || !nilai.foto_url}
-          className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {memindai ? (
-            <>
-              <Spinner /> Memindai foto...
-            </>
-          ) : (
-            <>
-              <ScanLine size={16} /> Pindai Foto Produk
-            </>
-          )}
-        </button>
-
-        {hasilPindai && (
-          <p
-            role="status"
-            className={`mt-4 rounded-xl border px-4 py-3 text-sm ${
-              hasilPindai.perlu_review
-                ? 'border-amber-200 bg-amber-50 text-amber-900'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
-            }`}
+          <button
+            type="button"
+            onClick={pindai}
+            disabled={memindai || !nilai.foto_url}
+            className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {hasilPindai.perlu_review ? (
+            {memindai ? (
               <>
-                {hasilPindai.warna && (
-                  <>
-                    Warna terdeteksi: <strong>{hasilPindai.warna}</strong>.{' '}
-                  </>
-                )}
-                Kategori masih ragu dan <strong>perlu direview</strong>. Lihat rekomendasi Top 3 pada kolom Kategori di sebelah
-                kanan.
+                <Spinner /> Memindai foto...
               </>
             ) : (
               <>
-                Hasil pindai: kategori <strong>{hasilPindai.kategori}</strong>, warna <strong>{hasilPindai.warna}</strong>.
-                Formulir di sebelah kanan terisi otomatis dan masih bisa diubah.
+                <ScanLine size={16} /> Pindai Foto Produk
               </>
             )}
-          </p>
-        )}
-      </section>
+          </button>
 
-      <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-        <h2 className="text-lg font-bold text-slate-900">Detail Produk</h2>
-        {banner}
-        {bannerReview}
-        {bidangDetail}
-        {aksi}
-      </section>
-    </form>
+          {hasilPindai && (
+            <p
+              role="status"
+              className={`mt-4 rounded-xl border px-4 py-3 text-sm ${
+                hasilPindai.perlu_review
+                  ? 'border-amber-200 bg-amber-50 text-amber-900'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              }`}
+            >
+              {hasilPindai.perlu_review ? (
+                <>
+                  {hasilPindai.warna && (
+                    <>
+                      Warna terdeteksi: <strong>{hasilPindai.warna}</strong>.{' '}
+                    </>
+                  )}
+                  Kategori masih ragu dan <strong>perlu direview</strong>. Lihat rekomendasi Top 3 pada kolom Kategori di sebelah
+                  kanan.
+                </>
+              ) : (
+                <>
+                  Hasil pindai: kategori <strong>{hasilPindai.kategori}</strong>, warna <strong>{hasilPindai.warna}</strong>.
+                  Formulir di sebelah kanan terisi otomatis dan masih bisa diubah.
+                </>
+              )}
+            </p>
+          )}
+        </section>
+
+        <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+          <h2 className="text-lg font-bold text-slate-900">Detail Produk</h2>
+          {banner}
+          {bannerReview}
+          {bidangDetail}
+          {aksi}
+        </section>
+      </form>
+      {popup}
+    </>
   );
 }

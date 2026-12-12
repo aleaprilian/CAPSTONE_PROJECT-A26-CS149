@@ -2,20 +2,15 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import ProductForm from '../../components/admin/ProductForm.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
 import { useProducts } from '../../context/ProductContext.jsx';
-import { useToast } from '../../context/ToastContext.jsx';
 
 export default function UbahProdukPage() {
   const { id } = useParams();
   const { produk, memuat, galat, muat, ubah } = useProducts();
-  const toast = useToast();
   const navigate = useNavigate();
   const item = produk.find((p) => String(p.id) === id);
 
-  const simpan = async (nilai) => {
-    const baru = await ubah(item.id, { ...nilai, foto_url: item.foto_url ?? null });
-    toast.sukses(`Perubahan "${baru.nama_produk}" berhasil disimpan.`);
-    navigate('/admin/produk');
-  };
+  // Pesan berhasil ditampilkan oleh popup di dalam ProductForm.
+  const simpan = (nilai) => ubah(item.id, { ...nilai, foto_url: item.foto_url ?? null });
 
   return (
     <div className="mx-auto max-w-[1100px] lg:max-w-none">
@@ -70,6 +65,7 @@ export default function UbahProdukPage() {
           }}
           onSimpan={simpan}
           onBatal={() => navigate('/admin/produk')}
+          onLihatProduk={() => navigate('/admin/produk')}
         />
       )}
     </div>
