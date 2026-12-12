@@ -84,7 +84,11 @@ class RoyalStoreChatPipeline:
             if int(p.get("stok_pcs", 0)) > int(p.get("batas_menipis", 3))
         ]
         total_unit = sum(int(p.get("stok_pcs", 0)) for p in products)
-        sapaan = f"Halo Kak {owner_name} (Owner)!" if owner_name else "Halo Owner RoyalStore!"
+        clean_owner = (owner_name or "").strip()
+        if clean_owner and clean_owner.lower() not in {"owner", "admin", "pemilik"}:
+            sapaan = f"Halo Kak {clean_owner} (Owner)!"
+        else:
+            sapaan = "Halo Owner RoyalStore!"
         lines = [
             f"{sapaan} Berikut ringkasan stok internal tersinkron ({len(products)} varian, total **{total_unit} pcs**):",
             f"• **Stok Habis (0 pcs):** {len(habis)} varian",

@@ -140,6 +140,7 @@ class IntentClassifierService:
         if any(k in normalized for k in [
             "restock", "ringkasan", "menipis", "insight", "rekap", "evaluasi", "diprediksi",
             "/owner", "/rekap", "/ringkasan", "/restock", "laporan stok", "stok kritis",
+            "terlaris", "paling laku", "penjualan", "analitik",
         ]):
             return IntentLabel.PERMINTAAN_OWNER, 0.86
         if any(k in normalized for k in ["cara pesan", "bayar di tempat", "ongkos kirim", "transfer", "ekspedisi"]):

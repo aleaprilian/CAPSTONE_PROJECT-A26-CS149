@@ -2,12 +2,14 @@ from __future__ import annotations
 
 # Pengetahuan FAQ Royal Thrift Store (tanpa informasi harga/keuntungan sesuai aturan privasi UMKM)
 STORE_INFO_REPLY = (
-    "Halo Kak! Berikut info mengenai **Royal Thrift Store**:\n"
+    "Halo Kak! Berikut info lengkap mengenai **Royal Thrift Store**:\n"
+    "- **Alamat Toko Fisik:** Pekanbaru, Riau (Google Maps: https://maps.app.goo.gl/n2mFEcZDXB4oPbD46)\n"
+    "- **Jam Operasional:** Setiap hari pukul 10.00 – 21.00 WIB (toko offline & admin online).\n"
+    "- **Kontak Resmi:** WhatsApp `+62 852-7196-8290` & Instagram `@royalstore522`.\n"
     "- **Produk:** Pakaian thrift wanita & unisex pilihan (Blouse, Cardigan, Kemeja, Dress, Rok, dan Celana) "
     "yang sudah melalui sortir kualitas, dicuci bersih, dan siap pakai.\n"
     "- **Ketersediaan:** Mayoritas koleksi thrift tersedia dalam jumlah terbatas per item. "
     "Stok di sistem kami selalu sinkron dengan toko.\n"
-    "- **Jam Operasional:** Setiap hari pukul 09.00 – 21.00 WIB (offline & admin online).\n"
     "- **Retur / Penukaran:** Jika terdapat cacat tersembunyi yang belum diinfokan atau salah kirim, "
     "silakan sampaikan keluhan maksimal 1x24 jam setelah paket diterima."
 )
@@ -15,9 +17,10 @@ STORE_INFO_REPLY = (
 ORDER_INFO_REPLY = (
     "Halo Kak! Cara pemesanan di **Royal Thrift Store** sangat mudah:\n"
     "1. Pastikan produk, warna, dan ukuran (`S`, `M`, `L`, `XL`, atau `Semua Ukuran`) masih berstatus **Tersedia** atau **Menipis**.\n"
-    "2. Pemesanan dapat dilakukan melalui **Toko Offline**, **WhatsApp** (`+62 852-7196-8290`), atau DM **Instagram** resmi kami.\n"
+    "2. Pemesanan dapat dilakukan melalui **Toko Offline** (Pekanbaru, Riau — https://maps.app.goo.gl/n2mFEcZDXB4oPbD46), "
+    "**WhatsApp** (`+62 852-7196-8290`), atau DM **Instagram** (`@royalstore522`).\n"
     "3. Sebutkan nama produk, warna, dan ukuran yang diinginkan agar admin segera mengamankan stok.\n"
-    "4. Pengiriman tersedia untuk dalam kota maupun luar kota (Bandung, Jakarta, Surabaya, dan seluruh Indonesia)."
+    "4. Pengiriman tersedia untuk dalam kota Pekanbaru maupun luar kota (seluruh Indonesia)."
 )
 
 GREETING_REPLY = (
