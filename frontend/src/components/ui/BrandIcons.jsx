@@ -25,3 +25,11 @@ export function IkonInstagram({ className = 'h-4 w-4' }) {
     </svg>
   );
 }
+
+export function IkonTelegram({ className = 'h-4 w-4' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M21.94 4.66a1.15 1.15 0 0 0-1.22-.18L2.64 11.46a1.05 1.05 0 0 0 .06 1.97l4.46 1.47 1.72 5.36c.14.43.67.57 1.01.26l2.53-2.31 4.54 3.34c.44.32 1.07.09 1.19-.45l3.15-15.27c.11-.52-.09-1.01-.36-1.17ZM9.46 14.37l-.74 3.22-.98-3.04 9.57-6.37-7.85 6.19Z" />
+    </svg>
+  );
+}
