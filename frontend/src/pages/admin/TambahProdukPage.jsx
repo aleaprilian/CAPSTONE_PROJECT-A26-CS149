@@ -1,18 +1,13 @@
 import { Link, useNavigate } from 'react-router-dom';
 import ProductForm from '../../components/admin/ProductForm.jsx';
 import { useProducts } from '../../context/ProductContext.jsx';
-import { useToast } from '../../context/ToastContext.jsx';
 
 export default function TambahProdukPage() {
   const { tambah } = useProducts();
-  const toast = useToast();
   const navigate = useNavigate();
 
-  const simpan = async (nilai) => {
-    const baru = await tambah(nilai);
-    toast.sukses(`Produk "${baru.nama_produk}" berhasil ditambahkan.`);
-    navigate('/admin/produk');
-  };
+  // Pesan berhasil ditampilkan oleh popup di dalam ProductForm.
+  const simpan = (nilai) => tambah(nilai);
 
   return (
     <div className="mx-auto max-w-[1100px] lg:max-w-none">
@@ -27,7 +22,12 @@ export default function TambahProdukPage() {
         Unggah foto pakaian agar kategori dan warna terisi otomatis oleh AI.
       </p>
 
-      <ProductForm mode="tambah" onSimpan={simpan} onBatal={() => navigate('/admin/produk')} />
+      <ProductForm
+        mode="tambah"
+        onSimpan={simpan}
+        onBatal={() => navigate('/admin/produk')}
+        onLihatProduk={() => navigate('/admin/produk')}
+      />
     </div>
   );
 }

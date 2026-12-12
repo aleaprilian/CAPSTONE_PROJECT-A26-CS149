@@ -5,13 +5,13 @@ import FilterSelect from '../../components/admin/FilterSelect.jsx';
 import Pagination from '../../components/admin/Pagination.jsx';
 import TabelTransaksi from '../../components/admin/TabelTransaksi.jsx';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.jsx';
+import { DialogBerhasil, DialogMenyimpan } from '../../components/ui/PopupSimpan.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
 import { KATEGORI_MASTER, UKURAN_OPSI } from '../../constants/produk.js';
 import { KANAL_PENJUALAN } from '../../constants/transaksi.js';
 import { useProducts } from '../../context/ProductContext.jsx';
-import { useToast } from '../../context/ToastContext.jsx';
 import * as mutationService from '../../services/mutationService.js';
-import { bacaPenjualan, hapusPenjualan } from '../../services/transaksiMock.js';
+import { bacaPenjualan, cariPenjualan, hapusPenjualan } from '../../services/transaksiMock.js';
 
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 const PER_HALAMAN = 8;
@@ -65,7 +65,6 @@ function normalisasiRiwayat(raw) {
 
 export default function TransaksiPage() {
   const { produk, memuat, galat, muat, ubah } = useProducts();
-  const toast = useToast();
   const [riwayat, setRiwayat] = useState(() => (PAKAI_MOCK ? bacaPenjualan() : []));
 
   const [cari, setCari] = useState('');
@@ -76,10 +75,14 @@ export default function TransaksiPage() {
   const [halaman, setHalaman] = useState(1);
 
   const [akanDihapus, setAkanDihapus] = useState(null);
-  const [menghapus, setMenghapus] = useState(false);
+  const [tahapHapus, setTahapHapus] = useState('tutup'); 
   const [galatHapus, setGalatHapus] = useState('');
 
   const muatRiwayat = useCallback(async () => {
+    if (PAKAI_MOCK) {
+      setRiwayat(bacaPenjualan());
+      return;
+    }
     try {
       const hasil = await mutationService.getMutations({ jenis: 'KELUAR' });
       const daftar = Array.isArray(hasil) ? hasil : hasil?.data ?? hasil?.mutations ?? hasil?.items;
@@ -157,14 +160,22 @@ export default function TransaksiPage() {
   const bukaHapus = (t) => {
     setGalatHapus('');
     setAkanDihapus(t);
+    setTahapHapus('konfirmasi');
+  };
+
+  // Tombol kanan di popup berhasil (dan Esc): tutup semua popup hapus.
+  const selesaiHapus = () => {
+    setTahapHapus('tutup');
+    setAkanDihapus(null);
   };
 
   // Stok dikembalikan dulu; transaksi baru dihapus bila pengembalian stok berhasil.
   const konfirmasiHapus = async () => {
     const t = akanDihapus;
-    setMenghapus(true);
+    setTahapHapus('memuat');
     setGalatHapus('');
     try {
+      if (!cariPenjualan(t.id)) throw new Error('Transaksi tidak ditemukan. Mungkin sudah dihapus.');
       const kembali = new Map();
       t.items.forEach((i) => kembali.set(i.produkId, (kembali.get(i.produkId) ?? 0) + i.jumlah));
       for (const [id, jumlah] of kembali) {
@@ -175,12 +186,11 @@ export default function TransaksiPage() {
       hapusPenjualan(t.id);
 
       await muatRiwayat();
-      setAkanDihapus(null);
-      toast.sukses(`Transaksi ${formatRingkas(t)} dihapus. Stok produk sudah dikembalikan.`);
+      setTahapHapus('berhasil');
     } catch (e) {
+      // Gagal: kembali ke popup konfirmasi dengan pesan galat.
       setGalatHapus(e.message);
-    } finally {
-      setMenghapus(false);
+      setTahapHapus('konfirmasi');
     }
   };
 
@@ -274,17 +284,38 @@ export default function TransaksiPage() {
       )}
 
       <ConfirmDialog
-        buka={Boolean(akanDihapus)}
+        buka={tahapHapus === 'konfirmasi'}
         ikon={Trash2}
         judul="Hapus Transaksi?"
         deskripsi={akanDihapus ? deskripsiHapus(akanDihapus) : ''}
         labelKonfirmasi="Ya, Hapus"
         labelMemproses="Menghapus..."
         nadaTombol="danger"
-        memproses={menghapus}
         galat={galatHapus}
         onKonfirmasi={konfirmasiHapus}
-        onBatal={() => setAkanDihapus(null)}
+        onBatal={selesaiHapus}
+      />
+      <DialogMenyimpan
+        buka={tahapHapus === 'memuat'}
+        judul="Menghapus transaksi…"
+        labelProses="Menghapus…"
+      />
+      <DialogBerhasil
+        buka={tahapHapus === 'berhasil'}
+        judul="Transaksi berhasil dihapus"
+        deskripsi={
+          akanDihapus ? (
+            <>
+              Transaksi <b className="text-slate-800">{formatRingkas(akanDihapus)}</b> sudah dihapus dan stok produk sudah
+              dikembalikan.
+            </>
+          ) : (
+            ''
+          )
+        }
+        labelTetap={null}
+        labelLihat="Selesai"
+        onLihat={selesaiHapus}
       />
     </div>
   );
