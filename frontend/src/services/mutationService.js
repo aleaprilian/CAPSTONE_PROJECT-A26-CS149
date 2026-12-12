@@ -105,10 +105,12 @@ export async function getMutations(params = {}) {
 }
 
 export async function recordSale({ product_id, jumlah, kanal, catatan = '' }) {
+  const rawKanal = String(kanal || '').trim();
+  const normalizedKanal = /^(toko\s*)?offline$/i.test(rawKanal) ? 'Toko Offline' : rawKanal;
   const payload = {
     product_id: Number(product_id),
     jumlah: Number(jumlah),
-    kanal: String(kanal || '').trim(),
+    kanal: normalizedKanal,
     ...(catatan?.trim() ? { catatan: catatan.trim() } : {}),
   };
 
