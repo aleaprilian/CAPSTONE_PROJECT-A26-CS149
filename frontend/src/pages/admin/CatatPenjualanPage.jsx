@@ -3,11 +3,19 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight, Plus } from 'lucide-react';
 import InputWaktuTransaksi from '../../components/admin/InputWaktuTransaksi.jsx';
 import ItemPenjualan from '../../components/admin/ItemPenjualan.jsx';
+import StatusBadge from '../../components/admin/StatusBadge.jsx';
+import {
+  DialogBelumDisimpan,
+  DialogBerhasil,
+  DialogKonfirmasiSimpan,
+  DialogMenyimpan,
+} from '../../components/ui/PopupSimpan.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
 import { UKURAN_OPSI } from '../../constants/produk.js';
 import { KANAL_PENJUALAN } from '../../constants/transaksi.js';
 import { useProducts } from '../../context/ProductContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useUnsavedGuard } from '../../hooks/useUnsavedGuard.js';
 import * as mutationService from '../../services/mutationService.js';
 import {
   cariPenjualan,
@@ -16,6 +24,7 @@ import {
   simpanPenjualan,
   ubahPenjualan,
 } from '../../services/transaksiMock.js';
+import { adaPerubahanTransaksi, hitungPerubahanTransaksi } from '../../utils/ringkasanTransaksi.js';
 
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 
@@ -71,6 +80,12 @@ export default function CatatPenjualanPage() {
     const dariMock = cariPenjualan(id);
     if (dariMock) {
       setTransaksi(dariMock);
+      setMemuatTransaksi(false);
+      return;
+    }
+
+    if (PAKAI_MOCK) {
+      setTransaksi(null);
       setMemuatTransaksi(false);
       return;
     }
@@ -164,18 +179,44 @@ const kunciBaru = () => `i${++urutKunci}`;
 const kunciGrup = (p) => `${p.nama_produk}|${p.warna}`;
 const itemKosong = () => ({ key: kunciBaru(), grup: '', produkId: null, jumlah: '1' });
 
+// Sidik jari isian item: dipakai untuk mengetahui apakah form sudah diubah.
+const sidikItem = (daftar) => daftar.map((i) => `${i.grup}|${i.produkId ?? ''}|${String(i.jumlah).trim()}`).join(';');
+const awalKosong = () => ({
+  sidik: sidikItem([itemKosong()]),
+  kanal: KANAL_PENJUALAN[0].nilai,
+  modeWaktu: 'otomatis',
+  waktuManual: '',
+});
+
 function FormCatatPenjualan({ produk, transaksi }) {
-  const { ubah, muat } = useProducts();
+  const { ubah, sinkronProduk } = useProducts();
   const toast = useToast();
   const navigate = useNavigate();
   const modeUbah = Boolean(transaksi);
+  const mode = modeUbah ? 'ubah' : 'tambah';
+
+  // Transaksi yang sudah tersimpan (mode ubah). Diperbarui setelah simpan berhasil.
+  const [tersimpan, setTersimpan] = useState(transaksi);
 
   // Jumlah lama per produk (mode ubah) agar stoknya dianggap tersedia kembali saat validasi.
   const jumlahLama = useMemo(() => {
     const peta = new Map();
-    transaksi?.items.forEach((i) => peta.set(i.produkId, (peta.get(i.produkId) ?? 0) + i.jumlah));
+    tersimpan?.items.forEach((i) => peta.set(i.produkId, (peta.get(i.produkId) ?? 0) + i.jumlah));
     return peta;
-  }, [transaksi]);
+  }, [tersimpan]);
+
+  // Transaksi lama untuk ringkasan popup, dengan nama/warna/ukuran produk terkini.
+  const lamaTampil = useMemo(
+    () =>
+      tersimpan && {
+        ...tersimpan,
+        items: tersimpan.items.map((i) => {
+          const p = produk.find((x) => x.id === i.produkId);
+          return { ...i, nama: p?.nama_produk ?? i.nama, warna: p?.warna ?? i.warna, ukuran: p?.ukuran ?? i.ukuran };
+        }),
+      },
+    [tersimpan, produk],
+  );
 
   const [items, setItems] = useState(() => {
     if (!transaksi) return [itemKosong()];
@@ -194,8 +235,23 @@ function FormCatatPenjualan({ produk, transaksi }) {
   const [modeWaktu, setModeWaktu] = useState(modeUbah ? 'manual' : 'otomatis');
   const [waktuManual, setWaktuManual] = useState(modeUbah ? keInputWaktu(transaksi.waktu) : '');
   const [dicoba, setDicoba] = useState(false);
-  const [menyimpan, setMenyimpan] = useState(false);
+  const [memproses, setMemproses] = useState(false);
   const [galatSimpan, setGalatSimpan] = useState('');
+
+  // Acuan untuk mendeteksi perubahan yang belum disimpan.
+  const [awal, setAwal] = useState(() => ({ sidik: sidikItem(items), kanal, modeWaktu, waktuManual }));
+
+  // Alur popup: Simpan -> popup konfirmasi -> popup loading -> popup berhasil.
+  const [tahap, setTahap] = useState('tutup'); // tutup | konfirmasi | memuat | berhasil
+  const [hasil, setHasil] = useState(null);
+  const [tanyaKeluar, setTanyaKeluar] = useState(false);
+
+  const adaIsian =
+    sidikItem(items) !== awal.sidik ||
+    kanal !== awal.kanal ||
+    modeWaktu !== awal.modeWaktu ||
+    (modeWaktu === 'manual' && waktuManual !== awal.waktuManual);
+  useUnsavedGuard(adaIsian && tahap !== 'berhasil');
 
   const tersedia = (idProduk) => {
     const p = produk.find((x) => x.id === idProduk);
@@ -225,6 +281,10 @@ function FormCatatPenjualan({ produk, transaksi }) {
     const n = Number(i.jumlah);
     if (i.produkId && Number.isInteger(n) && n > 0) diminta.set(i.produkId, (diminta.get(i.produkId) ?? 0) + n);
   });
+
+  // Selisih stok per produk: jumlah baru dikurangi jumlah lama (mode ubah).
+  const selisih = new Map(diminta);
+  jumlahLama.forEach((n, idProduk) => selisih.set(idProduk, (selisih.get(idProduk) ?? 0) - n));
 
   const periksaItem = (i) => {
     const g = {};
@@ -280,47 +340,57 @@ function FormCatatPenjualan({ produk, transaksi }) {
     if (mode === 'manual' && !waktuManual) setWaktuManual(keInputWaktu(Date.now()));
   };
 
-  const kirim = async (e) => {
+  // Data transaksi dari isi form. Hanya dipanggil setelah form valid.
+  const susunData = () => ({
+    kanal,
+    waktu: modeWaktu === 'otomatis' ? Date.now() : waktuMs,
+    items: items.map((i) => {
+      const p = produk.find((x) => x.id === i.produkId);
+      return {
+        produkId: p.id,
+        nama: p.nama_produk,
+        kategori: p.nama_kategori,
+        warna: p.warna,
+        ukuran: p.ukuran,
+        jumlah: Number(i.jumlah),
+      };
+    }),
+  });
+
+  // Tombol Simpan: validasi dulu, lalu tampilkan popup konfirmasi (belum menyimpan apa pun).
+  const kirim = (e) => {
     e.preventDefault();
     setDicoba(true);
     setGalatSimpan('');
-    if (!valid || menyimpan) return;
-    setMenyimpan(true);
+    if (!valid || memproses) return;
+    if (modeUbah && !adaPerubahanTransaksi(lamaTampil, { ...susunData(), waktu: waktuMs })) {
+      toast.info('Belum ada perubahan untuk disimpan.');
+      return;
+    }
+    setTahap('konfirmasi');
+  };
 
-    // Selisih stok per produk: jumlah baru dikurangi jumlah lama (mode ubah).
-    const selisih = new Map(diminta);
-    jumlahLama.forEach((n, idProduk) => selisih.set(idProduk, (selisih.get(idProduk) ?? 0) - n));
+  // Tombol "Ya, Simpan" di popup konfirmasi: loading -> berhasil (atau kembali ke form bila gagal).
+  const simpanSekarang = async () => {
+    setTahap('memuat');
+    setMemproses(true);
     const diterapkan = [];
 
     try {
-      const data = {
-        kanal,
-        waktu: modeWaktu === 'otomatis' ? Date.now() : waktuMs,
-        items: items.map((i) => {
-          const p = produk.find((x) => x.id === i.produkId);
-          return {
-            produkId: p.id,
-            nama: p.nama_produk,
-            kategori: p.nama_kategori,
-            warna: p.warna,
-            ukuran: p.ukuran,
-            jumlah: Number(i.jumlah),
-          };
-        }),
-      };
+      const data = susunData();
 
       // Pada mode API live untuk pencatatan penjualan baru, gunakan endpoint atomik
       // POST /api/v1/mutations/sale per item agar stok terpotong atomik di Supabase
       // (anti-minus + sinkronisasi AI otomatis) tanpa pemotongan ganda.
       if (!PAKAI_MOCK && !modeUbah && typeof mutationService.recordSale === 'function') {
         for (const [idProduk, totalJumlah] of diminta) {
-          await mutationService.recordSale({
+          const res = await mutationService.recordSale({
             product_id: idProduk,
             jumlah: totalJumlah,
             kanal,
           });
+          sinkronProduk(res?.product);
         }
-        await muat?.();
       } else {
         for (const [idProduk, beda] of selisih) {
           if (beda === 0) continue;
@@ -331,19 +401,33 @@ function FormCatatPenjualan({ produk, transaksi }) {
         }
 
         if (modeUbah) {
-          ubahPenjualan(transaksi.id, data);
+          ubahPenjualan(tersimpan.id, data);
         } else {
           simpanPenjualan(data);
         }
       }
 
-      const pcs = data.items.reduce((n, i) => n + i.jumlah, 0);
-      toast.sukses(
-        modeUbah
-          ? 'Perubahan transaksi disimpan. Stok produk sudah disesuaikan.'
-          : `Penjualan ${data.items.length} produk (${pcs} pcs) disimpan. Stok produk sudah dikurangi.`,
-      );
-      navigate('/admin/transaksi');
+      // Stok akhir tiap produk yang terpengaruh, untuk ditampilkan di popup berhasil.
+      const stokAkhir = [];
+      selisih.forEach((beda, idProduk) => {
+        const p = produk.find((x) => x.id === idProduk);
+        if (beda !== 0 && p) stokAkhir.push({ id: idProduk, nama: p.nama_produk, ukuran: p.ukuran, sisa: p.stok_pcs - beda });
+      });
+      setHasil({
+        jumlahProduk: data.items.length,
+        pcs: data.items.reduce((n, i) => n + i.jumlah, 0),
+        stokAkhir,
+      });
+
+      if (modeUbah) {
+        // Perubahan sudah tersimpan: jadi acuan baru bila admin memilih "Tetap di Halaman".
+        const waktuInput = keInputWaktu(data.waktu);
+        setTersimpan({ ...tersimpan, ...data });
+        setModeWaktu('manual');
+        setWaktuManual(waktuInput);
+        setAwal({ sidik: sidikItem(items), kanal, modeWaktu: 'manual', waktuManual: waktuInput });
+      }
+      setTahap('berhasil');
     } catch (err) {
       // Kembalikan stok yang sempat berubah agar data tetap konsisten.
       for (const p of diterapkan.reverse()) {
@@ -353,110 +437,211 @@ function FormCatatPenjualan({ produk, transaksi }) {
           /* abaikan; galat utama tetap ditampilkan */
         }
       }
-      setGalatSimpan(err.message || 'Penjualan gagal disimpan. Coba lagi.');
-      setMenyimpan(false);
+      const pesan = err.message || 'Penjualan gagal disimpan. Coba lagi.';
+      setTahap('tutup');
+      setGalatSimpan(pesan);
+      toast.gagal(pesan);
+    } finally {
+      setMemproses(false);
     }
   };
 
-  return (
-    <form onSubmit={kirim} noValidate className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-      <h2 className="text-xl font-bold">Detail Penjualan</h2>
+  // Tombol kiri di popup berhasil: Ubah = tetap di halaman, Catat = form dikosongkan untuk penjualan berikutnya.
+  const tutupBerhasil = () => {
+    setTahap('tutup');
+    if (!modeUbah) {
+      setItems([itemKosong()]);
+      setKanal(KANAL_PENJUALAN[0].nilai);
+      setModeWaktu('otomatis');
+      setWaktuManual('');
+      setDicoba(false);
+      setGalatSimpan('');
+      setAwal(awalKosong());
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
-      {produk.length === 0 ? (
-        <p className="mt-5 text-sm text-slate-500">Belum ada produk. Tambahkan produk terlebih dahulu di halaman Produk.</p>
-      ) : (
-        <div className="mt-5 space-y-5">
-          {items.map((item, idx) => (
-            <ItemPenjualan
-              key={item.key}
-              nomor={idx + 1}
-              item={item}
-              grupList={grupList}
-              tersedia={tersedia}
-              info={infoItem(item)}
-              galat={galatTampil[idx]}
-              bisaHapus={items.length > 1}
-              onUbah={(perubahan) => ubahItem(item.key, perubahan)}
-              onHapus={() => hapusItem(item.key)}
-            />
-          ))}
+  // Tombol Batal: kalau ada perubahan, tanya dulu lewat popup "Perubahan belum disimpan".
+  const batal = () => {
+    if (adaIsian) setTanyaKeluar(true);
+    else navigate('/admin/transaksi');
+  };
 
-          <button
-            type="button"
-            onClick={tambahItem}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 text-sm font-semibold text-blue-600 hover:border-blue-300 hover:bg-blue-100/60"
-          >
-            <Plus size={17} strokeWidth={2.2} /> Tambah Produk
-          </button>
+  const ringkasan =
+    tahap === 'konfirmasi'
+      ? hitungPerubahanTransaksi(
+          modeUbah ? lamaTampil : null,
+          { ...susunData(), waktu: waktuMs, waktuOtomatis: modeWaktu === 'otomatis' },
+          produk,
+          selisih,
+        )
+      : [];
 
-          <fieldset>
-            <legend className="text-sm font-medium text-slate-700">Kanal Penjualan</legend>
-            <div className="mt-2 flex flex-wrap gap-2.5">
-              {KANAL_PENJUALAN.map((k) => (
-                <button
-                  key={k.nilai}
-                  type="button"
-                  onClick={() => setKanal(k.nilai)}
-                  aria-pressed={kanal === k.nilai}
-                  className={`h-11 rounded-xl border px-5 text-sm font-medium transition-colors ${
-                    kanal === k.nilai
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  {k.label}
-                </button>
+  const popup = (
+    <>
+      <DialogKonfirmasiSimpan
+        buka={tahap === 'konfirmasi'}
+        mode={mode}
+        judul={modeUbah ? 'Simpan perubahan transaksi?' : 'Simpan penjualan?'}
+        deskripsi={
+          modeUbah
+            ? 'Periksa kembali ringkasan perubahan berikut. Stok produk akan disesuaikan otomatis.'
+            : 'Periksa kembali data penjualan berikut. Stok produk akan berkurang otomatis.'
+        }
+        ringkasan={ringkasan}
+        onPeriksa={() => setTahap('tutup')}
+        onSimpan={simpanSekarang}
+      />
+      <DialogMenyimpan
+        buka={tahap === 'memuat'}
+        judul={modeUbah ? 'Menyimpan perubahan…' : 'Menyimpan penjualan…'}
+      />
+      <DialogBerhasil
+        buka={tahap === 'berhasil'}
+        mode={mode}
+        judul={modeUbah ? 'Perubahan transaksi berhasil disimpan' : 'Penjualan berhasil disimpan'}
+        deskripsi={
+          modeUbah
+            ? 'Transaksi sudah diperbarui dan stok produk sudah disesuaikan.'
+            : `Penjualan ${hasil?.jumlahProduk ?? 0} produk (${hasil?.pcs ?? 0} pcs) sudah dicatat dan stok produk sudah dikurangi.`
+        }
+        labelTetap={modeUbah ? 'Tetap di Halaman' : 'Catat Penjualan Lagi'}
+        labelLihat="Lihat Riwayat"
+        onTetap={tutupBerhasil}
+        onLihat={() => navigate('/admin/transaksi')}
+      >
+        {hasil?.stokAkhir.length > 0 && (
+          <div className="mt-4">
+            <p className="text-center text-xs font-semibold text-slate-500">Status stok sekarang</p>
+            <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
+              {hasil.stokAkhir.map((s) => (
+                <li key={s.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <span className="min-w-0 break-words text-slate-700">
+                    {s.nama} ({s.ukuran})
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="text-xs text-slate-500">sisa {s.sisa} pcs</span>
+                    <StatusBadge stok={s.sisa} />
+                  </span>
+                </li>
               ))}
-            </div>
-          </fieldset>
+            </ul>
+          </div>
+        )}
+      </DialogBerhasil>
+      <DialogBelumDisimpan
+        buka={tanyaKeluar}
+        onKeluar={() => {
+          setTanyaKeluar(false);
+          navigate('/admin/transaksi');
+        }}
+        onLanjut={() => setTanyaKeluar(false)}
+      />
+    </>
+  );
 
-          <InputWaktuTransaksi
-            mode={modeWaktu}
-            nilaiManual={waktuManual}
-            onUbahMode={gantiModeWaktu}
-            onUbahNilai={setWaktuManual}
-            galat={galatWaktu}
-            petunjukManual={modeUbah ? 'Waktu asli transaksi. Ubah bila perlu.' : undefined}
-          />
+  return (
+    <>
+      <form onSubmit={kirim} noValidate className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <h2 className="text-xl font-bold">Detail Penjualan</h2>
 
-          {galatSimpan && (
-            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {galatSimpan}
-            </p>
-          )}
-          {dicoba && !valid && !galatSimpan && (
-            <p role="alert" className="text-sm font-medium text-red-600">
-              Periksa kembali isian yang ditandai merah.
-            </p>
-          )}
+        {produk.length === 0 ? (
+          <p className="mt-5 text-sm text-slate-500">Belum ada produk. Tambahkan produk terlebih dahulu di halaman Produk.</p>
+        ) : (
+          <div className="mt-5 space-y-5">
+            {items.map((item, idx) => (
+              <ItemPenjualan
+                key={item.key}
+                nomor={idx + 1}
+                item={item}
+                grupList={grupList}
+                tersedia={tersedia}
+                info={infoItem(item)}
+                galat={galatTampil[idx]}
+                bisaHapus={items.length > 1}
+                onUbah={(perubahan) => ubahItem(item.key, perubahan)}
+                onHapus={() => hapusItem(item.key)}
+              />
+            ))}
 
-          <div className="mt-2 flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-6">
             <button
               type="button"
-              onClick={() => navigate('/admin/transaksi')}
-              disabled={menyimpan}
-              className="h-12 rounded-xl border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              onClick={tambahItem}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 text-sm font-semibold text-blue-600 hover:border-blue-300 hover:bg-blue-100/60"
             >
-              Batal
+              <Plus size={17} strokeWidth={2.2} /> Tambah Produk
             </button>
-            <button
-              type="submit"
-              disabled={menyimpan}
-              className="flex h-12 min-w-[150px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-70"
-            >
-              {menyimpan ? (
-                <>
-                  <Spinner /> Menyimpan...
-                </>
-              ) : modeUbah ? (
-                'Simpan Perubahan'
-              ) : (
-                'Simpan Penjualan'
-              )}
-            </button>
+
+            <fieldset>
+              <legend className="text-sm font-medium text-slate-700">Kanal Penjualan</legend>
+              <div className="mt-2 flex flex-wrap gap-2.5">
+                {KANAL_PENJUALAN.map((k) => (
+                  <button
+                    key={k.nilai}
+                    type="button"
+                    onClick={() => setKanal(k.nilai)}
+                    aria-pressed={kanal === k.nilai}
+                    className={`h-11 rounded-xl border px-5 text-sm font-medium transition-colors ${
+                      kanal === k.nilai
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {k.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <InputWaktuTransaksi
+              mode={modeWaktu}
+              nilaiManual={waktuManual}
+              onUbahMode={gantiModeWaktu}
+              onUbahNilai={setWaktuManual}
+              galat={galatWaktu}
+              petunjukManual={modeUbah ? 'Waktu asli transaksi. Ubah bila perlu.' : undefined}
+            />
+
+            {galatSimpan && (
+              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {galatSimpan}
+              </p>
+            )}
+            {dicoba && !valid && !galatSimpan && (
+              <p role="alert" className="text-sm font-medium text-red-600">
+                Periksa kembali isian yang ditandai merah.
+              </p>
+            )}
+
+            <div className="mt-2 flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-6">
+              <button
+                type="button"
+                onClick={batal}
+                disabled={memproses}
+                className="h-12 rounded-xl border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={memproses}
+                className="flex h-12 min-w-[150px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-70"
+              >
+                {memproses ? (
+                  <>
+                    <Spinner /> Menyimpan...
+                  </>
+                ) : modeUbah ? (
+                  'Simpan Perubahan'
+                ) : (
+                  'Simpan Penjualan'
+                )}
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-    </form>
+        )}
+      </form>
+      {popup}
+    </>
   );
 }

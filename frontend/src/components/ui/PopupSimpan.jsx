@@ -85,49 +85,86 @@ function Kerangka({ ikon: Ikon, nada, putar = false, judul, deskripsi, bisaDitut
   );
 }
 
-/* 1. Simpan: ringkasan perubahan (nilai lama dicoret) */
-export function DialogKonfirmasiSimpan({ buka, mode, ringkasan, onPeriksa, onSimpan }) {
+/* Satu baris ringkasan. Nilai berisi banyak baris (pakai \n) ditampilkan bertumpuk. */
+function BarisRingkasan({ p, tambah }) {
+  const gabungan = `${p.lama ?? ''}${p.baru ?? ''}`;
+  const banyak = gabungan.includes('\n') || gabungan.length > 34;
+  let isi;
+  if (p.info) {
+    // Baris keterangan (mis. dampak stok): tampil apa adanya, tanpa coretan.
+    isi = <span className="whitespace-pre-line break-words text-right text-slate-800">{p.baru}</span>;
+  } else if (!tambah && p.berubah && banyak) {
+    isi = (
+      <span className="break-words text-right leading-snug">
+        <s className="block whitespace-pre-line text-xs text-slate-400">{p.lama}</s>
+        <b className="block whitespace-pre-line text-slate-900">{p.baru}</b>
+      </span>
+    );
+  } else if (!tambah && p.berubah) {
+    isi = (
+      <span className="break-words text-right">
+        <s className="text-slate-400">{p.lama}</s>
+        {' → '}
+        <b className="text-slate-900">{p.baru}</b>
+      </span>
+    );
+  } else {
+    isi = (
+      <span className="whitespace-pre-line break-words text-right text-slate-800">
+        {p.baru}
+        {!tambah && <i className="ml-1.5 text-xs text-slate-400">(tidak berubah)</i>}
+      </span>
+    );
+  }
+  return (
+    <li className="flex items-start justify-between gap-4 px-3.5 py-2.5">
+      <span className="shrink-0 text-slate-500">{p.label}</span>
+      {isi}
+    </li>
+  );
+}
+
+/* 1. Simpan: ringkasan perubahan (nilai lama dicoret).
+   Tanpa props judul/deskripsi, teksnya untuk produk. Halaman lain mengisi sendiri. */
+export function DialogKonfirmasiSimpan({
+  buka,
+  mode,
+  ringkasan,
+  onPeriksa,
+  onSimpan,
+  judul,
+  deskripsi,
+  labelPeriksa = 'Periksa Lagi',
+  labelSimpan = 'Ya, Simpan',
+}) {
   if (!buka) return null;
   const tambah = mode === 'tambah';
   return (
     <Kerangka
       ikon={Save}
       nada="biru"
-      judul={tambah ? 'Simpan produk baru?' : 'Simpan perubahan produk?'}
+      judul={judul ?? (tambah ? 'Simpan produk baru?' : 'Simpan perubahan produk?')}
       deskripsi={
-        tambah
+        deskripsi ??
+        (tambah
           ? 'Periksa kembali data produk berikut sebelum disimpan.'
-          : 'Periksa kembali ringkasan perubahan berikut sebelum disimpan.'
+          : 'Periksa kembali ringkasan perubahan berikut sebelum disimpan.')
       }
       onTutup={onPeriksa}
       aksi={
         <>
           <button type="button" className={tombolLuar} onClick={onPeriksa}>
-            Periksa Lagi
+            {labelPeriksa}
           </button>
           <button type="button" className={tombolUtama} onClick={onSimpan}>
-            Ya, Simpan
+            {labelSimpan}
           </button>
         </>
       }
     >
       <ul className="mt-5 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
         {ringkasan.map((p) => (
-          <li key={p.label} className="flex items-start justify-between gap-4 px-3.5 py-2.5">
-            <span className="shrink-0 text-slate-500">{p.label}</span>
-            {!tambah && p.berubah ? (
-              <span className="break-words text-right">
-                <s className="text-slate-400">{p.lama}</s>
-                {' → '}
-                <b className="text-slate-900">{p.baru}</b>
-              </span>
-            ) : (
-              <span className="break-words text-right text-slate-800">
-                {p.baru}
-                {!tambah && <i className="ml-1.5 text-xs text-slate-400">(tidak berubah)</i>}
-              </span>
-            )}
-          </li>
+          <BarisRingkasan key={p.label} p={p} tambah={tambah} />
         ))}
       </ul>
     </Kerangka>
@@ -135,15 +172,20 @@ export function DialogKonfirmasiSimpan({ buka, mode, ringkasan, onPeriksa, onSim
 }
 
 /* 2. Loading: tidak bisa ditutup */
-export function DialogMenyimpan({ buka }) {
+export function DialogMenyimpan({
+  buka,
+  judul = 'Menyimpan perubahan…',
+  deskripsi = 'Mohon tunggu sebentar dan jangan tutup halaman ini.',
+  labelProses = 'Menyimpan…',
+}) {
   if (!buka) return null;
   return (
     <Kerangka
       ikon={LoaderCircle}
       putar
       nada="biru"
-      judul="Menyimpan perubahan…"
-      deskripsi="Mohon tunggu sebentar dan jangan tutup halaman ini."
+      judul={judul}
+      deskripsi={deskripsi}
       bisaDitutup={false}
       aksi={
         <>
@@ -151,14 +193,14 @@ export function DialogMenyimpan({ buka }) {
             Batal
           </button>
           <button type="button" className={tombolUtama} disabled>
-            Menyimpan…
+            {labelProses}
           </button>
         </>
       }
     >
       <div
         role="progressbar"
-        aria-label="Menyimpan"
+        aria-label={labelProses}
         className="mt-5 h-2 w-full overflow-hidden rounded-full bg-slate-100"
       >
         <div className="h-full w-2/3 animate-pulse rounded-full bg-blue-600" />
@@ -167,65 +209,93 @@ export function DialogMenyimpan({ buka }) {
   );
 }
 
-/* 3. Berhasil disimpan */
-export function DialogBerhasil({ buka, mode, namaProduk, stok, labelTetap, onTetap, onLihat }) {
+/* 3. Berhasil disimpan.
+   - Produk: kirim mode, namaProduk, stok (teks dan lencana status stok otomatis).
+   - Halaman lain: kirim judul, deskripsi, dan children (isi tambahan).
+   - labelTetap={null} menampilkan satu tombol saja (mis. setelah menghapus). */
+export function DialogBerhasil({
+  buka,
+  mode,
+  namaProduk,
+  stok,
+  judul,
+  deskripsi,
+  labelTetap = 'Tetap di Halaman',
+  labelLihat = 'Lihat Produk',
+  onTetap,
+  onLihat,
+  children,
+}) {
   if (!buka) return null;
   const tambah = mode === 'tambah';
+  const satuTombol = labelTetap === null;
+  const teksBawaan = tambah ? (
+    <>
+      Produk <b className="text-slate-800">{namaProduk}</b> sudah ditambahkan ke daftar stok.
+    </>
+  ) : (
+    <>
+      Data <b className="text-slate-800">{namaProduk}</b> sudah diperbarui.
+    </>
+  );
   return (
     <Kerangka
       ikon={CircleCheck}
       nada="hijau"
-      judul={tambah ? 'Produk berhasil disimpan' : 'Perubahan berhasil disimpan'}
-      deskripsi={
-        tambah ? (
-          <>
-            Produk <b className="text-slate-800">{namaProduk}</b> sudah ditambahkan ke daftar stok.
-          </>
-        ) : (
-          <>
-            Data <b className="text-slate-800">{namaProduk}</b> sudah diperbarui.
-          </>
-        )
-      }
-      onTutup={onTetap}
+      judul={judul ?? (tambah ? 'Produk berhasil disimpan' : 'Perubahan berhasil disimpan')}
+      deskripsi={deskripsi ?? teksBawaan}
+      onTutup={satuTombol ? onLihat : onTetap}
       aksi={
         <>
-          <button type="button" className={tombolLuar} onClick={onTetap}>
-            {labelTetap}
-          </button>
+          {!satuTombol && (
+            <button type="button" className={tombolLuar} onClick={onTetap}>
+              {labelTetap}
+            </button>
+          )}
           <button type="button" className={tombolUtama} onClick={onLihat}>
-            Lihat Produk
+            {labelLihat}
           </button>
         </>
       }
     >
-      <p className="mt-4 flex items-center justify-center gap-2 text-sm text-slate-600">
-        {tambah ? 'Status stok:' : 'Status stok diperbarui:'} <StatusBadge stok={stok} />
-      </p>
+      {children ??
+        (stok !== undefined && (
+          <p className="mt-4 flex items-center justify-center gap-2 text-sm text-slate-600">
+            {tambah ? 'Status stok:' : 'Status stok diperbarui:'} <StatusBadge stok={stok} />
+          </p>
+        ))}
     </Kerangka>
   );
 }
 
 /* 4. Perubahan belum disimpan */
-export function DialogBelumDisimpan({ buka, onKeluar, onLanjut }) {
+export function DialogBelumDisimpan({
+  buka,
+  onKeluar,
+  onLanjut,
+  judul = 'Perubahan belum disimpan',
+  deskripsi = 'Jika keluar sekarang, semua perubahan akan hilang.',
+  labelKeluar = 'Keluar Tanpa Simpan',
+  labelLanjut = 'Lanjut Mengedit',
+}) {
   if (!buka) return null;
   return (
     <Kerangka
       ikon={TriangleAlert}
       nada="kuning"
-      judul="Perubahan belum disimpan"
-      deskripsi="Jika keluar sekarang, semua perubahan akan hilang."
+      judul={judul}
+      deskripsi={deskripsi}
       onTutup={onLanjut}
       aksi={
         <>
           <button type="button" className={tombolBahayaLuar} onClick={onKeluar}>
-            Keluar Tanpa Simpan
+            {labelKeluar}
           </button>
           <button type="button" className={tombolUtama} onClick={onLanjut}>
-            Lanjut Mengedit
+            {labelLanjut}
           </button>
         </>
       }
     />
   );
-}
+} 
