@@ -52,7 +52,8 @@ export function validateSalePayload(body) {
   assertPrivacySafeObject(body);
   const productId = parsePositiveIntId(body.product_id ?? body.produk_id, 'product_id');
   const jumlah = parsePositiveQuantity(body.jumlah ?? body.qty, 'Jumlah terjual');
-  const rawKanal = typeof body.kanal === 'string' ? body.kanal.trim() : 'Toko Offline';
+  const inputKanal = typeof body.kanal === 'string' ? body.kanal.trim() : 'Toko Offline';
+  const rawKanal = /^(toko\s*)?offline$/i.test(inputKanal) ? 'Toko Offline' : inputKanal;
 
   if (!ALLOWED_SALE_CHANNELS.includes(rawKanal)) {
     throw new AppError(

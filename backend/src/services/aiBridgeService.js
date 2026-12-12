@@ -213,17 +213,52 @@ export function createAiBridgeService({
           if (resp.ok) {
             const payload = await resp.json();
             const raw = payload?.data ?? payload;
-            const rawCat = raw?.kategori ?? raw?.ai_detected_category ?? null;
+            const rawTop3 = Array.isArray(raw?.top3) ? raw.top3 : [];
+            const normalizedTop3 = rawTop3
+              .map((item) => {
+                const name = item?.category ?? item?.kategori;
+                const matched = name ? catByName.get(String(name).toLowerCase()) : null;
+                const score = typeof item?.confidence === 'number'
+                  ? item.confidence
+                  : typeof item?.skor === 'number'
+                    ? item.skor
+                    : null;
+                if (!matched || score === null) return null;
+                return {
+                  category: matched.nama_kategori,
+                  kategori: matched.nama_kategori,
+                  category_id: matched.id,
+                  confidence: score,
+                  skor: score,
+                };
+              })
+              .filter(Boolean)
+              .slice(0, 3);
+
+            const rawCat = raw?.kategori ?? raw?.ai_detected_category ?? normalizedTop3[0]?.category ?? null;
             const matchedCat = rawCat ? catByName.get(String(rawCat).toLowerCase()) : null;
-            const conf = typeof raw?.confidence === 'number' ? raw.confidence : 0.75;
-            const lowConf = Boolean(raw?.low_confidence_fallback) || conf < 0.6 || !matchedCat;
+            const conf = typeof raw?.confidence === 'number'
+              ? raw.confidence
+              : (normalizedTop3[0]?.confidence ?? 0.75);
+            const needsReview =
+              typeof raw?.needs_review === 'boolean'
+                ? raw.needs_review
+                : Boolean(raw?.low_confidence_fallback) || conf < 0.7 || !matchedCat;
 
             return {
-              kategori: lowConf ? null : matchedCat.nama_kategori,
-              category_id: lowConf ? null : matchedCat.id,
+              kategori: needsReview ? null : matchedCat?.nama_kategori ?? null,
+              category_id: needsReview ? null : matchedCat?.id ?? null,
               warna: raw?.warna ?? raw?.ai_detected_color ?? null,
               confidence: conf,
-              low_confidence_fallback: lowConf,
+              low_confidence_fallback: needsReview,
+              needs_review: needsReview,
+              top3: normalizedTop3.map(({ category, confidence }) => ({ category, confidence })),
+              top_kategori: normalizedTop3.map(({ kategori, category_id, skor }) => ({
+                kategori,
+                category_id,
+                skor,
+              })),
+              model_version: raw?.model_version ?? null,
               source: 'ai_service',
             };
           }
