@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import Sidebar from '../components/admin/Sidebar.jsx';
@@ -6,13 +6,22 @@ import Topbar from '../components/admin/Topbar.jsx';
 import ChatbotAsisten from '../components/admin/ChatbotAsisten.jsx';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { usePengaturan } from '../context/PengaturanContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 
 export default function AdminLayout() {
   const [menuTerbuka, setMenuTerbuka] = useState(false);
   const [dialogKeluar, setDialogKeluar] = useState(false);
   const { keluar, pengguna } = useAuth();
-  const toast = useToast();
+  const toast = useToast(); 
+  const { pengaturan } = usePengaturan();
+
+// Tema gelap hanya berlaku di area admin; kelasnya dilepas lagi saat keluar dari admin.
+useLayoutEffect(() => {
+  const root = document.documentElement;
+  root.classList.toggle('dark', pengaturan.tema === 'gelap');
+  return () => root.classList.remove('dark');
+}, [pengaturan.tema]);
 
   const konfirmasiKeluar = () => {
     // ProtectedRoute otomatis mengarahkan ke katalog publik setelah sesi dihapus.
