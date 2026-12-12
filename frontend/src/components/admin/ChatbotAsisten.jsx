@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bot, ChevronUp, MessageCircle, Minus, Send, X } from 'lucide-react';
+import FormattedChatText from '../ui/FormattedChatText.jsx';
 import { usePengaturan } from '../../context/PengaturanContext.jsx';
 import { useProducts } from '../../context/ProductContext.jsx';
 import { sendChatMessage } from '../../services/aiChatService.js';
@@ -342,7 +343,7 @@ export default function ChatbotAsisten() {
                           }`
                     }
                   >
-                    {m.teks}
+                    {m.dari === 'user' ? m.teks : <FormattedChatText text={m.teks} />}
                   </div>
                 ))}
                 {menunggu > 0 && (

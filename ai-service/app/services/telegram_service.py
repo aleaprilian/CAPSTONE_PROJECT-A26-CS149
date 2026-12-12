@@ -14,9 +14,10 @@ logger = logging.getLogger("royalstore-ai")
 
 
 def _markdown_to_telegram_html(text: str) -> str:
-    """Konversi aman Markdown sederhana (**bold**, *italic*) ke Telegram HTML agar rapi tanpa tanda bintang mentah."""
+    """Konversi aman Markdown sederhana (**bold**, *italic*, `code`) ke Telegram HTML agar rapi tanpa tanda bintang mentah."""
     escaped = html.escape(text, quote=False)
     escaped = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", escaped, flags=re.DOTALL)
+    escaped = re.sub(r"`([^`\n]+)`", r"<code>\1</code>", escaped)
     escaped = re.sub(r"(?<!\*)\*([^\s*][^*]*?)\*(?!\*)", r"<i>\1</i>", escaped)
     return escaped
 
