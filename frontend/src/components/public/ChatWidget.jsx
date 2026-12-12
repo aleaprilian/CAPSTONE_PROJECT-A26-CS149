@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bot, ChevronUp, MessageCircle, Minus, Send, X } from 'lucide-react';
 import { IkonInstagram, IkonWhatsApp } from '../ui/BrandIcons.jsx';
+import FormattedChatText from '../ui/FormattedChatText.jsx';
 import { KONTAK_TOKO } from '../../constants/produk.js';
 import { useProducts } from '../../context/ProductContext.jsx';
 import { sendChatMessage } from '../../services/aiChatService.js';
@@ -369,11 +370,11 @@ export default function ChatWidget() {
                     key={i}
                     className={
                       m.dari === 'bot'
-                        ? 'max-w-[88%] self-start rounded-2xl rounded-tl-md bg-slate-100 px-3 py-1.5 text-[12px] leading-[1.45] text-slate-800'
-                        : 'max-w-[85%] self-end rounded-2xl rounded-tr-md bg-[#2563EB] px-3 py-1.5 text-[12px] leading-[1.45] text-white'
+                        ? 'max-w-[88%] self-start whitespace-pre-line rounded-2xl rounded-tl-md bg-slate-100 px-3 py-1.5 text-[12px] leading-[1.45] text-slate-800'
+                        : 'max-w-[85%] self-end whitespace-pre-line rounded-2xl rounded-tr-md bg-[#2563EB] px-3 py-1.5 text-[12px] leading-[1.45] text-white'
                     }
                   >
-                    {m.teks}
+                    {m.dari === 'bot' ? <FormattedChatText text={m.teks} /> : m.teks}
                   </div>
                 ))}
                 {mengetik && (
