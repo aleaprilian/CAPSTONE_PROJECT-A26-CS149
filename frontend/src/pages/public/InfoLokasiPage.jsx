@@ -1,5 +1,5 @@
 import { Clock, ExternalLink, MapPin, Navigation, Store } from 'lucide-react';
-import { IkonInstagram, IkonWhatsApp } from '../../components/ui/BrandIcons.jsx';
+import { IkonInstagram, IkonTelegram, IkonWhatsApp } from '../../components/ui/BrandIcons.jsx';
 import { KONTAK_TOKO } from '../../constants/produk.js';
 
 function Baris({ ikon: Ikon, judul, isi, aksi }) {
@@ -78,8 +78,18 @@ export default function InfoLokasiPage() {
                 judul="Instagram Resmi"
                 isi={KONTAK_TOKO.instagramNama}
                 aksi={
-                  <a href={KONTAK_TOKO.instagramUrl} className={kelasAksi}>
+                  <a href={KONTAK_TOKO.instagramUrl} target="_blank" rel="noreferrer" className={kelasAksi}>
                     Lihat Profil
+                  </a>
+                }
+              />
+              <Baris
+                ikon={IkonTelegram}
+                judul="Asisten Bot Telegram (24/7)"
+                isi={KONTAK_TOKO.telegramNama}
+                aksi={
+                  <a href={KONTAK_TOKO.telegramUrl} target="_blank" rel="noreferrer" className={kelasAksi}>
+                    Buka Bot Telegram <ExternalLink size={12} />
                   </a>
                 }
               />
