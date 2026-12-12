@@ -100,7 +100,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
   const inputFileRef = useRef(null);
 
   const adaPerubahanForm = adaPerubahan(asli, nilai) || (tambah && Boolean(nilai.foto_url));
-  useUnsavedGuard(adaPerubahanForm && tahap === 'tutup');
+  useUnsavedGuard(adaPerubahanForm && tahap !== 'berhasil');
 
   const ubah = (kunci, isi) => {
     setNilai((n) => ({ ...n, [kunci]: isi }));
