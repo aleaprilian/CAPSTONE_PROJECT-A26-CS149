@@ -29,16 +29,12 @@ from app.services.text_normalization import normalize_indonesian_text
 
 # Palet warna referensi pakaian Royal Thrift Store (RGB -> label Bahasa Indonesia)
 _COLOR_PALETTE_RGB: dict[str, tuple[int, int, int]] = {
-    "Hitam": (28, 28, 30),
-    "Putih": (242, 242, 240),
-    "Krem": (224, 206, 178),
-    "Abu-abu": (140, 142, 146),
-    "Biru Denim": (74, 108, 145),
-    "Biru Tua": (28, 48, 86),
-    "Merah": (175, 48, 48),
-    "Cokelat Muda": (176, 138, 102),
-    "Cokelat": (110, 74, 48),
-    "Hijau": (62, 118, 78),
+    "Hitam": (28, 28, 30), "Putih": (242, 242, 240), "Krem": (224, 206, 178), "Abu-abu": (140, 142, 146),
+    "Biru Denim": (74, 108, 145), "Biru Denim Muda": (130, 152, 182), "Biru Tua": (28, 48, 86), "Biru Muda": (150, 190, 225),
+    "Merah": (175, 48, 48), "Maroon": (110, 28, 42), "Pink": (232, 150, 170),
+    "Oranye": (225, 120, 40), "Kuning": (230, 200, 70), "Ungu": (110, 70, 140),
+    "Hijau": (62, 118, 78), "Hijau Army": (85, 92, 55),
+    "Cokelat Muda": (176, 138, 102), "Cokelat": (110, 74, 48),
 }
 
 # Pemetaan kategori fashion sejenis untuk rekomendasi saat stok utama habis
@@ -127,23 +123,82 @@ def compute_stock_status(stok_pcs: int, batas_menipis: int = 3) -> str:
     return "Tersedia"
 
 
+def _rgb_ke_lab(rgb: np.ndarray) -> np.ndarray:
+    c = np.asarray(rgb, dtype=np.float64).reshape(-1, 3) / 255.0
+    c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
+    m = np.array([[0.4124564, 0.3575761, 0.1804375], [0.2126729, 0.7151522, 0.0721750], [0.0193339, 0.1191920, 0.9503041]])
+    xyz = (c @ m.T) / np.array([0.95047, 1.0, 1.08883])
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[:, 1] - 16, 500 * (f[:, 0] - f[:, 1]), 200 * (f[:, 1] - f[:, 2])], axis=1)
+
+
+def _kelompok(px: np.ndarray, k: int, iterasi: int = 8) -> tuple[np.ndarray, np.ndarray]:
+    """K-means sederhana yang deterministik (inisialisasi dari persentil kecerahan)."""
+    lum = px @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    urut = px[np.argsort(lum)]
+    pusat = np.stack([urut[int((len(urut) - 1) * (i + 0.5) / k)] for i in range(k)]).astype(np.float32)
+    label = np.zeros(len(px), dtype=int)
+    for _ in range(iterasi):
+        label = np.argmin(((px[:, None, :] - pusat[None]) ** 2).sum(-1), axis=1)
+        for j in range(k):
+            if (label == j).any():
+                pusat[j] = px[label == j].mean(axis=0)
+    return pusat, label
+
+
+def _warna_pakaian_rgb(image: Image.Image) -> np.ndarray:
+    """Perkirakan warna pakaian: pisahkan dari latar (kelompok warna tepi foto yang dominan), lalu ambil kelompok warna terbesar."""
+    img = image.convert("RGB")
+    img.thumbnail((128, 128))
+    arr = np.asarray(img, dtype=np.float32)
+    h, w, _ = arr.shape
+    t = max(2, int(min(h, w) * 0.08))
+    tepi = np.concatenate([arr[:t].reshape(-1, 3), arr[-t:].reshape(-1, 3), arr[:, :t].reshape(-1, 3), arr[:, -t:].reshape(-1, 3)])
+    pusat_tepi, label_tepi = _kelompok(tepi, 4)
+    jumlah = np.bincount(label_tepi, minlength=4)
+    lab_pusat = _rgb_ke_lab(pusat_tepi)
+    urut = [int(j) for j in np.argsort(-jumlah) if jumlah[j] > 0]
+    latar_idx = [j for j in urut if np.linalg.norm(lab_pusat[j] - lab_pusat[urut[0]]) < 25.0]
+    for j in urut:
+        if sum(int(jumlah[i]) for i in latar_idx) >= 0.55 * len(tepi):
+            break
+        if j not in latar_idx:
+            latar_idx.append(j)
+    pusat_latar = pusat_tepi[latar_idx]
+    lab_latar = _rgb_ke_lab(pusat_latar)
+    lab_semua = _rgb_ke_lab(arr.reshape(-1, 3)).reshape(h, w, 3)
+    jarak = np.min(np.linalg.norm(lab_semua[:, :, None, :] - lab_latar[None, None], axis=3), axis=2)
+    lab_tepi = _rgb_ke_lab(tepi[np.isin(label_tepi, latar_idx)])
+    sebaran = float(np.mean(np.min(np.linalg.norm(lab_tepi[:, None, :] - lab_latar[None], axis=2), axis=1)))
+    ambang = min(30.0, max(14.0, 2.5 * sebaran))
+    mask = jarak > ambang
+    if mask.mean() < 0.06 or mask.mean() > 0.97:            # latar tidak bisa dipisahkan: pakai area tengah
+        mask = np.zeros((h, w), dtype=bool)
+        mask[h // 4: 3 * h // 4, w // 4: 3 * w // 4] = True
+    px = arr[mask]
+    if len(px) < 30:
+        warna = px.mean(axis=0) if len(px) else arr.reshape(-1, 3).mean(axis=0)
+    else:
+        pusat, label = _kelompok(px, 3)
+        warna = np.median(px[label == int(np.bincount(label, minlength=3).argmax())], axis=0)
+    # Foto redup membuat putih/abu terlihat lebih gelap. Koreksi hanya untuk warna netral, bukan warna berwarna.
+    lab = _rgb_ke_lab(warna)[0]
+    lum_latar = float(np.median(pusat_latar @ np.array([0.299, 0.587, 0.114], dtype=np.float32)))
+    if np.hypot(lab[1], lab[2]) < 12 and lum_latar < 100:
+        warna = np.clip(warna * min(1.5, 100.0 / max(lum_latar, 1.0)), 0, 255)
+    return warna
+
+
 def detect_dominant_color_from_image(image: Image.Image) -> tuple[str, np.ndarray]:
-    """Mendeteksi warna dominan pakaian dari gambar serta menghasilkan deskriptor warna ter-normalisasi."""
-    rgb_img = image.convert("RGB").resize((64, 64))
-    arr = np.asarray(rgb_img, dtype=np.float32)
-    # Fokus ke bagian tengah gambar (mengurangi dominasi background tepi)
-    center = arr[12:52, 12:52].reshape(-1, 3)
-    mean_rgb = center.mean(axis=0)
+    """Mendeteksi warna pakaian: baju dipisahkan dari latar (dipelajari dari tepi foto), kelompok warna terbesar dicocokkan ke palet di ruang warna Lab."""
+    warna = _warna_pakaian_rgb(image)
+    lab = _rgb_ke_lab(warna)[0]
+    nama = list(_COLOR_PALETTE_RGB)
+    lab_palet = _rgb_ke_lab(np.array([_COLOR_PALETTE_RGB[n] for n in nama]))
+    best_color = nama[int(np.argmin(np.linalg.norm(lab_palet - lab, axis=1)))]
 
-    best_color = "Putih"
-    best_dist = float("inf")
-    for name, ref_rgb in _COLOR_PALETTE_RGB.items():
-        dist = float(np.linalg.norm(mean_rgb - np.array(ref_rgb, dtype=np.float32)))
-        if dist < best_dist:
-            best_dist = dist
-            best_color = name
-
-    # Histogram warna 8x8x8 ringan (512-d) atau 4x4x4 (64-d) ter-normalisasi untuk visual matching fallback
+    # Histogram warna 4x4x4 (64-d) ter-normalisasi untuk visual matching fallback (tidak berubah)
+    arr = np.asarray(image.convert("RGB").resize((64, 64)), dtype=np.float32)
     q = (arr.reshape(-1, 3) // 64).astype(np.int32)
     bins = q[:, 0] * 16 + q[:, 1] * 4 + q[:, 2]
     hist = np.bincount(bins, minlength=64).astype(np.float32)
