@@ -19,7 +19,7 @@ logger = logging.getLogger("royalstore-ai")
 AI_SERVICE_ROOT = Path(__file__).resolve().parents[2]
 # Kamus data tim (tabel categories). Model boleh memakai subset: saat ini 6 kelas, tanpa Jaket.
 KATEGORI_RESMI = ("Blouse", "Cardigan", "Kemeja", "Dress", "Jaket", "Rok", "Celana")
-MODEL_VERSION = "mobilenetv3small-ensemble3-v1"
+MODEL_VERSION = "mobilenetv3small-ensemble3-v2"
 
 _MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 _STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
