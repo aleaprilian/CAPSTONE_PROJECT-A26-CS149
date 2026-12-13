@@ -191,7 +191,7 @@ File model: `models/cv/clothing_cv.onnx` dan `models/cv/labels.json`. Dibuat di 
 | Sumber | Isi | Catatan |
 | :--- | :--- | :--- |
 | [`ashraq/fashion-product-images-small`](https://huggingface.co/datasets/ashraq/fashion-product-images-small) (data **publik**, bukan milik toko) | 150 Blouse, 90 Cardigan, 150 Kemeja, 150 Dress, 128 Rok, 150 Celana | Dipilih dari `articleType`, nama produk, dan gender; pemetaan ke 6 kelas adalah keputusan tim. Lisensi tidak dinyatakan jelas di kartu dataset |
-| Foto asli Royal Thrift Store (dipotret tim) | Blouse 44, Cardigan 40, Kemeja 40, Dress 42, Rok 40, Celana 50 (total 256) | Dipakai untuk latih, validasi, dan **uji nyata** |
+| Foto produk preloved Instagram (Royal Thrift Store) | Blouse 44, Cardigan 40, Kemeja 40, Dress 42, Rok 40, Celana 50 (total 256) | Dipakai untuk latih, validasi, dan **uji nyata** |
 
 - Kelas **Cardigan** hanya punya 9 foto publik yang bernama cardigan/shrug; sisanya (81) pengisi dari "sweater perempuan". Foto pengisi diperiksa satu per satu dan 5 yang jelas bukan cardigan dibuang. Label Cardigan publik tetap kurang bersih dan tercatat sebagai keterbatasan.
 - Dataset tidak memuat harga atau keuntungan.

@@ -105,7 +105,7 @@ CAPSTONE_PROJECT-A26-CS149/
 
 Penanggung jawab: Nasywa Razhan Deethia (AE). Model **MobileNetV3Small** (transfer learning, PyTorch) diekspor ke **ONNX** dan dijalankan dengan `onnxruntime` di CPU. Versi saat ini: `mobilenetv3small-ensemble3-v3` (ensemble 3 seed, 18,3 MB, sekitar 36 ms per gambar). Kelas: Blouse, Cardigan, Kemeja, Dress, Rok, Celana (Jaket belum dikenali). Detail lengkap (data, perbandingan konfigurasi, ambang, keterbatasan) ada di [`ai-service/README.md`](ai-service/README.md#computer-vision-klasifikasi-kategori-pakaian-auto-fill).
 
-**Data:** foto **publik** [`ashraq/fashion-product-images-small`](https://huggingface.co/datasets/ashraq/fashion-product-images-small) (818 foto; data publik, bukan milik toko) ditambah **256 foto asli** Royal Thrift Store (Blouse 44, Cardigan 40, Kemeja 40, Dress 42, Rok 40, Celana 50). Tidak ada data harga atau keuntungan.
+**Data:** foto **publik** [`ashraq/fashion-product-images-small`](https://huggingface.co/datasets/ashraq/fashion-product-images-small) (818 foto; data publik, bukan milik toko) ditambah **256 foto asli** produk preloved Instagram Royal Thrift Store (Blouse 44, Cardigan 40, Kemeja 40, Dress 42, Rok 40, Celana 50). Tidak ada data harga atau keuntungan.
 
 **Evaluasi:** F1-score pada test set yang tidak dipakai melatih. Ada dua test set: 123 foto publik, dan **60 foto asli toko** (10 per kelas) sebagai ukuran yang paling mendekati pemakaian nyata.
 
