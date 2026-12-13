@@ -176,7 +176,7 @@ Endpoint `POST /api/v1/vision/classify-clothing` mengenali kategori pakaian dari
 
 | Hal | Isi |
 | :--- | :--- |
-| Kelas | 6 kelas: Blouse, Cardigan, Kemeja, Dress, Rok, Celana (subset kamus tabel `categories`). **Jaket belum dikenali model**; pemilik memilih manual |
+| Kelas | 6 kelas: Blouse, Cardigan, Kemeja, Dress, Rok, Celana (subset kamus tabel `categories`). |
 | Praproses | EXIF diputar, RGB, resize 224x224 BILINEAR, normalisasi ImageNet. Harus sama dengan saat training |
 | Keluaran | `ai_detected_category`, `ai_detected_color`, `confidence`, `needs_review`, `top3`, `source`, `model_version` |
 | `needs_review` | `true` bila `confidence` < `CV_CONFIDENCE_THRESHOLD`. Nilai bawaan kode `0.5`, **nilai yang kami pakai `0.7`** (lihat tabel ambang). Pemilik toko memeriksa dan memilih kategori sendiri |
@@ -191,7 +191,7 @@ File model: `models/cv/clothing_cv.onnx` dan `models/cv/labels.json`. Dibuat di 
 | Sumber | Isi | Catatan |
 | :--- | :--- | :--- |
 | [`ashraq/fashion-product-images-small`](https://huggingface.co/datasets/ashraq/fashion-product-images-small) (data **publik**, bukan milik toko) | 150 Blouse, 90 Cardigan, 150 Kemeja, 150 Dress, 128 Rok, 150 Celana | Dipilih dari `articleType`, nama produk, dan gender; pemetaan ke 6 kelas adalah keputusan tim. Lisensi tidak dinyatakan jelas di kartu dataset |
-| Foto produk preloved Instagram (Royal Thrift Store) | Blouse 44, Cardigan 40, Kemeja 40, Dress 42, Rok 40, Celana 50 (total 256) | Dipakai untuk latih, validasi, dan **uji nyata** |
+| Foto produk preloved Instagram | Blouse 44, Cardigan 40, Kemeja 40, Dress 42, Rok 40, Celana 50 (total 256) | Dipakai untuk latih, validasi, dan **uji nyata** |
 
 - Kelas **Cardigan** hanya punya 9 foto publik yang bernama cardigan/shrug; sisanya (81) pengisi dari "sweater perempuan". Foto pengisi diperiksa satu per satu dan 5 yang jelas bukan cardigan dibuang. Label Cardigan publik tetap kurang bersih dan tercatat sebagai keterbatasan.
 - Dataset tidak memuat harga atau keuntungan.
