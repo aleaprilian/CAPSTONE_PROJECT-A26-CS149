@@ -129,7 +129,7 @@ Penanggung jawab: Nasywa Razhan Deethia (AE). Model **MobileNetV3Small** (transf
 
 **Ambang `needs_review`:** dipakai `0.7`. Pada ambang ini 18% foto lolos otomatis dan 82% di antaranya benar; foto lainnya ditandai `needs_review` sehingga pemilik toko memilih dari daftar `top3`.
 
-**Catatan jujur:**
+**Catatan:**
 - Akurasi pada foto toko baru sekitar 52% (top-3 sekitar 83%), jadi fitur ini berfungsi sebagai **saran** yang selalu bisa diubah pemilik, bukan keputusan otomatis.
 - Model akhir dilatih ulang dengan seluruh foto asli sehingga tidak ada data uji murni untuk model akhir; angka di atas adalah angka ensemble sebelum dilatih ulang. Satu foto uji nyata bernilai sekitar 1,7 poin.
 - Kelemahan yang diketahui: Cardigan, Rok, dan Dress sering salah; blouse berkerut atau berpita belum dikenali.
