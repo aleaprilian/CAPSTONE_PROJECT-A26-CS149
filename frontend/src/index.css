@@ -132,3 +132,11 @@ body {
 .dark .text-\[\#0F172A\] { color: #f1f5f9; }
 
 .dark .text-\[\#2563EB\] { color: #60a5fa; }
+
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-100:hover,
+.dark .hover\:bg-white:hover { background-color: #1b2640; }
+.dark .focus\:bg-white:focus,
+.dark .disabled\:bg-white:disabled { background-color: #111a2c; }
+.dark .bg-violet-50 { background-color: rgb(139 92 246 / 0.12); }
+.dark .bg-purple-50 { background-color: rgb(147 51 234 / 0.14); }
