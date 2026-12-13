@@ -96,8 +96,45 @@ CAPSTONE_PROJECT-A26-CS149/
 | **Database (`database/`)** | ✅ Live | 8 tabel PostgreSQL di Supabase Cloud, view `v_products_with_status`, trigger sinkronisasi notifikasi dinamis, RPC atomik anti-minus `record_stock_sale` & `record_stock_in`, 6 kategori resmi. |
 | **Backend (`backend/`)** | ✅ 7/7 + 11/11 Live PASS | Seluruh endpoint `/api/v1/*` lengkap (Auth JWT, CRUD Produk, Mutasi Stok Atomik, Notifikasi, Analitik Non-Finansial, Restock dengan *Weekly DB Cache* + *Rule-Based Fallback*, CV Auto-Fill, Chat RAG), Swagger UI (`/api/docs`), & Postman Collection. |
 | **Frontend (`frontend/`)** | ✅ Build PASS | Area Publik + Katalog + ChatWidget AI + seluruh 7 halaman Admin (**Beranda, Produk + CV AI Scanner, Transaksi, Analitik Penjualan, Rekomendasi Restock, Pengaturan, Profil**) terhubung ke REST API (`VITE_USE_MOCK=false`). |
-| **AI Service (`ai-service/`)** | ✅ Live + ONNX | FastAPI + Pydantic v2: Model CV ONNX 6 kategori (`mobilenetv3small-ensemble3-v1`), Multimodal RAG, Intent Bahasa Indonesia + slang, Smart Restock Narrative (Gemini + Fallback), Guardrails 10+ pertanyaan non-konteks, & Telegram Webhook (`@royalthrift_store_bot`). |
+| **AI Service (`ai-service/`)** | ✅ Live + ONNX | FastAPI + Pydantic v2: Model CV ONNX 6 kategori (`mobilenetv3small-ensemble3-v3`; macro-F1 foto toko 0.51, top-3 0.83, lihat bagian Metrik di bawah), Multimodal RAG, Intent Bahasa Indonesia + slang, Smart Restock Narrative (Gemini + Fallback), Guardrails 10+ pertanyaan non-konteks, & Telegram Webhook (`@royalthrift_store_bot`). |
 | **Data Science (`data-science/`)** | ✅ Tervalidasi | Dataset sintetis & split train/val/test 6 kategori bebas harga, benchmark multi-model forecasting (MAE `1.12`, RMSE `1.63`), & seed `restock_forecasts_seed.csv`. |
+
+---
+
+## Metrik & Evaluasi Model CV Auto-Fill (Klasifikasi Kategori Pakaian)
+
+Penanggung jawab: Nasywa Razhan Deethia (AE). Model **MobileNetV3Small** (transfer learning, PyTorch) diekspor ke **ONNX** dan dijalankan dengan `onnxruntime` di CPU. Versi saat ini: `mobilenetv3small-ensemble3-v3` (ensemble 3 seed, 18,3 MB, sekitar 36 ms per gambar). Kelas: Blouse, Cardigan, Kemeja, Dress, Rok, Celana (Jaket belum dikenali). Detail lengkap (data, perbandingan konfigurasi, ambang, keterbatasan) ada di [`ai-service/README.md`](ai-service/README.md#computer-vision-klasifikasi-kategori-pakaian-auto-fill).
+
+**Data:** foto **publik** [`ashraq/fashion-product-images-small`](https://huggingface.co/datasets/ashraq/fashion-product-images-small) (818 foto; data publik, bukan milik toko) ditambah **256 foto asli** produk preloved Instagram Royal Thrift Store (Blouse 44, Cardigan 40, Kemeja 40, Dress 42, Rok 40, Celana 50). Tidak ada data harga atau keuntungan.
+
+**Evaluasi:** F1-score pada test set yang tidak dipakai melatih. Ada dua test set: 123 foto publik, dan **60 foto asli toko** (10 per kelas) sebagai ukuran yang paling mendekati pemakaian nyata.
+
+| Test set | Macro-F1 | Akurasi | Akurasi top-3 |
+| :--- | :---: | :---: | :---: |
+| Foto publik (123 foto) | 0.811 | 0.813 | 0.976 |
+| **Foto asli toko (60 foto)** | **0.511** | **0.517** | **0.833** |
+
+**Per kelas pada foto asli toko (60 foto, ensemble):**
+
+| Kelas | Precision | Recall | F1 |
+| :--- | :---: | :---: | :---: |
+| Blouse | 0.375 | 0.600 | 0.462 |
+| Cardigan | 1.000 | 0.200 | 0.333 |
+| Kemeja | 0.385 | 0.500 | 0.435 |
+| Dress | 1.000 | 0.500 | 0.667 |
+| Rok | 1.000 | 0.400 | 0.571 |
+| Celana | 0.450 | 0.900 | 0.600 |
+
+**Perbandingan konfigurasi** (data dan pembagian sama; dipilih lewat macro-F1 validasi): A backbone dibekukan (macro-F1 tes publik 0.790, foto asli 0.501), **B fine-tune seluruh jaringan (0.843, 0.536, dipilih)**, C bertahap (0.760, 0.567). Model akhir adalah ensemble 3 seed dari konfigurasi B.
+
+**Ambang `needs_review`:** dipakai `0.7`. Pada ambang ini 18% foto lolos otomatis dan 82% di antaranya benar; foto lainnya ditandai `needs_review` sehingga pemilik toko memilih dari daftar `top3`.
+
+**Catatan:**
+- Akurasi pada foto toko baru sekitar 52% (top-3 sekitar 83%), jadi fitur ini berfungsi sebagai **saran** yang selalu bisa diubah pemilik, bukan keputusan otomatis.
+- Model akhir dilatih ulang dengan seluruh foto asli sehingga tidak ada data uji murni untuk model akhir; angka di atas adalah angka ensemble sebelum dilatih ulang. Satu foto uji nyata bernilai sekitar 1,7 poin.
+- Kelemahan yang diketahui: Cardigan, Rok, dan Dress sering salah; blouse berkerut atau berpita belum dikenali.
+- Warna produk (`ai_detected_color`) **bukan** keluaran model ini, melainkan deteksi warna dominan berbasis piksel (latar dibuang dulu, dicocokkan ke palet 18 warna).
+- Versi sebelumnya (v2) mencatat macro-F1 0.644 pada 30 foto uji; versi ini diuji pada 60 foto (lebih ketat), sehingga kedua angka tidak dapat dibandingkan langsung.
 
 ---
 
