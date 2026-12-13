@@ -38,27 +38,21 @@ function Kartu({ judul, deskripsi, children }) {
   );
 }
 
-// Gambar kecil tata letak aplikasi pada kartu tema.
 function PratinjauTema({ gelap }) {
-  const kotak = `rounded-md border ${gelap ? 'border-slate-700 bg-slate-800' : 'border-slate-200 bg-white'}`;
+  // Warna dikunci (hex) supaya pratinjau tetap benar-benar terang/gelap walau tema aktif berbeda.
+  const w = gelap
+    ? { luar: 'border-[#0f172a] bg-[#0f172a]', sisi: 'border-[#1e293b] bg-[#1e293b]', garis: 'bg-[#64748b]', kotak: 'border-[#334155] bg-[#1e293b]' }
+    : { luar: 'border-[#e2e8f0] bg-[#f8fafc]', sisi: 'border-[#e2e8f0] bg-[#ffffff]', garis: 'bg-[#cbd5e1]', kotak: 'border-[#e2e8f0] bg-[#ffffff]' };
+  const kotak = `rounded-md border ${w.kotak}`;
   return (
-    <div
-      aria-hidden="true"
-      className={`flex h-[120px] overflow-hidden rounded-lg border ${
-        gelap ? 'border-slate-900 bg-slate-900' : 'border-slate-200 bg-slate-50'
-      }`}
-    >
-      <div
-        className={`flex w-9 shrink-0 flex-col items-center gap-1.5 border-r pt-2.5 ${
-          gelap ? 'border-slate-800 bg-slate-800' : 'border-slate-200 bg-white'
-        }`}
-      >
+    <div aria-hidden="true" className={`flex h-[120px] overflow-hidden rounded-lg border ${w.luar}`}>
+      <div className={`flex w-9 shrink-0 flex-col items-center gap-1.5 border-r pt-2.5 ${w.sisi}`}>
         <span className="h-1.5 w-5 rounded-full bg-blue-600" />
-        <span className={`h-1.5 w-5 rounded-full ${gelap ? 'bg-slate-500' : 'bg-slate-300'}`} />
-        <span className={`h-1.5 w-5 rounded-full ${gelap ? 'bg-slate-500' : 'bg-slate-300'}`} />
+        <span className={`h-1.5 w-5 rounded-full ${w.garis}`} />
+        <span className={`h-1.5 w-5 rounded-full ${w.garis}`} />
       </div>
       <div className="min-w-0 flex-1 p-2">
-        <span className={`block h-1.5 w-2/5 rounded-full ${gelap ? 'bg-slate-500' : 'bg-slate-300'}`} />
+        <span className={`block h-1.5 w-2/5 rounded-full ${w.garis}`} />
         <div className="mt-2 grid grid-cols-2 gap-2">
           <span className={`h-8 ${kotak}`} />
           <span className={`h-8 ${kotak}`} />
@@ -231,9 +225,6 @@ export default function PengaturanPage() {
                   );
                 })}
               </div>
-              {draft.tema === 'gelap' && (
-                <p className="mt-2 text-xs text-amber-700">Tema Gelap belum tersedia. Pilihan Anda hanya disimpan.</p>
-              )}
             </fieldset>
           </div>
         </Kartu>
