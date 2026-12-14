@@ -206,9 +206,9 @@ export function validateCreateProductPayload(body) {
     warna: value.warna,
     ukuran: value.ukuran,
     stok_pcs: value.stok_pcs,
-    foto_url: value.foto_url ?? null,
-    ai_detected_category: value.ai_detected_category ?? null,
-    ai_detected_color: value.ai_detected_color ?? null,
+    foto_url: value.foto_url || null,
+    ai_detected_category: value.ai_detected_category || null,
+    ai_detected_color: value.ai_detected_color || null,
   };
 }
 
@@ -233,6 +233,10 @@ export function validateUpdateProductPayload(body) {
   if (error) {
     throw mapJoiError(error);
   }
+
+  if (value.foto_url === '') value.foto_url = null;
+  if (value.ai_detected_category === '') value.ai_detected_category = null;
+  if (value.ai_detected_color === '') value.ai_detected_color = null;
 
   return value;
 }

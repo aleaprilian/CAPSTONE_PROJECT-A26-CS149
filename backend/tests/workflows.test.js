@@ -66,6 +66,23 @@ test('Auth, Profil, dan Pengaturan: login JWT, ubah batas stok menipis dinamis, 
     assert.equal(rok.status, 200);
     assert.equal(rok.body.data.status_stok, 'Menipis');
 
+    // 4b. Ubah tema gelap -> tersimpan sebagai 'dark' (patuh chk_store_settings_tema) & kembali ke terang -> 'light'
+    const darkRes = await reqJson(`${baseUrl}/api/v1/settings`, {
+      method: 'PUT',
+      body: JSON.stringify({ tema: 'gelap' }),
+    });
+    assert.equal(darkRes.status, 200);
+    assert.equal(darkRes.body.data.tema_kode, 'dark');
+    assert.equal(darkRes.body.data.tema, 'gelap');
+
+    const lightRes = await reqJson(`${baseUrl}/api/v1/settings`, {
+      method: 'PUT',
+      body: JSON.stringify({ tema: 'terang' }),
+    });
+    assert.equal(lightRes.status, 200);
+    assert.equal(lightRes.body.data.tema_kode, 'light');
+    assert.equal(lightRes.body.data.tema, 'terang');
+
     // 5. Ubah profil & kanal aktif
     const prof = await reqJson(`${baseUrl}/api/v1/profile`, {
       method: 'PUT',
