@@ -41,7 +41,7 @@ class ClothingVisionService:
     ) -> None:
         self.model_path = model_path or os.environ.get("CV_MODEL_PATH", str(AI_SERVICE_ROOT / "models" / "cv" / "clothing_cv.onnx"))
         self.labels_path = labels_path or os.environ.get("CV_LABELS_PATH", str(AI_SERVICE_ROOT / "models" / "cv" / "labels.json"))
-        self.threshold = threshold if threshold is not None else float(os.environ.get("CV_CONFIDENCE_THRESHOLD", "0.7"))
+        self.threshold = threshold if threshold is not None else float(os.environ.get("CV_CONFIDENCE_THRESHOLD", "0.6"))
         self._session = None
         self._labels: list[str] = []
         self._tried = False

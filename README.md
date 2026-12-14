@@ -105,7 +105,7 @@ CAPSTONE_PROJECT-A26-CS149/
 
 Penanggung jawab: Nasywa Razhan Deethia (AE). Model **MobileNetV3Small** (transfer learning, PyTorch) diekspor ke **ONNX** dan dijalankan dengan `onnxruntime` di CPU. Versi saat ini: `mobilenetv3small-ensemble3-v4` (ensemble 3 seed, 18,3 MB, sekitar 36 ms per gambar). Kelas: Blouse, Cardigan, Kemeja, Dress, Rok, Celana. Detail lengkap (data, perbandingan konfigurasi, ambang, keterbatasan) ada di [`ai-service/README.md`](ai-service/README.md#computer-vision-klasifikasi-kategori-pakaian-auto-fill).
 
-**Data:** foto **publik** (bukan milik toko; dikumpulkan tim, 200 per kelas dipakai, total 1200; sumber dan lisensi per foto belum didokumentasikan lengkap) ditambah **256 foto asli** produk preloved Instagram Royal Thrift Store (Blouse 44, Cardigan 40, Kemeja 40, Dress 42, Rok 40, Celana 50). Tidak ada data harga atau keuntungan.
+**Data:** foto **publik** secondhand dari dataset Hugging Face [`wargoninnovation/clothingdatasetsecondhand`](https://huggingface.co/datasets/wargoninnovation/clothingdatasetsecondhand) (dikurasi tim menjadi paket `dataset_royalstore_v3.zip`, 200 per kelas dipakai, total 1.200 foto; bukan milik toko) ditambah **256 foto asli** (`real_store_photos.zip`) produk preloved Instagram Royal Thrift Store (Blouse 44, Cardigan 40, Kemeja 40, Dress 42, Rok 40, Celana 50). Tidak ada data harga atau keuntungan.
 
 **Evaluasi:** F1-score pada test set yang tidak dipakai melatih. Ada dua test set: 180 foto publik, dan **60 foto asli toko** (10 per kelas) sebagai ukuran yang paling mendekati pemakaian nyata.
 
@@ -129,7 +129,7 @@ Penanggung jawab: Nasywa Razhan Deethia (AE). Model **MobileNetV3Small** (transf
 
 **Perkembangan:** pada 60 foto uji nyata yang sama, macro-F1 naik dari 0.511 (v3) menjadi 0.727 (v4); top-3 dari 0.833 menjadi 0.917.
 
-**Ambang `needs_review`:** saat ini `0.7`. Pada ambang ini 17% foto lolos otomatis dan 90% di antaranya benar (sekitar 10 foto, jadi rapuh); pada `0.6`, 45% foto lolos otomatis dengan ketepatan 85%. Foto yang tidak lolos ditandai `needs_review` sehingga pemilik toko memilih dari daftar `top3`.
+**Ambang `needs_review`:** disepakati & dipakai **`0.6`** (diperbarui dari `0.7`). Pada ambang `0.6`, **45% foto lolos otomatis dengan ketepatan 85%** (dibanding `0.7` yang hanya meloloskan 17% / ~10 foto dengan 90% benar). Foto di bawah `0.6` ditandai `needs_review` sehingga pemilik toko memilih dari daftar `top3`.
 
 **Catatan:**
 - Akurasi pada foto toko sekitar 72% (top-3 sekitar 92%), jadi fitur ini berfungsi sebagai **saran** yang selalu bisa diubah pemilik, bukan keputusan otomatis.

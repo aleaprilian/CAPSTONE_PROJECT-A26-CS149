@@ -206,7 +206,7 @@
 
 ### 6. Auto-Fill Computer Vision
 - `POST /api/v1/vision/classify-clothing` (`multipart/form-data`, field `image`) dan alias `POST /api/v1/ai/classify` (field `foto`)
-- Mengembalikan `ai_detected_category`, `ai_detected_color`, `confidence`, `needs_review` (true bila confidence < `0.7` atau model belum terpasang), `top3`, `source` (`model` / `heuristic`), dan `model_version`.
+- Mengembalikan `ai_detected_category`, `ai_detected_color`, `confidence`, `needs_review` (true bila confidence < `0.6` atau model belum terpasang), `top3`, `source` (`model` / `heuristic`), dan `model_version`.
 - Contoh `data`:
 ```json
 {

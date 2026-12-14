@@ -23,7 +23,7 @@ const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
 //   - kategori + skor: disimulasikan dari kata kunci pada nama file (lihat simulasiKlasifikasi).
 
 /** Skor minimal agar hasil pindai dianggap yakin. Di bawah ini hasil berstatus "Perlu Review". */
-export const AMBANG_YAKIN = 0.7;
+export const AMBANG_YAKIN = 0.6;
 const JUMLAH_TOP = 3;
 
 const PALET = [

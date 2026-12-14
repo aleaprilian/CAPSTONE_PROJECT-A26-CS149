@@ -179,7 +179,7 @@ Endpoint `POST /api/v1/vision/classify-clothing` mengenali kategori pakaian dari
 | Kelas | 6 kelas: Blouse, Cardigan, Kemeja, Dress, Rok, Celana (subset kamus tabel `categories`). |
 | Praproses | EXIF diputar, RGB, resize 224x224 BILINEAR, normalisasi ImageNet. Harus sama dengan saat training |
 | Keluaran | `ai_detected_category`, `ai_detected_color`, `confidence`, `needs_review`, `top3`, `source`, `model_version` |
-| `needs_review` | `true` bila `confidence` < `CV_CONFIDENCE_THRESHOLD`. Nilai bawaan kode `0.5`, **nilai yang kami pakai `0.7`** (lihat tabel ambang). Pemilik toko memeriksa dan memilih kategori sendiri |
+| `needs_review` | `true` bila `confidence` < `CV_CONFIDENCE_THRESHOLD`. **Nilai bawaan & yang dipakai tim saat ini `0.6`** (lihat tabel ambang). Pemilik toko memeriksa dan memilih kategori sendiri dari daftar `top3` |
 | Warna | Bukan hasil model CV: baju dipisahkan dari latar (warna latar dipelajari dari tepi foto), kelompok warna terbesar dicocokkan ke palet 18 warna di ruang warna Lab (`detect_dominant_color_from_image`). Foto redup dikoreksi untuk warna netral. Bisa meleset pada baju bermotif ramai atau latar yang mirip warna baju |
 | Cadangan | Jika `models/cv/clothing_cv.onnx` atau `labels.json` tidak ada, dipakai heuristik lama (`source: "heuristic"`, `needs_review: true`) sehingga layanan tetap berjalan |
 | Model akhir | Ensemble 3 model (seed berbeda), `model_version = mobilenetv3small-ensemble3-v4`, 18,3 MB, sekitar 31 ms per gambar di CPU |
@@ -190,8 +190,8 @@ File model: `models/cv/clothing_cv.onnx` dan `models/cv/labels.json`. Dibuat di 
 
 | Sumber | Isi | Catatan |
 | :--- | :--- | :--- |
-| Foto **publik** (bukan milik toko), dikumpulkan tim dan disimpan di Google Drive (`dataset_royalstore_v3`) | 400 foto tersedia per kelas; **200 per kelas dipakai** (1200 foto, dipilih acak dengan seed tetap, tanpa duplikat persis) | Sumber dan lisensi per foto **belum didokumentasikan lengkap** (dicatat sebagai keterbatasan) |
-| Foto produk preloved Instagram | Blouse 44, Cardigan 40, Kemeja 40, Dress 42, Rok 40, Celana 50 (total 256) | Dipakai untuk latih, validasi, dan **uji nyata** |
+| Foto **publik** secondhand dari Hugging Face [`wargoninnovation/clothingdatasetsecondhand`](https://huggingface.co/datasets/wargoninnovation/clothingdatasetsecondhand) (dikurasi tim dalam `dataset_royalstore_v3.zip` di Google Drive) | 400 foto tersedia per kelas; **200 per kelas dipakai** (1.200 foto, dipilih acak dengan seed tetap, tanpa duplikat persis) | Data publik (bukan milik toko); foto tampak depan dengan latar netral flat-lay |
+| Foto produk preloved Instagram (`real_store_photos.zip`) | Blouse 44, Cardigan 40, Kemeja 40, Dress 42, Rok 40, Celana 50 (total 256) | Dipakai untuk latih, validasi, dan **uji nyata** |
 
 - Pemetaan foto publik ke 6 kelas mengikuti nama folder kelas di Drive; kebersihan labelnya belum diaudit satu per satu dan menjadi keterbatasan.
 - Dataset tidak memuat harga atau keuntungan.
@@ -251,22 +251,22 @@ Tiga konfigurasi dilatih dengan data dan pembagian yang sama, lalu dipilih lewat
 | Ambang | Foto lolos otomatis | Benar di antara yang lolos |
 | :---: | :---: | :---: |
 | 0.5 | 65% | 85% |
-| 0.6 | 45% | 85% |
-| **0.7 (dipakai tim saat ini)** | 17% | 90% |
+| **0.6 (dipakai tim saat ini)** | 45% | 85% |
+| 0.7 *(sebelumnya)* | 17% | 90% |
 | 0.8 | 12% | 100% |
 
-Pada ambang 0.7 hanya sekitar 10 foto yang lolos otomatis, sehingga persentase benarnya rapuh. Ambang 0.6 memberi lebih banyak foto lolos otomatis dengan ketepatan yang sama pada data ini; mengubahnya cukup lewat `CV_CONFIDENCE_THRESHOLD` dan perlu disepakati tim. Foto yang tidak lolos ditandai `needs_review` supaya pemilik toko memilih dari `top3`.
+Pada ambang `0.7` hanya sekitar 10 foto yang lolos otomatis, sehingga persentase benarnya rapuh. Tim menyepakati penurunan ambang ke **`0.6`** (`CV_CONFIDENCE_THRESHOLD=0.6` di AI Service & `AMBANG_YAKIN=0.6` di Frontend) karena meloloskan jauh lebih banyak foto otomatis (**45%**) dengan ketepatan tetap tinggi (**85%**). Foto di bawah `0.6` ditandai `needs_review` supaya pemilik toko memilih dari `top3`.
 
 ### G. Keterbatasan dan rencana lanjutan
 
 - Foto asli per kelas 40-50 dan uji nyata hanya 60 foto; akurasi pada foto toko sekitar 72% (top-3 sekitar 92%).
-- Sumber dan lisensi foto publik belum didokumentasikan lengkap, dan label publik belum diaudit satu per satu.
-- Hanya backbone MobileNetV3Small yang dicoba (sesuai Project Plan). Backbone lain (misalnya EfficientNet-B0 atau fitur DINOv2) belum dibandingkan.
-- Rencana: menambah foto asli (terutama Cardigan dan Blouse), mencatat sumber foto publik, lalu melatih ulang dan memperbarui `model_version`.
+- Label foto publik dari `wargoninnovation/clothingdatasetsecondhand` (`dataset_royalstore_v3.zip`) belum diaudit manual satu per satu.
+- Hanya backbone MobileNetV3Small yang dicoba pada jalur produksi ini (sesuai Project Plan). Backbone lain (misalnya EfficientNet-B0 atau ConvNeXt-Nano) menjadi opsi perbandingan/pengembangan lanjutan.
+- Rencana: menambah foto asli (terutama Cardigan dan Blouse), lalu melatih ulang dan memperbarui `model_version`.
 
 ### H. Pengujian
 
-`pytest tests/test_vision_service.py -q` (6 tes, memakai sesi ONNX tiruan, tanpa file model). Hasil lengkap dan angka lain ada di dokumen metrik.
+`pytest tests/test_vision_service.py tests/test_color_detection.py -q` (6 tes vision + 10 tes deteksi warna). Hasil lengkap dan angka lain ada di dokumen metrik.
 
 ---
 
