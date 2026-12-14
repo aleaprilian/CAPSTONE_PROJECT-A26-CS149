@@ -243,7 +243,7 @@ export function createAiBridgeService({
             const needsReview =
               typeof raw?.needs_review === 'boolean'
                 ? raw.needs_review
-                : Boolean(raw?.low_confidence_fallback) || conf < 0.7 || !matchedCat;
+                : Boolean(raw?.low_confidence_fallback) || conf < 0.6 || !matchedCat;
 
             return {
               kategori: needsReview ? null : matchedCat?.nama_kategori ?? null,

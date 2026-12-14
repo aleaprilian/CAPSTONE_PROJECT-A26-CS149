@@ -1,29 +1,47 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Award, BarChart3, Layers, Package, RefreshCw, TrendingUp } from 'lucide-react';
+import { Award, BarChart3, Filter, Layers, Package, RefreshCw, RotateCcw, TrendingUp } from 'lucide-react';
 import StatusBadge from '../../components/admin/StatusBadge.jsx';
 import TrenPenjualanChart from '../../components/admin/TrenPenjualanChart.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
+import { KATEGORI_MASTER, UKURAN_OPSI } from '../../constants/produk.js';
 import * as analyticsService from '../../services/analyticsService.js';
 
 const WARNA_KANAL = ['bg-blue-600', 'bg-emerald-500', 'bg-violet-500', 'bg-amber-500'];
+const KANAL_OPSI = ['Toko Offline', 'WhatsApp', 'Instagram'];
 
 export default function AnalitikPenjualanPage() {
   const [data, setData] = useState(null);
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState('');
+  const [filterKategori, setFilterKategori] = useState('Semua');
+  const [filterKanal, setFilterKanal] = useState('Semua');
+  const [filterUkuran, setFilterUkuran] = useState('Semua');
+
+  const adaFilterAktif =
+    filterKategori !== 'Semua' || filterKanal !== 'Semua' || filterUkuran !== 'Semua';
 
   const muat = useCallback(async () => {
     setMemuat(true);
     setGalat('');
     try {
-      const hasil = await analyticsService.getAnalyticsSummary();
+      const hasil = await analyticsService.getAnalyticsSummary({
+        kategori: filterKategori,
+        kanal: filterKanal,
+        ukuran: filterUkuran,
+      });
       setData(hasil);
     } catch (err) {
       setGalat(err.message);
     } finally {
       setMemuat(false);
     }
-  }, []);
+  }, [filterKategori, filterKanal, filterUkuran]);
+
+  const resetFilter = () => {
+    setFilterKategori('Semua');
+    setFilterKanal('Semua');
+    setFilterUkuran('Semua');
+  };
 
   useEffect(() => {
     muat();
@@ -53,6 +71,67 @@ export default function AnalitikPenjualanPage() {
           <RefreshCw size={15} className={memuat ? 'animate-spin' : ''} />
           Muat Ulang
         </button>
+      </div>
+
+      {/* Bar Filter Interaktif Analitik */}
+      <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <Filter size={14} className="text-blue-600" />
+          Filter Data
+        </div>
+
+        <select
+          aria-label="Filter kategori analitik"
+          value={filterKategori}
+          onChange={(e) => setFilterKategori(e.target.value)}
+          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+        >
+          <option value="Semua">Kategori: Semua (6 Kategori)</option>
+          {KATEGORI_MASTER.map((k) => (
+            <option key={k.id} value={k.nama_kategori}>
+              Kategori: {k.nama_kategori}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Filter kanal penjualan analitik"
+          value={filterKanal}
+          onChange={(e) => setFilterKanal(e.target.value)}
+          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+        >
+          <option value="Semua">Kanal: Semua Kanal</option>
+          {KANAL_OPSI.map((kanal) => (
+            <option key={kanal} value={kanal}>
+              Kanal: {kanal}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Filter ukuran pakaian analitik"
+          value={filterUkuran}
+          onChange={(e) => setFilterUkuran(e.target.value)}
+          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+        >
+          <option value="Semua">Ukuran: Semua Ukuran</option>
+          {UKURAN_OPSI.map((uk) => (
+            <option key={uk} value={uk}>
+              Ukuran: {uk}
+            </option>
+          ))}
+        </select>
+
+        {adaFilterAktif && (
+          <button
+            type="button"
+            onClick={resetFilter}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+          >
+            <RotateCcw size={13} />
+            Reset Filter
+          </button>
+        )}
       </div>
 
       {memuat && (
@@ -265,21 +344,29 @@ export default function AnalitikPenjualanPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(data.ranking_produk ?? []).map((p, idx) => (
-                    <tr key={p.product_id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/60">
-                      <td className="px-4 py-3 text-xs font-bold text-slate-400">{idx + 1}</td>
-                      <td className="px-4 py-3 font-bold text-slate-900">{p.nama_produk}</td>
-                      <td className="px-4 py-3 text-slate-700">{p.nama_kategori}</td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {p.warna} • {p.ukuran}
-                      </td>
-                      <td className="px-4 py-3 font-bold text-blue-600">{p.unit_terjual} pcs</td>
-                      <td className="px-4 py-3 font-semibold text-slate-900">{p.stok_pcs} pcs</td>
-                      <td className="px-4 py-3">
-                        <StatusBadge stok={p.stok_pcs} />
+                  {(data.ranking_produk ?? []).length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-500">
+                        Tidak ada produk yang cocok dengan kombinasi filter analitik saat ini.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    (data.ranking_produk ?? []).map((p, idx) => (
+                      <tr key={p.product_id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/60">
+                        <td className="px-4 py-3 text-xs font-bold text-slate-400">{idx + 1}</td>
+                        <td className="px-4 py-3 font-bold text-slate-900">{p.nama_produk}</td>
+                        <td className="px-4 py-3 text-slate-700">{p.nama_kategori}</td>
+                        <td className="px-4 py-3 text-slate-600">
+                          {p.warna} • {p.ukuran}
+                        </td>
+                        <td className="px-4 py-3 font-bold text-blue-600">{p.unit_terjual} pcs</td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">{p.stok_pcs} pcs</td>
+                        <td className="px-4 py-3">
+                          <StatusBadge stok={p.stok_pcs} />
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

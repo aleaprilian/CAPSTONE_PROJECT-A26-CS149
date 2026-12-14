@@ -19,7 +19,7 @@ logger = logging.getLogger("royalstore-ai")
 AI_SERVICE_ROOT = Path(__file__).resolve().parents[2]
 # Kamus resmi 6 kategori aktif RoyalStore (tabel categories, tanpa Jaket).
 KATEGORI_RESMI = ("Blouse", "Cardigan", "Kemeja", "Dress", "Rok", "Celana")
-MODEL_VERSION = "mobilenetv3small-ensemble3-v3"
+MODEL_VERSION = "mobilenetv3small-ensemble3-v4"
 
 _MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 _STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
@@ -41,7 +41,7 @@ class ClothingVisionService:
     ) -> None:
         self.model_path = model_path or os.environ.get("CV_MODEL_PATH", str(AI_SERVICE_ROOT / "models" / "cv" / "clothing_cv.onnx"))
         self.labels_path = labels_path or os.environ.get("CV_LABELS_PATH", str(AI_SERVICE_ROOT / "models" / "cv" / "labels.json"))
-        self.threshold = threshold if threshold is not None else float(os.environ.get("CV_CONFIDENCE_THRESHOLD", "0.7"))
+        self.threshold = threshold if threshold is not None else float(os.environ.get("CV_CONFIDENCE_THRESHOLD", "0.6"))
         self._session = None
         self._labels: list[str] = []
         self._tried = False

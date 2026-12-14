@@ -8,14 +8,25 @@ const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
 const buka = (res) => res.data?.data ?? res.data;
 
-function hitungAnalitikMock() {
-  const produk = bacaProduk();
-  const mutasi = bacaMutasiMock();
+function hitungAnalitikMock(filters = {}) {
+  const filterKat = filters.kategori && filters.kategori !== 'Semua' ? filters.kategori.toLowerCase() : null;
+  const filterKanal = filters.kanal && filters.kanal !== 'Semua' ? filters.kanal.toLowerCase() : null;
+  const filterUkuran = filters.ukuran && filters.ukuran !== 'Semua' ? filters.ukuran.toLowerCase() : null;
+
+  const produk = bacaProduk().filter((p) => {
+    if (filterKat && String(p.nama_kategori || '').toLowerCase() !== filterKat) return false;
+    if (filterUkuran && String(p.ukuran || '').toLowerCase() !== filterUkuran) return false;
+    return true;
+  });
+  const allowedIds = new Set(produk.map((p) => p.id));
+  const mutasi = bacaMutasiMock().filter((m) => allowedIds.has(m.product_id));
   const batas = getBatasMenipis();
   const sekarang = Date.now();
   const hariMs = 86400000;
 
-  const keluar = mutasi.filter((m) => m.jenis === 'KELUAR');
+  const keluar = mutasi.filter(
+    (m) => m.jenis === 'KELUAR' && (!filterKanal || String(m.kanal || '').toLowerCase() === filterKanal),
+  );
   const terjual7 = keluar
     .filter((m) => sekarang - new Date(m.waktu_transaksi).getTime() <= 7 * hariMs)
     .reduce((acc, m) => acc + m.jumlah, 0);
@@ -114,13 +125,17 @@ function hitungAnalitikMock() {
   };
 }
 
-export async function getAnalyticsSummary() {
+export async function getAnalyticsSummary(filters = {}) {
   try {
     if (PAKAI_MOCK) {
       await tunggu(240);
-      return hitungAnalitikMock();
+      return hitungAnalitikMock(filters);
     }
-    return buka(await api.get('/analytics/summary'));
+    const params = {};
+    if (filters.kategori && filters.kategori !== 'Semua') params.kategori = filters.kategori;
+    if (filters.kanal && filters.kanal !== 'Semua') params.kanal = filters.kanal;
+    if (filters.ukuran && filters.ukuran !== 'Semua') params.ukuran = filters.ukuran;
+    return buka(await api.get('/analytics/summary', { params }));
   } catch (error) {
     throw normalisasiGalat(error, 'Ringkasan analitik penjualan gagal dimuat.');
   }
