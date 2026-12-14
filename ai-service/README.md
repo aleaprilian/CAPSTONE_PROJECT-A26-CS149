@@ -182,7 +182,7 @@ Endpoint `POST /api/v1/vision/classify-clothing` mengenali kategori pakaian dari
 | `needs_review` | `true` bila `confidence` < `CV_CONFIDENCE_THRESHOLD`. Nilai bawaan kode `0.5`, **nilai yang kami pakai `0.7`** (lihat tabel ambang). Pemilik toko memeriksa dan memilih kategori sendiri |
 | Warna | Bukan hasil model CV: baju dipisahkan dari latar (warna latar dipelajari dari tepi foto), kelompok warna terbesar dicocokkan ke palet 18 warna di ruang warna Lab (`detect_dominant_color_from_image`). Foto redup dikoreksi untuk warna netral. Bisa meleset pada baju bermotif ramai atau latar yang mirip warna baju |
 | Cadangan | Jika `models/cv/clothing_cv.onnx` atau `labels.json` tidak ada, dipakai heuristik lama (`source: "heuristic"`, `needs_review: true`) sehingga layanan tetap berjalan |
-| Model akhir | Ensemble 3 model (seed berbeda), `model_version = mobilenetv3small-ensemble3-v3`, 18,3 MB, sekitar 36 ms per gambar di CPU |
+| Model akhir | Ensemble 3 model (seed berbeda), `model_version = mobilenetv3small-ensemble3-v4`, 18,3 MB, sekitar 31 ms per gambar di CPU |
 
 File model: `models/cv/clothing_cv.onnx` dan `models/cv/labels.json`. Dibuat di Colab dengan notebook training dan `scripts/export_cv_colab.py`. Variabel opsional: `CV_MODEL_PATH`, `CV_LABELS_PATH`, `CV_CONFIDENCE_THRESHOLD`.
 
@@ -190,30 +190,30 @@ File model: `models/cv/clothing_cv.onnx` dan `models/cv/labels.json`. Dibuat di 
 
 | Sumber | Isi | Catatan |
 | :--- | :--- | :--- |
-| [`ashraq/fashion-product-images-small`](https://huggingface.co/datasets/ashraq/fashion-product-images-small) (data **publik**, bukan milik toko) | 150 Blouse, 90 Cardigan, 150 Kemeja, 150 Dress, 128 Rok, 150 Celana | Dipilih dari `articleType`, nama produk, dan gender; pemetaan ke 6 kelas adalah keputusan tim. Lisensi tidak dinyatakan jelas di kartu dataset |
+| Foto **publik** (bukan milik toko), dikumpulkan tim dan disimpan di Google Drive (`dataset_royalstore_v3`) | 400 foto tersedia per kelas; **200 per kelas dipakai** (1200 foto, dipilih acak dengan seed tetap, tanpa duplikat persis) | Sumber dan lisensi per foto **belum didokumentasikan lengkap** (dicatat sebagai keterbatasan) |
 | Foto produk preloved Instagram | Blouse 44, Cardigan 40, Kemeja 40, Dress 42, Rok 40, Celana 50 (total 256) | Dipakai untuk latih, validasi, dan **uji nyata** |
 
-- Kelas **Cardigan** hanya punya 9 foto publik yang bernama cardigan/shrug; sisanya (81) pengisi dari "sweater perempuan". Foto pengisi diperiksa satu per satu dan 5 yang jelas bukan cardigan dibuang. Label Cardigan publik tetap kurang bersih dan tercatat sebagai keterbatasan.
+- Pemetaan foto publik ke 6 kelas mengikuti nama folder kelas di Drive; kebersihan labelnya belum diaudit satu per satu dan menjadi keterbatasan.
 - Dataset tidak memuat harga atau keuntungan.
 
 ### C. Preprocessing dan keseimbangan kelas
 
-- Praproses gambar sama persis di training dan server (EXIF, RGB, 224x224, normalisasi ImageNet). Kesamaan ini diuji: selisih keluaran ONNX terhadap praproses server `2e-5`, dan **40 dari 40 prediksi sama**.
-- Foto publik dibagi **70/15/15** (latih/validasi/tes) per kelas, sehingga tiap kelas terwakili (1236 latih, 153 validasi, 123 tes). Jumlah publik per kelas berkisar 90-150 (rasio terbesar/terkecil sekitar 1,7x).
+- Praproses gambar sama persis di training dan server (EXIF, RGB, 224x224, normalisasi ImageNet). Kesamaan ini diuji: selisih keluaran ONNX terhadap praproses server `1e-5`, dan **40 dari 40 prediksi sama**.
+- Foto publik dibagi **70/15/15** (latih/validasi/tes) per kelas, sehingga tiap kelas terwakili (840 latih, 180 validasi, **180 tes**). Jumlah publik per kelas sama (200), sehingga kelas seimbang.
 - Loss memakai **bobot kelas** (`CrossEntropyLoss(weight=...)`) agar kelas yang lebih sedikit tidak diabaikan.
-- Foto asli toko dibagi menurut nomor file: **1-10 untuk uji nyata (60 foto, 10 per kelas)**, 11-15 untuk validasi, sisanya (166 foto) untuk latih. Karena jumlahnya sedikit, foto asli latih **diperbanyak 4x** agar tidak tenggelam oleh foto publik.
+- Foto asli toko dibagi menurut nomor file: **1-10 untuk uji nyata (60 foto, 10 per kelas)**, 11-15 untuk validasi (30 foto), sisanya (166 foto) untuk latih. Karena jumlahnya sedikit, foto asli latih **diperbanyak 4x** agar tidak tenggelam oleh foto publik.
 
 ### D. Perbandingan konfigurasi (Main Quest)
 
 Tiga konfigurasi dilatih dengan data dan pembagian yang sama, lalu dipilih lewat macro-F1 **validasi**:
 
-| Konfigurasi | Macro-F1 validasi | Macro-F1 tes publik | Macro-F1 tes nyata (60 foto) |
+| Konfigurasi | Macro-F1 validasi | Macro-F1 tes publik (180 foto) | Macro-F1 tes nyata (60 foto) |
 | :--- | :---: | :---: | :---: |
-| A: backbone dibekukan (hanya kepala) | 0.776 | 0.790 | 0.501 |
-| **B: seluruh jaringan di-fine-tune** | **0.790** | **0.843** | 0.536 |
-| C: bertahap (kepala dulu 3 epoch, lalu seluruh jaringan) | 0.790 | 0.760 | 0.567 |
+| A: backbone dibekukan (hanya kepala) | 0.597 | 0.642 | 0.593 |
+| **B: seluruh jaringan di-fine-tune** | **0.683** | 0.754 | **0.697** |
+| C: bertahap (kepala dulu 3 epoch, lalu seluruh jaringan) | 0.660 | **0.763** | 0.667 |
 
-**Alasan memilih B:** nilai validasi tertinggi (seri dengan C) dan tes publik tertinggi (tes publik 123 foto, lebih bisa dipercaya). Pada tes nyata ketiganya berdekatan (0,50-0,57); dengan 60 foto, satu foto bernilai sekitar 1,7 poin, sehingga selisih itu belum bermakna dan pemilihan tetap berdasarkan validasi. Pada data sebelumnya (v2) konfigurasi C yang terpilih; hasil bisa berbeda antar-data, jadi pemilihan diulang setiap melatih ulang.
+**Alasan memilih B:** nilai validasi tertinggi (validasi memuat foto asli toko, sehingga paling mendekati pemakaian nyata). Tes publik B dan C berdekatan (0.754 vs 0.763); tes nyata hanya dilaporkan dan tidak dipakai untuk memilih supaya angkanya tidak optimis. Konfigurasi yang terpilih bisa berbeda antar-data (v2: C, v3 dan v4: B), jadi pemilihan diulang setiap melatih ulang.
 
 ### E. Teknik peningkatan performa
 
@@ -222,47 +222,47 @@ Tiga konfigurasi dilatih dengan data dan pembagian yang sama, lalu dipilih lewat
 | Augmentasi (crop acak, flip horizontal, rotasi 10°, perubahan warna, perspektif, grayscale acak, random erasing) | Model tahan terhadap sudut, cahaya, dan warna foto |
 | Label smoothing 0.1 | Mengurangi keyakinan berlebihan pada label publik yang kurang bersih |
 | Foto asli diperbanyak 4x | Memberi bobot lebih pada foto toko |
-| Fine-tune seluruh jaringan (konfigurasi B) | Terbaik pada validasi dan tes publik di tabel D |
+| Fine-tune seluruh jaringan (konfigurasi B) | Terbaik pada validasi dan tes nyata di tabel D |
 | Ensemble 3 seed | Menstabilkan prediksi; keluaran ONNX adalah rata-rata probabilitas ketiga model |
 
-**Ensemble:** pada data ini ensemble **tidak lebih baik** daripada model tunggal B (macro-F1 tes publik 0.811 vs 0.843, tes nyata 0.511 vs 0.536). Selisihnya masih dalam rentang noise (satu foto uji nyata sekitar 1,7 poin), dan ensemble tetap dipakai karena prediksinya lebih stabil antar-seed; ini dicatat sebagai keputusan yang bisa ditinjau ulang. Model yang diekspor adalah ensemble yang **dilatih ulang dengan seluruh foto asli** (epoch tetap), sehingga **tidak ada data uji murni untuk model akhir**; angka di bawah adalah angka ensemble sebelum dilatih ulang.
+**Ensemble:** pada tes nyata, ensemble lebih baik daripada model tunggal B (macro-F1 0.727 vs 0.697); pada tes publik sedikit lebih rendah (0.745 vs 0.754) dan pada validasi 0.662 vs 0.683. Selisihnya kecil dan dalam rentang noise (satu foto uji nyata sekitar 1,7 poin); ensemble dipakai karena lebih stabil antar-seed dan lebih baik pada foto toko. Model yang diekspor adalah ensemble yang **dilatih ulang dengan seluruh foto asli** (epoch tetap), sehingga **tidak ada data uji murni untuk model akhir**; angka di bawah adalah angka ensemble sebelum dilatih ulang.
 
-**Perkembangan:** versi sebelumnya (v2) mencatat macro-F1 nyata 0.644 pada 30 foto uji. Versi ini diuji pada **60 foto** (termasuk foto yang dulu dipakai melatih), sehingga angkanya **tidak dapat dibandingkan langsung**: 0.511 adalah angka yang lebih ketat dan lebih bisa dipercaya.
+**Perkembangan pada 60 foto uji nyata yang sama (foto sama dengan v3):** macro-F1 ensemble naik dari **0.511** (v3) menjadi **0.727** (v4), akurasi dari 0.517 menjadi 0.717, dan top-3 dari 0.833 menjadi 0.917. Tes publik v4 memakai 180 foto dari data publik yang berbeda, sehingga angkanya **tidak dapat dibandingkan** dengan tes publik v3 (0.811).
 
 ### F. Hasil evaluasi (ensemble, tes yang tidak dipakai melatih)
 
-| Kelas | F1 tes publik (123 foto) | Precision tes nyata | Recall tes nyata | F1 tes nyata (60 foto) |
+| Kelas | F1 tes publik (180 foto) | Precision tes nyata | Recall tes nyata | F1 tes nyata (60 foto) |
 | :--- | :---: | :---: | :---: | :---: |
-| Blouse | 0.526 | 0.375 | 0.600 | 0.462 |
-| Cardigan | 0.815 | 1.000 | 0.200 | 0.333 |
-| Kemeja | 0.933 | 0.385 | 0.500 | 0.435 |
-| Dress | 0.717 | 1.000 | 0.500 | 0.667 |
-| Rok | 0.872 | 1.000 | 0.400 | 0.571 |
-| Celana | 1.000 | 0.450 | 0.900 | 0.600 |
-| **Akurasi / macro-F1** | **0.813 / 0.811** | | | **0.517 / 0.511** |
+| Blouse | 0.586 | 0.444 | 0.800 | 0.571 |
+| Cardigan | 0.667 | 1.000 | 0.500 | 0.667 |
+| Kemeja | 0.684 | 0.600 | 0.600 | 0.600 |
+| Dress | 0.690 | 1.000 | 0.800 | 0.889 |
+| Rok | 0.881 | 0.778 | 0.700 | 0.737 |
+| Celana | 0.966 | 0.900 | 0.900 | 0.900 |
+| **Akurasi / macro-F1** | **0.744 / 0.745** | | | **0.717 / 0.727** |
 
-- **Akurasi top-3:** 0.976 pada tes publik dan **0.833** pada tes nyata. Artinya pada foto toko, kategori yang benar muncul di tiga tebakan teratas pada sekitar 83% foto, sehingga daftar `top3` berguna bagi pemilik toko saat memilih manual.
-- **Cardigan** paling lemah di foto toko (recall 0.2; sering terbaca Kemeja, Blouse, atau Celana), disusul **Rok** (0.4) dan **Dress** (0.5; setengahnya terbaca Celana). **Celana** recall tinggi (0.9) tetapi presisi rendah (0.45) karena model cenderung menebak Celana.
-- Contoh kegagalan yang diketahui: blouse berkerut atau berpita (peplum) di latar gelap belum dikenali (Blouse tidak masuk top-3).
+- **Akurasi top-3:** 0.956 pada tes publik dan **0.917** pada tes nyata. Artinya pada foto toko, kategori yang benar muncul di tiga tebakan teratas pada sekitar 92% foto, sehingga daftar `top3` berguna bagi pemilik toko saat memilih manual.
+- **Blouse** presisinya rendah (0.444): banyak foto Cardigan, Kemeja, dan Rok terbaca Blouse. **Cardigan** recall-nya 0.5 (sering terbaca Blouse atau Kemeja). **Celana** dan **Dress** paling stabil.
+- Skor tes publik lebih rendah daripada versi sebelumnya karena data publik berbeda; penyebab pastinya (data lebih sulit atau label lebih berisik) belum diselidiki.
 - Satu foto uji nyata bernilai sekitar 1,7 poin, jadi skor per kelas (10 foto) mudah naik-turun.
 
 **Pemilihan ambang `needs_review`** (ensemble, 60 foto uji nyata):
 
 | Ambang | Foto lolos otomatis | Benar di antara yang lolos |
 | :---: | :---: | :---: |
-| 0.5 | 48% | 66% |
-| 0.6 | 35% | 81% |
-| **0.7 (dipakai)** | 18% | 82% |
-| 0.8 | 13% | 88% |
+| 0.5 | 65% | 85% |
+| 0.6 | 45% | 85% |
+| **0.7 (dipakai tim saat ini)** | 17% | 90% |
+| 0.8 | 12% | 100% |
 
-Artinya model belum boleh dipercaya penuh pada foto asli: sebagian besar foto akan ditandai `needs_review` supaya pemilik toko memeriksanya dan memilih dari `top3`.
+Pada ambang 0.7 hanya sekitar 10 foto yang lolos otomatis, sehingga persentase benarnya rapuh. Ambang 0.6 memberi lebih banyak foto lolos otomatis dengan ketepatan yang sama pada data ini; mengubahnya cukup lewat `CV_CONFIDENCE_THRESHOLD` dan perlu disepakati tim. Foto yang tidak lolos ditandai `needs_review` supaya pemilik toko memilih dari `top3`.
 
 ### G. Keterbatasan dan rencana lanjutan
 
-- Foto asli per kelas 40-50 dan uji nyata 60 foto; akurasi pada foto toko sekitar 52% (top-3 sekitar 83%).
-- Label Cardigan di data publik belum bersih.
-- Jaket belum dikenali (di luar 6 kelas); tim perlu menyepakati kamus kategori final.
-- Rencana: menambah foto asli (terutama Cardigan, Rok, Dress, dan Blouse berkerut/berpita), merapikan lagi data Cardigan publik, lalu melatih ulang dan memperbarui `model_version`.
+- Foto asli per kelas 40-50 dan uji nyata hanya 60 foto; akurasi pada foto toko sekitar 72% (top-3 sekitar 92%).
+- Sumber dan lisensi foto publik belum didokumentasikan lengkap, dan label publik belum diaudit satu per satu.
+- Hanya backbone MobileNetV3Small yang dicoba (sesuai Project Plan). Backbone lain (misalnya EfficientNet-B0 atau fitur DINOv2) belum dibandingkan.
+- Rencana: menambah foto asli (terutama Cardigan dan Blouse), mencatat sumber foto publik, lalu melatih ulang dan memperbarui `model_version`.
 
 ### H. Pengujian
 
