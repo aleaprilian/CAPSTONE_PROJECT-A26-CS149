@@ -92,12 +92,12 @@ Dijalankan via [`scripts/test_guardrails.py`](./scripts/test_guardrails.py) ([`a
 
 - **Intent Classifier (Fine-Tuned Production):** [`indolem/indobertweet-base-uncased`](https://huggingface.co/indolem/indobertweet-base-uncased) (dibandingkan dengan [`indobenchmark/indobert-base-p1`](https://huggingface.co/indobenchmark/indobert-base-p1) dan [`cahya/distilbert-base-indonesian`](https://huggingface.co/cahya/distilbert-base-indonesian))
 - **Embedding Model (RAG):** [`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2)
-- **Proprietary Generative AI API:** Google Gemini API (`gemini-2.5-flash` via REST `generativelanguage.googleapis.com`)
+- **Proprietary Generative AI API:** Google Gemini API (`gemini-3.5-flash-lite` via REST `generativelanguage.googleapis.com`)
 - **Local Open-Source LLM Fallback:** Ollama / OpenAI-compatible local server (mis. `qwen2.5:3b`) saat Gemini terkena `HTTP 429` / timeout
 - **Vector Database:** `faiss-cpu` (indeks persisten + metadata JSON katalog tersinkron)
 - **Framework & UI:** `FastAPI`, `Uvicorn`, `Pydantic v2`, `Gradio 5`, `scikit-learn`, `Pillow`, `httpx`, `pytest`
 - **Channel Integration:** Telegram Bot API (`sendMessage`, `getFile`, `getUpdates` / webhook)
-- **Computer Vision (klasifikasi pakaian):** model [MobileNetV3Small](https://pytorch.org/vision/stable/models/mobilenetv3.html) (bobot ImageNet, torchvision), dijalankan dengan `onnxruntime`. Data latih: dataset publik [`ashraq/fashion-product-images-small`](https://huggingface.co/datasets/ashraq/fashion-product-images-small) dan foto asli Royal Thrift Store (rincian di bagian Computer Vision)
+- **Computer Vision (klasifikasi pakaian):** model [MobileNetV3Small](https://pytorch.org/vision/stable/models/mobilenetv3.html) (bobot ImageNet, torchvision), dijalankan dengan `onnxruntime`. Data latih: dataset publik secondhand [`wargoninnovation/clothingdatasetsecondhand`](https://huggingface.co/datasets/wargoninnovation/clothingdatasetsecondhand) (`dataset_royalstore_v3.zip`, 200/kelas) dan 256 foto asli Royal Thrift Store (`real_store_photos.zip`) (rincian di bagian Computer Vision)
 - **Dataset:** `ai-service/data/intent_dataset.csv` & `ai-service/data/intent_test.csv` (dataset kurasi tim A26-CS149 bebas data finansial) serta seed katalog selaras [`../database/supabase_schema.sql`](../database/supabase_schema.sql)
 
 ---
@@ -106,6 +106,7 @@ Dijalankan via [`scripts/test_guardrails.py`](./scripts/test_guardrails.py) ([`a
 
 ### A. Catatan Penting Saat Fresh Clone
 - **Tanpa API Key Tetap Jalan:** Anda **tidak wajib** mengisi `GEMINI_API_KEY`, menjalankan Ollama, atau mengisi `TELEGRAM_BOT_TOKEN` hanya untuk menguji API, RAG, sync stok, atau Gradio UI — seluruh layanan otomatis berjalan dengan fallback deterministik.
+- **Tautan Unduh Model AI (Google Drive — Akses `capstone@student.devacademy.id`):** https://drive.google.com/file/d/1spczTakDGV5HUtDPepdWeOcyUAev2Kad/view?usp=sharing
 - **Checkpoint `.safetensors` Tidak Di-Commit ke Git:** File weight fine-tuned (`~422 MB`) diabaikan oleh `.gitignore`. Pada clone baru:
   - Jika `INTENT_HF_REPO_ID` kosong dan folder lokal `artifacts/candidates/indobertweet-base-uncased` belum ada, layanan otomatis memakai **`artifacts/intent_fast_model.joblib`** agar server tetap langsung jalan.
   - Untuk memakai model fine-tuned penuh secara lokal, jalankan `benchmark_finetune.py --slug indobertweet-base-uncased` satu kali atau isi `INTENT_HF_REPO_ID` di `.env`.

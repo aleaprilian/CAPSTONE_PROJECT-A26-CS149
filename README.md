@@ -13,12 +13,23 @@ Seluruh layanan inti RoyalStore telah aktif secara publik dan terintegrasi *end-
 
 | Layanan | Platform | Tautan Live |
 | :--- | :--- | :--- |
-| **Website Publik & Dashboard Admin** | Vercel *(Hobby)* | https://capstone-project-a26-cs-149.vercel.app |
+| **Website Utama (Custom Domain)** | Vercel *(Hobby)* + `.my.id` | https://royalstore.my.id (`https://www.royalstore.my.id`) |
+| **Website Alternatif (Vercel URL)** | Vercel *(Hobby)* | https://capstone-project-a26-cs-149.vercel.app |
 | **Backend REST API** | Vercel Serverless *(Node.js)* | https://capstone-project-a26-cs-149-av45.vercel.app/api/v1/health |
 | **Dokumentasi API Backend (Swagger)** | Vercel Serverless | https://capstone-project-a26-cs-149-av45.vercel.app/api/docs |
 | **AI Service (CV ONNX + RAG + Gemini)** | Vercel Serverless *(Python 3.12)* | https://capstone-project-a26-cs-149-9y1z-lilac.vercel.app/docs |
 | **Bot Telegram Asisten Pelanggan** | Telegram Webhook *(24/7)* | https://t.me/royalthrift_store_bot |
+| **Desain UI / App Mockup** | Figma | https://www.figma.com/design/5wnJEFp9F757ImzGztaLLJ |
 | **Database PostgreSQL** | Supabase Cloud *(Free Tier)* | Terhubung live (`STORAGE_MODE=supabase`, 6 kategori resmi) |
+
+### Tautan Model Machine Learning & AI (Google Drive)
+
+Sesuai ketentuan *Asah 2026 Capstone Playbook*, paket file model AI/ML tersedia di Google Drive (akses baca & unduh diberikan kepada `capstone@student.devacademy.id`):
+
+- **Unduh Model ML/AI:** https://drive.google.com/file/d/1spczTakDGV5HUtDPepdWeOcyUAev2Kad/view?usp=sharing
+- **Cara Memuat Model Secara Lokal:**
+  1. Model CV ONNX (`mobilenetv3small-ensemble3-v4`, `17.47 MB`) juga sudah tersimpan langsung di `ai-service/models/cv/clothing_cv.onnx` bersama `labels.json` dan otomatis dimuat oleh `ClothingVisionService` (`CV_MODEL_PATH` opsional).
+  2. Jika mengunduh arsip model tambahan dari tautan Google Drive di atas (termasuk bobot/artefak model AI), ekstrak dan letakkan pada direktori `ai-service/models/cv/` atau `ai-service/artifacts/` sesuai panduan di [`ai-service/README.md`](./ai-service/README.md).
 
 ---
 
@@ -94,10 +105,10 @@ CAPSTONE_PROJECT-A26-CS149/
 | Modul | Status | Ringkasan Fitur & Verifikasi |
 | :--- | :---: | :--- |
 | **Database (`database/`)** | ✅ Live | 8 tabel PostgreSQL di Supabase Cloud, view `v_products_with_status`, trigger sinkronisasi notifikasi dinamis, RPC atomik anti-minus `record_stock_sale` & `record_stock_in`, 6 kategori resmi. |
-| **Backend (`backend/`)** | ✅ 7/7 + 11/11 Live PASS | Seluruh endpoint `/api/v1/*` lengkap (Auth JWT, CRUD Produk, Mutasi Stok Atomik, Notifikasi, Analitik Non-Finansial, Restock dengan *Weekly DB Cache* + *Rule-Based Fallback*, CV Auto-Fill, Chat RAG), Swagger UI (`/api/docs`), & Postman Collection. |
-| **Frontend (`frontend/`)** | ✅ Build PASS | Area Publik + Katalog + ChatWidget AI + seluruh 7 halaman Admin (**Beranda, Produk + CV AI Scanner, Transaksi, Analitik Penjualan, Rekomendasi Restock, Pengaturan, Profil**) terhubung ke REST API (`VITE_USE_MOCK=false`). |
-| **AI Service (`ai-service/`)** | ✅ Live + ONNX | FastAPI + Pydantic v2: Model CV ONNX 6 kategori (`mobilenetv3small-ensemble3-v4`; macro-F1 foto toko 0.73, top-3 0.92, lihat bagian Metrik di bawah), Multimodal RAG, Intent Bahasa Indonesia + slang, Smart Restock Narrative (Gemini + Fallback), Guardrails 10+ pertanyaan non-konteks, & Telegram Webhook (`@royalthrift_store_bot`). |
-| **Data Science (`data-science/`)** | ✅ Tervalidasi | Dataset sintetis & split train/val/test 6 kategori bebas harga, benchmark multi-model forecasting (MAE `1.12`, RMSE `1.63`), & seed `restock_forecasts_seed.csv`. |
+| **Backend (`backend/`)** | ✅ 7/7 + 11/11 Live PASS | Seluruh endpoint `/api/v1/*` lengkap (Auth JWT, CRUD Produk dengan **Joi Schema Validation**, Mutasi Stok Atomik, Notifikasi, Analitik Non-Finansial berfilter kategori/kanal/ukuran, Restock dengan *Weekly DB Cache* + *Rule-Based Fallback*, CV Auto-Fill, Chat RAG), Swagger UI (`/api/docs`), & Postman Collection. |
+| **Frontend (`frontend/`)** | ✅ Build PASS | Area Publik + Katalog + ChatWidget AI + seluruh 7 halaman Admin (**Beranda, Produk + CV AI Scanner, Transaksi, Analitik Penjualan berfilter, Rekomendasi Restock, Pengaturan + Dark Mode, Profil**) memakai Tailwind CSS v4 + **Radix UI** (`Dialog`, `Switch`), terhubung ke REST API (`VITE_USE_MOCK=false`). |
+| **AI Service (`ai-service/`)** | ✅ Live + ONNX | FastAPI + Pydantic v2: Model CV ONNX 6 kategori (`mobilenetv3small-ensemble3-v4`; macro-F1 foto toko 0.73, top-3 0.92, ambang `0.6`), Multimodal RAG, Intent Bahasa Indonesia + slang (`indobertweet`, Macro-F1 `0.9603`), Smart Restock Narrative (`gemini-3.5-flash-lite` + Fallback), Guardrails **12/12 PASS**, & Telegram Webhook (`@royalthrift_store_bot`). |
+| **Data Science (`data-science/`)** | ✅ Tervalidasi | **⚠️ Data Sintetis** *(disetujui Advisor karena data transaksi historis toko tidak tersedia; bukan catatan operasional nyata Egi)* — split berbasis waktu 6 kategori bebas harga, 38 pemeriksaan otomatis, benchmark 4 model forecasting (`MAE 1.122`, `RMSE 1.629`), & seed `restock_forecasts_seed.csv`. Sumber, kamus data, asumsi, & batasan: [`data-science/DATA_README.md`](./data-science/DATA_README.md) & [`data-science/README.md`](./data-science/README.md). |
 
 ---
 

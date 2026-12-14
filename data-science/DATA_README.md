@@ -39,7 +39,7 @@
 | Jam transaksi | 09:00–23:59 WIB |
 | Isi keranjang | 1–4 unit; ID struk di kolom `catatan` |
 
-**Tidak dimasukkan:** Jaket (dikeluarkan atas keputusan tim 7 Des 2026 karena stok thrift didominasi Blouse, Cardigan, dan Kemeja), serta Kaos dan Sweater/Hoodie (belum ada konfirmasi Egi menjual keduanya). Skema seed di `database/supabase_schema.sql` masih memuat Jaket (id 5); petakan kategori lewat nama.
+**Tidak dimasukkan:** Jaket (dikeluarkan atas keputusan tim 7 Des 2026 karena stok thrift didominasi Blouse, Cardigan, dan Kemeja), serta Kaos dan Sweater/Hoodie (belum ada konfirmasi Egi menjual keduanya). Skema seed di `database/supabase_schema.sql` juga sudah diselaraskan menjadi 6 kategori tanpa Jaket; pemetaan tetap disarankan lewat nama kategori.
 
 ## Batasan yang diketahui
 - Seed 149 menghasilkan tren permintaan RR 1,28 dibanding 1,20 yang ditanam (tarikan tipikal: lebih tinggi dari 80% seed lain). Studi 60 seed: rata-rata estimator 1,22 (tidak bias), cakupan CI 95% 93% (permintaan) dan 90% (penjualan). Pada versi 7 kategori seed yang sama menghasilkan RR 1,45 dan cakupan 82%: satu realisasi tidak cukup untuk menilai tren.
