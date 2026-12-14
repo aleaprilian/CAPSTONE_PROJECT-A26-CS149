@@ -1,23 +1,17 @@
-// Saklar (switch) dengan aksesibilitas role="switch".
+import * as Switch from '@radix-ui/react-switch';
+
+// Saklar (switch) berbasis Radix UI Switch dengan aksesibilitas role="switch".
 export default function Toggle({ checked, onChange, disabled = false, idLabel, idDeskripsi }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
+    <Switch.Root
+      checked={Boolean(checked)}
+      onCheckedChange={onChange}
+      disabled={disabled}
       aria-labelledby={idLabel}
       aria-describedby={idDeskripsi}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-        checked ? 'bg-blue-600' : 'bg-slate-300'
-      }`}
+      className="relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-blue-600 data-[state=unchecked]:bg-slate-300"
     >
-      <span
-        className={`inline-block h-5 w-5 transform rounded-full bg-[#ffffff] shadow transition-transform ${
-          checked ? 'translate-x-[26px]' : 'translate-x-1'
-        }`}
-      />
-    </button>
+      <Switch.Thumb className="block h-5 w-5 rounded-full bg-[#ffffff] shadow transition-transform data-[state=checked]:translate-x-[26px] data-[state=unchecked]:translate-x-1" />
+    </Switch.Root>
   );
 }

@@ -177,6 +177,23 @@ test('Mutasi Stok, Anti-Minus, Notifikasi Dinamis, & Analitik Non-Finansial (Ske
     assert.equal(analytics.body.data.tren_harian.length, 7);
     assert.equal(analytics.body.data.ranking_kategori.length, 6);
     assert.equal('harga' in analytics.body.data.kpis, false);
+
+    // Filter analitik berdasarkan kategori, kanal, & ukuran (tervalidasi Joi)
+    const filteredAnalytics = await reqJson(
+      `${baseUrl}/api/v1/analytics/summary?kategori=Blouse&kanal=WhatsApp&ukuran=L`,
+    );
+    assert.equal(filteredAnalytics.status, 200);
+    assert.ok(
+      filteredAnalytics.body.data.ranking_produk.every(
+        (p) => p.nama_kategori === 'Blouse' && p.ukuran === 'L',
+      ),
+    );
+
+    const invalidAnalyticsFilter = await reqJson(
+      `${baseUrl}/api/v1/analytics/summary?kanal=MarketplaceTidakValid`,
+    );
+    assert.equal(invalidAnalyticsFilter.status, 400);
+    assert.equal(invalidAnalyticsFilter.body.error.code, 'VALIDATION_ERROR');
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -232,6 +249,8 @@ test('Integrasi AI: Caching Mingguan Restock, Fallback saat Rate-Limit 429, CV A
     // 1. Panggilan pertama GET /restock memanggil LLM 1x lalu menyimpan ke cache mingguan
     const r1 = await reqJson(`${baseUrl}/api/v1/restock?periode_label=2026-W50`);
     assert.equal(r1.status, 200);
+    assert.equal(r1.body.data.kpis.mae, 1.122);
+    assert.equal(r1.body.data.kpis.rmse, 1.629);
     assert.equal(r1.body.data.narrative.sumber, 'LLM_PROPRIETARY');
     assert.equal(r1.body.data.narrative.cache_hit, false);
     assert.equal(llmCalls, 1);

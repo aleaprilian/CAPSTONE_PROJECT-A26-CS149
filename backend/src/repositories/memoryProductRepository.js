@@ -612,12 +612,29 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
     },
 
     // --- ANALYTICS (UNIT-BASED, NON-FINANCIAL) ---
-    async getAnalyticsSummary() {
+    async getAnalyticsSummary(filters = {}) {
       const batas = storeSettings.batas_stok_menipis;
       const nowMs = Date.now();
       const dayMs = 86400000;
+      const filterKategori = filters?.kategori ? String(filters.kategori).trim().toLowerCase() : null;
+      const filterKanal = filters?.kanal ? String(filters.kanal).trim().toLowerCase() : null;
+      const filterUkuran = filters?.ukuran ? String(filters.ukuran).trim().toLowerCase() : null;
+
+      const filteredProducts = products.filter((p) => {
+        if (filterKategori && getCategoryName(p.category_id).toLowerCase() !== filterKategori) return false;
+        if (filterUkuran && String(p.ukuran || '').toLowerCase() !== filterUkuran) return false;
+        return true;
+      });
+      const allowedProdIds = new Set(filteredProducts.map((p) => p.id));
+
+      const filteredMutations = mutations.filter((m) => allowedProdIds.has(m.product_id));
       const salesChannels = new Set(['Toko Offline', 'WhatsApp', 'Instagram']);
-      const salesOnly = mutations.filter((m) => m.jenis === 'KELUAR' && salesChannels.has(m.kanal));
+      const salesOnly = filteredMutations.filter(
+        (m) =>
+          m.jenis === 'KELUAR' &&
+          salesChannels.has(m.kanal) &&
+          (!filterKanal || String(m.kanal || '').toLowerCase() === filterKanal),
+      );
 
       const sold7d = salesOnly
         .filter((m) => nowMs - new Date(m.waktu_transaksi).getTime() <= 7 * dayMs)
@@ -634,7 +651,7 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
         const unitTerjual = salesOnly
           .filter((m) => m.waktu_transaksi.slice(0, 10) === key)
           .reduce((acc, m) => acc + m.jumlah, 0);
-        const unitMasuk = mutations
+        const unitMasuk = filteredMutations
           .filter((m) => m.jenis === 'MASUK' && m.waktu_transaksi.slice(0, 10) === key)
           .reduce((acc, m) => acc + m.jumlah, 0);
         trenHarian.push({ tanggal: key, unit_terjual: unitTerjual, unit_masuk: unitMasuk });
@@ -642,14 +659,14 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
 
       // Ranking kategori terlaris
       const catSalesMap = new Map(categories.map((c) => [c.id, { ...c, unit_terjual: 0, total_stok_pcs: 0 }]));
-      for (const p of products) {
+      for (const p of filteredProducts) {
         const entry = catSalesMap.get(p.category_id);
         if (entry) entry.total_stok_pcs += p.stok_pcs;
       }
       const prodSalesMap = new Map();
       for (const m of salesOnly) {
         prodSalesMap.set(m.product_id, (prodSalesMap.get(m.product_id) || 0) + m.jumlah);
-        const prod = products.find((p) => p.id === m.product_id);
+        const prod = filteredProducts.find((p) => p.id === m.product_id);
         if (prod && catSalesMap.has(prod.category_id)) {
           catSalesMap.get(prod.category_id).unit_terjual += m.jumlah;
         }
@@ -659,7 +676,7 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
         (a, b) => b.unit_terjual - a.unit_terjual || b.total_stok_pcs - a.total_stok_pcs,
       );
 
-      const rankingProduk = products
+      const rankingProduk = filteredProducts
         .map((p) => ({
           product_id: p.id,
           nama_produk: p.nama_produk,
@@ -684,7 +701,7 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
       });
 
       const distribusiUkuran = ['S', 'M', 'L', 'XL', 'Semua Ukuran'].map((uk) => {
-        const prodsUk = products.filter((p) => p.ukuran === uk);
+        const prodsUk = filteredProducts.filter((p) => p.ukuran === uk);
         const prodIds = new Set(prodsUk.map((p) => p.id));
         const soldUk = salesOnly
           .filter((m) => prodIds.has(m.product_id))
@@ -696,13 +713,13 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
         };
       });
 
-      const stokHabisCount = products.filter((p) => p.stok_pcs === 0).length;
-      const stokMenipisCount = products.filter((p) => p.stok_pcs > 0 && p.stok_pcs <= batas).length;
+      const stokHabisCount = filteredProducts.filter((p) => p.stok_pcs === 0).length;
+      const stokMenipisCount = filteredProducts.filter((p) => p.stok_pcs > 0 && p.stok_pcs <= batas).length;
 
       return {
         kpis: {
-          total_produk: products.length,
-          total_stok_pcs: products.reduce((acc, p) => acc + p.stok_pcs, 0),
+          total_produk: filteredProducts.length,
+          total_stok_pcs: filteredProducts.reduce((acc, p) => acc + p.stok_pcs, 0),
           unit_terjual_7_hari: sold7d,
           unit_terjual_30_hari: sold30d,
           stok_habis_count: stokHabisCount,
@@ -752,8 +769,8 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
             prediksi_7_hari: basePred,
             saran_tambah_pcs: saran,
             prioritas,
-            mae: 1.08,
-            rmse: 1.55,
+            mae: 1.122,
+            rmse: 1.629,
           };
         })
         .sort((a, b) => {

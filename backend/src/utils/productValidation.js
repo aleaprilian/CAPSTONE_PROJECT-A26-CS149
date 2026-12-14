@@ -1,3 +1,4 @@
+import Joi from 'joi';
 import { AppError } from './errors.js';
 
 export const ALLOWED_SIZES = ['S', 'M', 'L', 'XL', 'Semua Ukuran'];
@@ -25,17 +26,6 @@ export function computeStockStatus(stokPcs, batasMenipis = DEFAULT_LOW_STOCK_THR
   return 'Tersedia';
 }
 
-export function parsePositiveIntId(rawId, fieldName = 'id') {
-  if (typeof rawId === 'number') {
-    if (Number.isInteger(rawId) && rawId > 0) return rawId;
-    throw new AppError(400, `${fieldName} harus berupa bilangan bulat positif.`, 'INVALID_ID');
-  }
-  if (typeof rawId === 'string' && /^[1-9]\d*$/.test(rawId.trim())) {
-    return Number.parseInt(rawId.trim(), 10);
-  }
-  throw new AppError(400, `${fieldName} harus berupa bilangan bulat positif.`, 'INVALID_ID');
-}
-
 function assertNoPrivacyFields(body) {
   const blockedFound = Object.keys(body).filter((key) =>
     PRIVACY_BLOCKED_FIELDS.has(key.trim().toLowerCase()),
@@ -49,79 +39,147 @@ function assertNoPrivacyFields(body) {
   }
 }
 
-function parseNonEmptyString(value, fieldLabel, maxLength) {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new AppError(400, `${fieldLabel} wajib diisi dan tidak boleh kosong.`, 'VALIDATION_ERROR');
-  }
-  const trimmed = value.trim();
-  if (trimmed.length > maxLength) {
-    throw new AppError(
-      400,
-      `${fieldLabel} maksimal ${maxLength} karakter.`,
-      'VALIDATION_ERROR',
-    );
-  }
-  return trimmed;
+/**
+ * Skema Joi untuk bilangan bulat positif (ID). Menerima integer >= 1 atau string digit murni.
+ */
+export const positiveIntIdSchema = Joi.alternatives().try(
+  Joi.number().strict().integer().min(1),
+  Joi.string()
+    .strict()
+    .trim()
+    .pattern(/^[1-9]\d*$/)
+    .custom((val) => Number.parseInt(val, 10)),
+);
+
+/**
+ * Skema Joi untuk jumlah stok non-negatif (bilangan bulat >= 0, menolak huruf, desimal, & negatif).
+ */
+const nonNegativeStockSchema = Joi.alternatives().try(
+  Joi.number().strict().integer().min(0),
+  Joi.string()
+    .strict()
+    .trim()
+    .pattern(/^\d+$/)
+    .custom((val) => Number.parseInt(val, 10)),
+);
+
+function buildOptionalStringSchema(fieldLabel, maxLength) {
+  return Joi.string()
+    .strict()
+    .trim()
+    .allow('', null)
+    .max(maxLength)
+    .custom((val) => (val === '' || val === null ? null : val))
+    .messages({
+      'string.base': `${fieldLabel} harus berupa teks.`,
+      'string.max': `${fieldLabel} maksimal ${maxLength} karakter.`,
+    });
 }
 
-function parseOptionalString(value, fieldLabel, maxLength) {
-  if (value === undefined) return undefined;
-  if (value === null || value === '') return null;
-  if (typeof value !== 'string') {
-    throw new AppError(400, `${fieldLabel} harus berupa teks.`, 'VALIDATION_ERROR');
-  }
-  const trimmed = value.trim();
-  if (maxLength && trimmed.length > maxLength) {
-    throw new AppError(
-      400,
-      `${fieldLabel} maksimal ${maxLength} karakter.`,
-      'VALIDATION_ERROR',
-    );
-  }
-  return trimmed || null;
+function buildRequiredStringSchema(fieldLabel, maxLength) {
+  return Joi.string()
+    .strict()
+    .trim()
+    .min(1)
+    .max(maxLength)
+    .required()
+    .messages({
+      'any.required': `${fieldLabel} wajib diisi dan tidak boleh kosong.`,
+      'string.base': `${fieldLabel} wajib diisi dan tidak boleh kosong.`,
+      'string.empty': `${fieldLabel} wajib diisi dan tidak boleh kosong.`,
+      'string.min': `${fieldLabel} wajib diisi dan tidak boleh kosong.`,
+      'string.max': `${fieldLabel} maksimal ${maxLength} karakter.`,
+    });
 }
 
-function parseNonNegativeStock(value) {
-  if (value === undefined || value === null || value === '') {
-    throw new AppError(400, 'Jumlah stok (stok_pcs) wajib diisi.', 'VALIDATION_ERROR');
-  }
+const sizeSchema = Joi.string()
+  .strict()
+  .trim()
+  .valid(...ALLOWED_SIZES)
+  .messages({
+    'any.required': `Ukuran tidak valid. Pilihan yang tersedia: ${ALLOWED_SIZES.join(', ')}.`,
+    'any.only': `Ukuran tidak valid. Pilihan yang tersedia: ${ALLOWED_SIZES.join(', ')}.`,
+    'string.base': `Ukuran tidak valid. Pilihan yang tersedia: ${ALLOWED_SIZES.join(', ')}.`,
+  });
 
-  let parsed;
-  if (typeof value === 'number') {
-    parsed = value;
-  } else if (typeof value === 'string' && /^\d+$/.test(value.trim())) {
-    parsed = Number.parseInt(value.trim(), 10);
-  } else {
-    throw new AppError(
-      400,
+export const createProductSchema = Joi.object({
+  category_id: positiveIntIdSchema.required().messages({
+    'any.required': 'category_id harus berupa bilangan bulat positif.',
+    'alternatives.match': 'category_id harus berupa bilangan bulat positif.',
+    'alternatives.types': 'category_id harus berupa bilangan bulat positif.',
+  }),
+  nama_produk: buildRequiredStringSchema('Nama produk', 150),
+  warna: buildRequiredStringSchema('Warna produk', 60),
+  ukuran: sizeSchema.required(),
+  stok_pcs: nonNegativeStockSchema.required().messages({
+    'any.required': 'Jumlah stok (stok_pcs) wajib diisi.',
+    'alternatives.match':
       'Jumlah stok (stok_pcs) harus berupa bilangan bulat minimal 0 (tidak boleh huruf, desimal, atau negatif).',
-      'VALIDATION_ERROR',
-    );
-  }
-
-  if (!Number.isInteger(parsed) || parsed < 0) {
-    throw new AppError(
-      400,
+    'alternatives.types':
       'Jumlah stok (stok_pcs) harus berupa bilangan bulat minimal 0 (tidak boleh huruf, desimal, atau negatif).',
-      'VALIDATION_ERROR',
-    );
+  }),
+  foto_url: buildOptionalStringSchema('foto_url', 2048).default(null),
+  ai_detected_category: buildOptionalStringSchema('ai_detected_category', 80).default(null),
+  ai_detected_color: buildOptionalStringSchema('ai_detected_color', 60).default(null),
+});
+
+export const updateProductSchema = Joi.object({
+  category_id: positiveIntIdSchema.messages({
+    'alternatives.match': 'category_id harus berupa bilangan bulat positif.',
+    'alternatives.types': 'category_id harus berupa bilangan bulat positif.',
+  }),
+  nama_produk: Joi.string().strict().trim().min(1).max(150).messages({
+    'string.base': 'Nama produk wajib diisi dan tidak boleh kosong.',
+    'string.empty': 'Nama produk wajib diisi dan tidak boleh kosong.',
+    'string.min': 'Nama produk wajib diisi dan tidak boleh kosong.',
+    'string.max': 'Nama produk maksimal 150 karakter.',
+  }),
+  warna: Joi.string().strict().trim().min(1).max(60).messages({
+    'string.base': 'Warna produk wajib diisi dan tidak boleh kosong.',
+    'string.empty': 'Warna produk wajib diisi dan tidak boleh kosong.',
+    'string.min': 'Warna produk wajib diisi dan tidak boleh kosong.',
+    'string.max': 'Warna produk maksimal 60 karakter.',
+  }),
+  ukuran: sizeSchema,
+  stok_pcs: nonNegativeStockSchema.messages({
+    'alternatives.match':
+      'Jumlah stok (stok_pcs) harus berupa bilangan bulat minimal 0 (tidak boleh huruf, desimal, atau negatif).',
+    'alternatives.types':
+      'Jumlah stok (stok_pcs) harus berupa bilangan bulat minimal 0 (tidak boleh huruf, desimal, atau negatif).',
+  }),
+  foto_url: buildOptionalStringSchema('foto_url', 2048),
+  ai_detected_category: buildOptionalStringSchema('ai_detected_category', 80),
+  ai_detected_color: buildOptionalStringSchema('ai_detected_color', 60),
+})
+  .min(1)
+  .messages({
+    'object.min': 'Minimal satu field produk harus dikirim untuk diperbarui.',
+  });
+
+export function parsePositiveIntId(rawId, fieldName = 'id') {
+  const { error, value } = positiveIntIdSchema.required().validate(rawId);
+  if (error) {
+    throw new AppError(400, `${fieldName} harus berupa bilangan bulat positif.`, 'INVALID_ID');
   }
-  return parsed;
+  return value;
 }
 
-function parseProductSize(value) {
-  if (typeof value !== 'string' || !ALLOWED_SIZES.includes(value.trim())) {
-    throw new AppError(
-      400,
-      `Ukuran tidak valid. Pilihan yang tersedia: ${ALLOWED_SIZES.join(', ')}.`,
-      'VALIDATION_ERROR',
-    );
+function mapJoiError(error, defaultCode = 'VALIDATION_ERROR') {
+  const detail = error.details?.[0];
+  if (!detail) {
+    return new AppError(400, 'Input tidak valid.', defaultCode);
   }
-  return value.trim();
+  if (detail.type === 'object.min') {
+    return new AppError(400, detail.message, 'EMPTY_UPDATE');
+  }
+  if (detail.path?.[0] === 'category_id') {
+    return new AppError(400, detail.message, 'INVALID_ID');
+  }
+  return new AppError(400, detail.message, defaultCode);
 }
 
 /**
- * Memvalidasi payload pembuatan produk baru (POST /api/products).
+ * Memvalidasi payload pembuatan produk baru (POST /api/products) menggunakan Joi Schema Validation.
  */
 export function validateCreateProductPayload(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -130,22 +188,32 @@ export function validateCreateProductPayload(body) {
 
   assertNoPrivacyFields(body);
 
+  if (body.stok_pcs === undefined || body.stok_pcs === null || body.stok_pcs === '') {
+    throw new AppError(400, 'Jumlah stok (stok_pcs) wajib diisi.', 'VALIDATION_ERROR');
+  }
+
+  const { error, value } = createProductSchema.validate(body, {
+    abortEarly: true,
+    stripUnknown: true,
+  });
+  if (error) {
+    throw mapJoiError(error);
+  }
+
   return {
-    category_id: parsePositiveIntId(body.category_id, 'category_id'),
-    nama_produk: parseNonEmptyString(body.nama_produk, 'Nama produk', 150),
-    warna: parseNonEmptyString(body.warna, 'Warna produk', 60),
-    ukuran: parseProductSize(body.ukuran),
-    stok_pcs: parseNonNegativeStock(body.stok_pcs),
-    foto_url: parseOptionalString(body.foto_url, 'foto_url', 2048) ?? null,
-    ai_detected_category:
-      parseOptionalString(body.ai_detected_category, 'ai_detected_category', 80) ?? null,
-    ai_detected_color:
-      parseOptionalString(body.ai_detected_color, 'ai_detected_color', 60) ?? null,
+    category_id: value.category_id,
+    nama_produk: value.nama_produk,
+    warna: value.warna,
+    ukuran: value.ukuran,
+    stok_pcs: value.stok_pcs,
+    foto_url: value.foto_url ?? null,
+    ai_detected_category: value.ai_detected_category ?? null,
+    ai_detected_color: value.ai_detected_color ?? null,
   };
 }
 
 /**
- * Memvalidasi payload pembaruan produk (PUT/PATCH /api/products/:id).
+ * Memvalidasi payload pembaruan produk (PUT/PATCH /api/products/:id) menggunakan Joi Schema Validation.
  */
 export function validateUpdateProductPayload(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -154,47 +222,17 @@ export function validateUpdateProductPayload(body) {
 
   assertNoPrivacyFields(body);
 
-  const updates = {};
-  if (body.category_id !== undefined) {
-    updates.category_id = parsePositiveIntId(body.category_id, 'category_id');
-  }
-  if (body.nama_produk !== undefined) {
-    updates.nama_produk = parseNonEmptyString(body.nama_produk, 'Nama produk', 150);
-  }
-  if (body.warna !== undefined) {
-    updates.warna = parseNonEmptyString(body.warna, 'Warna produk', 60);
-  }
-  if (body.ukuran !== undefined) {
-    updates.ukuran = parseProductSize(body.ukuran);
-  }
-  if (body.stok_pcs !== undefined) {
-    updates.stok_pcs = parseNonNegativeStock(body.stok_pcs);
-  }
-  if (body.foto_url !== undefined) {
-    updates.foto_url = parseOptionalString(body.foto_url, 'foto_url', 2048);
-  }
-  if (body.ai_detected_category !== undefined) {
-    updates.ai_detected_category = parseOptionalString(
-      body.ai_detected_category,
-      'ai_detected_category',
-      80,
-    );
-  }
-  if (body.ai_detected_color !== undefined) {
-    updates.ai_detected_color = parseOptionalString(
-      body.ai_detected_color,
-      'ai_detected_color',
-      60,
-    );
+  if (body.stok_pcs === null || body.stok_pcs === '') {
+    throw new AppError(400, 'Jumlah stok (stok_pcs) wajib diisi.', 'VALIDATION_ERROR');
   }
 
-  if (Object.keys(updates).length === 0) {
-    throw new AppError(
-      400,
-      'Minimal satu field produk harus dikirim untuk diperbarui.',
-      'EMPTY_UPDATE',
-    );
+  const { error, value } = updateProductSchema.validate(body, {
+    abortEarly: true,
+    stripUnknown: true,
+  });
+  if (error) {
+    throw mapJoiError(error);
   }
 
-  return updates;
+  return value;
 }

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from 'react';
+import { useRef } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import Spinner from './Spinner.jsx';
 
 const nada = {
@@ -7,9 +8,8 @@ const nada = {
 };
 
 /**
- * Dialog konfirmasi (hapus produk, keluar dari akun).
- * Fokus awal pada tombol Batal, Tab terkunci di dalam dialog, Esc membatalkan,
- * dan fokus dikembalikan ke elemen pemicu saat ditutup.
+ * Dialog konfirmasi berbasis Radix UI Dialog (hapus produk, keluar dari akun).
+ * Focus trap, kunci scroll, penutupan via Esc, dan pemulihan fokus ditangani otomatis oleh Radix UI.
  */
 export default function ConfirmDialog({
   buka,
@@ -25,107 +25,78 @@ export default function ConfirmDialog({
   onKonfirmasi,
   onBatal,
 }) {
-  const idJudul = useId();
-  const idDeskripsi = useId();
-  const kotakRef = useRef(null);
   const batalRef = useRef(null);
-  const pemicuRef = useRef(null);
-
-  useEffect(() => {
-    if (!buka) return undefined;
-    pemicuRef.current = document.activeElement;
-    batalRef.current?.focus();
-    const overflowLama = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const tanganiTombol = (e) => {
-      if (e.key === 'Escape' && !memproses) {
-        e.stopPropagation();
-        onBatal();
-      }
-      if (e.key === 'Tab' && kotakRef.current) {
-        const fokusable = [...kotakRef.current.querySelectorAll('button:not([disabled])')];
-        if (fokusable.length === 0) return;
-        const pertama = fokusable[0];
-        const terakhir = fokusable[fokusable.length - 1];
-        if (e.shiftKey && document.activeElement === pertama) {
-          e.preventDefault();
-          terakhir.focus();
-        } else if (!e.shiftKey && document.activeElement === terakhir) {
-          e.preventDefault();
-          pertama.focus();
-        }
-      }
-    };
-    document.addEventListener('keydown', tanganiTombol);
-    return () => {
-      document.removeEventListener('keydown', tanganiTombol);
-      document.body.style.overflow = overflowLama;
-      pemicuRef.current?.focus?.();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buka, memproses]);
-
-  if (!buka) return null;
   const warna = nada[nadaTombol];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div
-        className="absolute inset-0 bg-slate-900/50"
-        onClick={() => !memproses && onBatal()}
-        aria-hidden="true"
-      />
-      <div
-        ref={kotakRef}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={idJudul}
-        aria-describedby={idDeskripsi}
-        className="relative w-full max-w-[400px] rounded-3xl bg-white p-7 text-center shadow-2xl"
-      >
-        <div className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${warna.ikon}`}>
-          <Ikon size={22} strokeWidth={1.8} />
-        </div>
-        <h2 id={idJudul} className="mt-4 text-lg font-bold text-slate-900">
-          {judul}
-        </h2>
-        <p id={idDeskripsi} className="mt-2 text-sm leading-relaxed text-slate-500">
-          {deskripsi}
-        </p>
+    <Dialog.Root
+      open={Boolean(buka)}
+      onOpenChange={(open) => {
+        if (!open && !memproses) onBatal?.();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/50" />
+        <Dialog.Content
+          role="alertdialog"
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            batalRef.current?.focus();
+          }}
+          onEscapeKeyDown={(e) => {
+            if (memproses) e.preventDefault();
+          }}
+          onPointerDownOutside={(e) => {
+            if (memproses) e.preventDefault();
+          }}
+          onInteractOutside={(e) => {
+            if (memproses) e.preventDefault();
+          }}
+          className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-white p-7 text-center shadow-2xl focus:outline-none"
+        >
+          <div className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${warna.ikon}`}>
+            {Ikon && <Ikon size={22} strokeWidth={1.8} />}
+          </div>
+          <Dialog.Title className="mt-4 text-lg font-bold text-slate-900">
+            {judul}
+          </Dialog.Title>
+          <Dialog.Description className="mt-2 text-sm leading-relaxed text-slate-500">
+            {deskripsi}
+          </Dialog.Description>
 
-        {galat && (
-          <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-left text-sm text-red-700">
-            {galat}
-          </p>
-        )}
+          {galat && (
+            <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-left text-sm text-red-700">
+              {galat}
+            </p>
+          )}
 
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          <button
-            ref={batalRef}
-            type="button"
-            onClick={onBatal}
-            disabled={memproses}
-            className="h-11 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-          >
-            {labelBatal}
-          </button>
-          <button
-            type="button"
-            onClick={onKonfirmasi}
-            disabled={memproses}
-            className={`flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white disabled:opacity-70 ${warna.tombol}`}
-          >
-            {memproses ? (
-              <>
-                <Spinner /> {labelMemproses}
-              </>
-            ) : (
-              labelKonfirmasi
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <button
+              ref={batalRef}
+              type="button"
+              onClick={onBatal}
+              disabled={memproses}
+              className="h-11 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {labelBatal}
+            </button>
+            <button
+              type="button"
+              onClick={onKonfirmasi}
+              disabled={memproses}
+              className={`flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white disabled:opacity-70 ${warna.tombol}`}
+            >
+              {memproses ? (
+                <>
+                  <Spinner /> {labelMemproses}
+                </>
+              ) : (
+                labelKonfirmasi
+              )}
+            </button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

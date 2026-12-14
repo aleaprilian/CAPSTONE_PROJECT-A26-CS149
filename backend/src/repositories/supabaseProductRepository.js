@@ -647,7 +647,7 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
     },
 
     // --- ANALYTICS ---
-    async getAnalyticsSummary() {
+    async getAnalyticsSummary(filters = {}) {
       const since30d = new Date(Date.now() - 30 * 86400000).toISOString();
       const [batas, categories, prodRes, mutRes] = await Promise.all([
         getLowStockThreshold(),
@@ -662,10 +662,26 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
       if (prodRes.error) throw mapSupabaseError(prodRes.error, 'Gagal memuat analitik produk.');
       if (mutRes.error) throw mapSupabaseError(mutRes.error, 'Gagal memuat analitik mutasi.');
 
-      const prods = (prodRes.data || []).map((r) => normalizeJoinedRow(r, batas));
-      const muts = mutRes.data || [];
+      const filterKategori = filters?.kategori ? String(filters.kategori).trim().toLowerCase() : null;
+      const filterKanal = filters?.kanal ? String(filters.kanal).trim().toLowerCase() : null;
+      const filterUkuran = filters?.ukuran ? String(filters.ukuran).trim().toLowerCase() : null;
+
+      const allProds = (prodRes.data || []).map((r) => normalizeJoinedRow(r, batas));
+      const prods = allProds.filter((p) => {
+        if (filterKategori && String(p.nama_kategori || '').toLowerCase() !== filterKategori) return false;
+        if (filterUkuran && String(p.ukuran || '').toLowerCase() !== filterUkuran) return false;
+        return true;
+      });
+      const allowedProdIds = new Set(prods.map((p) => p.id));
+
+      const muts = (mutRes.data || []).filter((m) => allowedProdIds.has(m.product_id));
       const salesChannels = new Set(['Toko Offline', 'WhatsApp', 'Instagram']);
-      const salesOnly = muts.filter((m) => m.jenis === 'KELUAR' && salesChannels.has(m.kanal));
+      const salesOnly = muts.filter(
+        (m) =>
+          m.jenis === 'KELUAR' &&
+          salesChannels.has(m.kanal) &&
+          (!filterKanal || String(m.kanal || '').toLowerCase() === filterKanal),
+      );
 
       const nowMs = Date.now();
       const dayMs = 86400000;
@@ -789,8 +805,8 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
             prediksi_7_hari: r.prediksi_7_hari,
             saran_tambah_pcs: r.saran_tambah_pcs,
             prioritas: r.prioritas,
-            mae: r.mae !== null ? Number(r.mae) : 1.08,
-            rmse: r.rmse !== null ? Number(r.rmse) : 1.55,
+            mae: r.mae !== null ? Number(r.mae) : 1.122,
+            rmse: r.rmse !== null ? Number(r.rmse) : 1.629,
           }))
           .sort(
             (a, b) =>
@@ -820,8 +836,8 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
             prediksi_7_hari: pred,
             saran_tambah_pcs: saran,
             prioritas,
-            mae: 1.08,
-            rmse: 1.55,
+            mae: 1.122,
+            rmse: 1.629,
           };
         })
         .sort(

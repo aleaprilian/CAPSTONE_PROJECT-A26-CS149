@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { CircleCheck, LoaderCircle, Save, TriangleAlert } from 'lucide-react';
 import StatusBadge from '../admin/StatusBadge.jsx';
 
@@ -14,74 +14,48 @@ const tombolLuar = `${tombol} border border-slate-200 bg-white text-slate-700 ho
 const tombolUtama = `${tombol} bg-blue-600 text-white hover:bg-blue-700`;
 const tombolBahayaLuar = `${tombol} border border-red-200 bg-white text-red-600 hover:bg-red-50`;
 
-/* Kerangka bersama: latar gelap + kartu putih + ikon bulat + judul + tombol. */
+/* Kerangka bersama berbasis Radix UI Dialog: latar gelap + kartu putih + ikon bulat + judul + tombol. */
 function Kerangka({ ikon: Ikon, nada, putar = false, judul, deskripsi, bisaDitutup = true, onTutup, children, aksi }) {
-  const idJudul = useId();
-  const kotakRef = useRef(null);
-
-  useEffect(() => {
-    const lama = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    kotakRef.current?.querySelector('button:not([disabled])')?.focus();
-    return () => {
-      document.body.style.overflow = lama;
-    };
-  }, []);
-
-  useEffect(() => {
-    const tekan = (e) => {
-      if (e.key === 'Escape' && bisaDitutup) {
-        e.stopPropagation();
-        onTutup?.();
-      }
-      if (e.key === 'Tab' && kotakRef.current) {
-        const daftar = [...kotakRef.current.querySelectorAll('button:not([disabled])')];
-        if (daftar.length === 0) {
-          e.preventDefault();
-          return;
-        }
-        const pertama = daftar[0];
-        const terakhir = daftar[daftar.length - 1];
-        if (e.shiftKey && document.activeElement === pertama) {
-          e.preventDefault();
-          terakhir.focus();
-        } else if (!e.shiftKey && document.activeElement === terakhir) {
-          e.preventDefault();
-          pertama.focus();
-        }
-      }
-    };
-    document.addEventListener('keydown', tekan);
-    return () => document.removeEventListener('keydown', tekan);
-  }, [bisaDitutup, onTutup]);
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div
-        className="absolute inset-0 bg-slate-900/50"
-        onClick={() => bisaDitutup && onTutup?.()}
-        aria-hidden="true"
-      />
-      <div
-        ref={kotakRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={idJudul}
-        className="relative max-h-[92vh] w-full max-w-[440px] overflow-y-auto rounded-3xl bg-white p-7 shadow-2xl"
-      >
-        <div className="flex flex-col items-center text-center">
-          <div className={`flex h-14 w-14 items-center justify-center rounded-full ${NADA[nada]}`}>
-            <Ikon size={26} strokeWidth={1.8} className={putar ? 'animate-spin' : ''} />
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open && bisaDitutup) onTutup?.();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/50" />
+        <Dialog.Content
+          {...(deskripsi ? {} : { 'aria-describedby': undefined })}
+          onEscapeKeyDown={(e) => {
+            if (!bisaDitutup) e.preventDefault();
+          }}
+          onPointerDownOutside={(e) => {
+            if (!bisaDitutup) e.preventDefault();
+          }}
+          onInteractOutside={(e) => {
+            if (!bisaDitutup) e.preventDefault();
+          }}
+          className="fixed top-1/2 left-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl bg-white p-7 shadow-2xl focus:outline-none"
+        >
+          <div className="flex flex-col items-center text-center">
+            <div className={`flex h-14 w-14 items-center justify-center rounded-full ${NADA[nada]}`}>
+              <Ikon size={26} strokeWidth={1.8} className={putar ? 'animate-spin' : ''} />
+            </div>
+            <Dialog.Title className="mt-4 text-lg font-bold text-slate-900">
+              {judul}
+            </Dialog.Title>
+            {deskripsi && (
+              <Dialog.Description className="mt-2 text-sm leading-relaxed text-slate-500">
+                {deskripsi}
+              </Dialog.Description>
+            )}
           </div>
-          <h2 id={idJudul} className="mt-4 text-lg font-bold text-slate-900">
-            {judul}
-          </h2>
-          {deskripsi && <p className="mt-2 text-sm leading-relaxed text-slate-500">{deskripsi}</p>}
-        </div>
-        {children}
-        <div className="mt-6 flex gap-3">{aksi}</div>
-      </div>
-    </div>
+          {children}
+          <div className="mt-6 flex gap-3">{aksi}</div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
