@@ -12,7 +12,7 @@ const TOTAL_HARIAN = Array.from({ length: 60 }, (_, i) => TERBARU[i] ?? POLA_LAM
 
 // Prediksi 11-17 Desember (tiga hari pertama sama dengan grafik Beranda).
 export const PREDIKSI_7_HARI = [...TREN_MINGGUAN.slice(4).map((d) => d.prediksi), 5, 6, 5, 7];
-export const METRIK_MODEL = { mae: 1.24, rmse: 1.68 }; // angka contoh sampai model forecasting tersambung
+export const METRIK_MODEL = { mae: 1.122, rmse: 1.629 }; // selaras hasil benchmark 6 kategori data-science/README.md
 
 // [produkId, bobot kelarisan]
 const BOBOT_PRODUK = [

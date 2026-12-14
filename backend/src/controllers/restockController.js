@@ -34,8 +34,8 @@ export function createRestockController(repo, aiBridge, { refreshCooldownMs = 0 
         kritis_count: forecasts.filter((f) => f.prioritas === 'Kritis').length,
         total_saran_tambah_pcs: totalSaranTambah,
         prioritas_utama_kategori: ringkasanKategori[0]?.nama_kategori || '-',
-        mae: forecasts[0]?.mae ?? 1.08,
-        rmse: forecasts[0]?.rmse ?? 1.55,
+        mae: forecasts[0]?.mae ?? 1.122,
+        rmse: forecasts[0]?.rmse ?? 1.629,
       },
       ringkasan_kategori: ringkasanKategori,
     };
