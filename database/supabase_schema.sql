@@ -311,7 +311,7 @@ CREATE TRIGGER trg_products_sync_notif
 CREATE OR REPLACE FUNCTION resync_all_stock_notifications()
 RETURNS TRIGGER AS $$
 BEGIN
-  UPDATE products SET stok_pcs = stok_pcs;
+  UPDATE products SET stok_pcs = stok_pcs WHERE id > 0;
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
