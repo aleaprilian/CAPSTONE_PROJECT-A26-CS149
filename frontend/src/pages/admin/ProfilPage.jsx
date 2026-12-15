@@ -6,6 +6,7 @@ import Spinner from '../../components/ui/Spinner.jsx';
 import { BATAS_KANAL_MAKS } from '../../constants/pengaturan.js';
 import { usePengaturan } from '../../context/PengaturanContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useBahasa } from '../../i18n/index.js';
 import { ubahKataSandi } from '../../services/authService.js';
 import { perkecilFoto, validasiFoto } from '../../utils/gambar.js';
 import { validasiKataSandiBaru, validasiNamaKanal, validasiProfil } from '../../utils/validasi.js';
@@ -35,8 +36,9 @@ function Kartu({ judul, deskripsi, children }) {
 }
 
 function Avatar({ nama, fotoUrl }) {
+  const { t } = useBahasa();
   return fotoUrl ? (
-    <img src={fotoUrl} alt={`Foto profil ${nama}`} className="h-20 w-20 shrink-0 rounded-full object-cover" />
+    <img src={fotoUrl} alt={t(`Foto profil ${nama}`, `${nama}'s profile photo`)} className="h-20 w-20 shrink-0 rounded-full object-cover" />
   ) : (
     <div
       className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-blue-100 text-3xl font-bold text-blue-600"
@@ -51,6 +53,7 @@ function Avatar({ nama, fotoUrl }) {
 function ProfilAkun() {
   const { profil, simpanProfil } = usePengaturan();
   const toast = useToast();
+  const { t } = useBahasa();
   const inputFotoRef = useRef(null);
 
   const [nilai, setNilai] = useState({ namaLengkap: profil.namaLengkap, namaPengguna: profil.namaPengguna });
@@ -85,7 +88,7 @@ function ProfilAkun() {
     setGalatForm('');
     try {
       await simpanProfil({ namaLengkap: nilai.namaLengkap.trim(), namaPengguna: nilai.namaPengguna.trim(), fotoUrl: profil.fotoUrl });
-      toast.sukses('Profil berhasil disimpan.');
+      toast.sukses(t('Profil berhasil disimpan.', 'Profile saved successfully.'));
     } catch (err) {
       setGalatForm(err.message);
       toast.gagal(err.message);
@@ -102,7 +105,7 @@ function ProfilAkun() {
     try {
       const url = await perkecilFoto(file, 256);
       await simpanProfil({ ...profil, fotoUrl: url });
-      toast.sukses('Foto profil berhasil diperbarui.');
+      toast.sukses(t('Foto profil berhasil diperbarui.', 'Profile photo updated successfully.'));
     } catch (err) {
       toast.gagal(err.message);
     } finally {
@@ -111,14 +114,14 @@ function ProfilAkun() {
   };
 
   return (
-    <Kartu judul="Profil Akun">
+    <Kartu judul={t('Profil Akun', 'Account Profile')}>
       <div className="flex items-center gap-4">
         <Avatar nama={namaTampilan} fotoUrl={profil.fotoUrl} />
         <div className="min-w-0">
           <p className="truncate text-lg font-bold text-slate-900">{namaTampilan}</p>
-          <p className="text-sm text-slate-500">Admin / Pemilik Toko</p>
+          <p className="text-sm text-slate-500">{t('Admin / Pemilik Toko', 'Admin / Store Owner')}</p>
           <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Aktif
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> {t('Aktif', 'Active')}
           </span>
         </div>
       </div>
@@ -129,7 +132,7 @@ function ProfilAkun() {
         disabled={mengunggah}
         className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
       >
-        {mengunggah && <Spinner />} {mengunggah ? 'Mengunggah...' : 'Ubah Foto'}
+        {mengunggah && <Spinner />} {mengunggah ? t('Mengunggah...', 'Uploading...') : t('Ubah Foto', 'Change Photo')}
       </button>
       <input
         ref={inputFotoRef}
@@ -137,13 +140,13 @@ function ProfilAkun() {
         accept="image/jpeg,image/png"
         className="sr-only"
         tabIndex={-1}
-        aria-label="Pilih foto profil"
+        aria-label={t('Pilih foto profil', 'Choose profile photo')}
         onChange={(e) => {
           pilihFoto(e.target.files?.[0]);
           e.target.value = '';
         }}
       />
-      <p className="mt-2 text-xs text-slate-400">JPG atau PNG, maksimal 5 MB.</p>
+      <p className="mt-2 text-xs text-slate-400">{t('JPG atau PNG, maksimal 5 MB.', 'JPG or PNG, max 5 MB.')}</p>
 
       <form onSubmit={kirim} noValidate className="mt-6 space-y-5 border-t border-slate-100 pt-6">
         {galatForm && (
@@ -153,7 +156,7 @@ function ProfilAkun() {
         )}
         <div>
           <label htmlFor="nama-lengkap" className="text-sm font-semibold text-slate-800">
-            Nama Lengkap
+            {t('Nama Lengkap', 'Full Name')}
           </label>
           <input
             id="nama-lengkap"
@@ -169,7 +172,7 @@ function ProfilAkun() {
         </div>
         <div>
           <label htmlFor="nama-pengguna" className="text-sm font-semibold text-slate-800">
-            Nama Pengguna
+            {t('Nama Pengguna', 'Username')}
           </label>
           <input
             id="nama-pengguna"
@@ -185,7 +188,10 @@ function ProfilAkun() {
           <Galat id="galat-nama-pengguna">{galat.namaPengguna}</Galat>
           {!galat.namaPengguna && (
             <p id="petunjuk-nama-pengguna" className="mt-1.5 text-xs text-slate-500">
-              Huruf kecil, angka, titik, dan garis bawah. Dipakai untuk masuk ke aplikasi.
+              {t(
+                'Huruf kecil, angka, titik, dan garis bawah. Dipakai untuk masuk ke aplikasi.',
+                'Lowercase letters, numbers, dots, and underscores. Used to sign in.',
+              )}
             </p>
           )}
         </div>
@@ -196,7 +202,7 @@ function ProfilAkun() {
             disabled={memproses || !berubah}
             className="h-12 rounded-xl border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Batal
+            {t('Batal', 'Cancel')}
           </button>
           <button
             type="submit"
@@ -205,10 +211,10 @@ function ProfilAkun() {
           >
             {memproses ? (
               <>
-                <Spinner /> Menyimpan...
+                <Spinner /> {t('Menyimpan...', 'Saving...')}
               </>
             ) : (
-              'Simpan Profil'
+              t('Simpan Profil', 'Save Profile')
             )}
           </button>
         </div>
@@ -221,6 +227,7 @@ function ProfilAkun() {
 function InformasiToko() {
   const { toko, kanalAktif, tambahKanal, hapusKanal } = usePengaturan();
   const toast = useToast();
+  const { t, labelKanal } = useBahasa();
   const [kanalBaru, setKanalBaru] = useState('');
   const [galat, setGalat] = useState('');
   const [memproses, setMemproses] = useState(false);
@@ -232,7 +239,7 @@ function InformasiToko() {
     setMemproses(true);
     try {
       await tambahKanal(kanalBaru);
-      toast.sukses(`Kanal "${kanalBaru.trim()}" ditambahkan.`);
+      toast.sukses(t(`Kanal "${kanalBaru.trim()}" ditambahkan.`, `Channel "${kanalBaru.trim()}" added.`));
       setKanalBaru('');
       setGalat('');
     } catch (err) {
@@ -243,20 +250,20 @@ function InformasiToko() {
   };
 
   const hapus = async (nama) => {
-    if (kanalAktif.length <= 1) return setGalat('Minimal harus ada satu kanal aktif.');
+    if (kanalAktif.length <= 1) return setGalat(t('Minimal harus ada satu kanal aktif.', 'At least one active channel is required.'));
     setGalat('');
     try {
       await hapusKanal(nama);
-      toast.sukses(`Kanal "${nama}" dihapus.`);
+      toast.sukses(t(`Kanal "${nama}" dihapus.`, `Channel "${labelKanal(nama)}" removed.`));
     } catch (err) {
       setGalat(err.message);
     }
   };
 
   return (
-    <Kartu judul="Informasi Toko">
+    <Kartu judul={t('Informasi Toko', 'Store Information')}>
       <label htmlFor="nama-toko" className="text-sm font-semibold text-slate-800">
-        Nama Toko
+        {t('Nama Toko', 'Store Name')}
       </label>
       <div className="relative mt-2">
         <Store size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -271,7 +278,7 @@ function InformasiToko() {
 
       <div className="mt-5">
         <p id="label-kanal" className="text-sm font-semibold text-slate-800">
-          Kanal Aktif
+          {t('Kanal Aktif', 'Active Channels')}
         </p>
         <ul className="mt-2 flex flex-wrap gap-2" aria-labelledby="label-kanal">
           {kanalAktif.map((k) => (
@@ -279,11 +286,11 @@ function InformasiToko() {
               key={k}
               className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 py-1.5 pl-3.5 pr-2 text-sm font-medium text-blue-700"
             >
-              {k}
+              {labelKanal(k)}
               <button
                 type="button"
                 onClick={() => hapus(k)}
-                aria-label={`Hapus kanal ${k}`}
+                aria-label={t(`Hapus kanal ${k}`, `Remove channel ${labelKanal(k)}`)}
                 className="flex h-5 w-5 items-center justify-center rounded-full text-blue-500 hover:bg-blue-100 hover:text-blue-700"
               >
                 <X size={13} strokeWidth={2.4} />
@@ -301,8 +308,8 @@ function InformasiToko() {
               setGalat('');
             }}
             maxLength={30}
-            placeholder="Nama kanal baru, mis. TikTok Shop"
-            aria-label="Nama kanal baru"
+            placeholder={t('Nama kanal baru, mis. TikTok Shop', 'New channel name, e.g. TikTok Shop')}
+            aria-label={t('Nama kanal baru', 'New channel name')}
             aria-invalid={Boolean(galat)}
             className={`min-w-0 flex-1 ${kelasInput(galat)}`}
           />
@@ -311,12 +318,15 @@ function InformasiToko() {
             disabled={memproses}
             className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-xl border border-blue-600 bg-white px-4 text-sm font-semibold text-blue-600 hover:bg-blue-50 disabled:opacity-60"
           >
-            {memproses ? <Spinner /> : <Plus size={16} strokeWidth={2.4} />} Tambah
+            {memproses ? <Spinner /> : <Plus size={16} strokeWidth={2.4} />} {t('Tambah', 'Add')}
           </button>
         </form>
         <Galat>{galat}</Galat>
         <p className="mt-2 text-xs text-slate-500">
-          Daftar ini dipakai sebagai pilihan Kanal Penjualan di halaman Transaksi.
+          {t(
+            'Daftar ini dipakai sebagai pilihan Kanal Penjualan di halaman Transaksi.',
+            'This list is used as Sales Channel options on the Transactions page.',
+          )}
         </p>
       </div>
 
@@ -326,15 +336,17 @@ function InformasiToko() {
             <SlidersHorizontal size={18} />
           </span>
           <div>
-            <p className="text-sm font-semibold text-slate-900">Pengaturan Aplikasi</p>
-            <p className="text-xs text-slate-500">Batas stok menipis, notifikasi, dan pengingat restock.</p>
+            <p className="text-sm font-semibold text-slate-900">{t('Pengaturan Aplikasi', 'Application Settings')}</p>
+            <p className="text-xs text-slate-500">
+              {t('Batas stok menipis, notifikasi, dan pengingat restock.', 'Low-stock threshold, notifications, and restock reminders.')}
+            </p>
           </div>
         </div>
         <Link
           to="/admin/pengaturan"
           className="inline-flex h-10 items-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700"
         >
-          Buka Pengaturan
+          {t('Buka Pengaturan', 'Open Settings')}
         </Link>
       </div>
     </Kartu>
@@ -344,6 +356,7 @@ function InformasiToko() {
 /* ---------- Kolom kanan bawah: Ubah Kata Sandi ---------- */
 function UbahKataSandi() {
   const toast = useToast();
+  const { t } = useBahasa();
   const [nilai, setNilai] = useState({ kataSandiSaatIni: '', kataSandiBaru: '', konfirmasiKataSandi: '' });
   const [galat, setGalat] = useState({});
   const [status, setStatus] = useState(null); // { tipe: 'berhasil' | 'gagal', pesan }
@@ -365,16 +378,19 @@ function UbahKataSandi() {
   const kirim = async (e) => {
     e.preventDefault();
     const hasil = {};
-    if (!nilai.kataSandiSaatIni) hasil.kataSandiSaatIni = 'Kata sandi saat ini wajib diisi.';
+    if (!nilai.kataSandiSaatIni) hasil.kataSandiSaatIni = t('Kata sandi saat ini wajib diisi.', 'Current password is required.');
     const cek = validasiKataSandiBaru(nilai.kataSandiBaru, nilai.konfirmasiKataSandi);
     if (cek.kataSandiBaru) hasil.kataSandiBaru = cek.kataSandiBaru;
     if (cek.konfirmasiKataSandi) hasil.konfirmasiKataSandi = cek.konfirmasiKataSandi;
     if (!hasil.kataSandiBaru && nilai.kataSandiBaru === nilai.kataSandiSaatIni) {
-      hasil.kataSandiBaru = 'Kata sandi baru harus berbeda dari kata sandi saat ini.';
+      hasil.kataSandiBaru = t('Kata sandi baru harus berbeda dari kata sandi saat ini.', 'New password must differ from current password.');
     }
     setGalat(hasil);
     if (Object.keys(hasil).length > 0) {
-      setStatus({ tipe: 'gagal', pesan: 'Kata sandi belum diperbarui. Periksa kolom yang ditandai merah.' });
+      setStatus({
+        tipe: 'gagal',
+        pesan: t('Kata sandi belum diperbarui. Periksa kolom yang ditandai merah.', 'Password not updated. Please check the highlighted fields.'),
+      });
       return;
     }
 
@@ -385,9 +401,12 @@ function UbahKataSandi() {
       setNilai({ kataSandiSaatIni: '', kataSandiBaru: '', konfirmasiKataSandi: '' });
       setStatus({
         tipe: 'berhasil',
-        pesan: 'Kata sandi berhasil diperbarui. Gunakan kata sandi baru saat masuk berikutnya.',
+        pesan: t(
+          'Kata sandi berhasil diperbarui. Gunakan kata sandi baru saat masuk berikutnya.',
+          'Password updated successfully. Use your new password on your next sign-in.',
+        ),
       });
-      toast.sukses('Kata sandi berhasil diperbarui.');
+      toast.sukses(t('Kata sandi berhasil diperbarui.', 'Password updated successfully.'));
     } catch (err) {
       if (err.fieldErrors) setGalat((g) => ({ ...g, ...err.fieldErrors }));
       setStatus({ tipe: 'gagal', pesan: err.message });
@@ -397,7 +416,10 @@ function UbahKataSandi() {
   };
 
   return (
-    <Kartu judul="Ubah Kata Sandi" deskripsi="Gunakan minimal 8 karakter dengan kombinasi huruf dan angka.">
+    <Kartu
+      judul={t('Ubah Kata Sandi', 'Change Password')}
+      deskripsi={t('Gunakan minimal 8 karakter dengan kombinasi huruf dan angka.', 'Use at least 8 characters combining letters and numbers.')}
+    >
       <form onSubmit={kirim} noValidate className="space-y-5">
         {status && (
           <div
@@ -418,27 +440,27 @@ function UbahKataSandi() {
         )}
         <KolomKataSandi
           id="kata-sandi-saat-ini"
-          label="Kata Sandi Saat Ini"
+          label={t('Kata Sandi Saat Ini', 'Current Password')}
           nilai={nilai.kataSandiSaatIni}
           onUbah={ubah('kataSandiSaatIni')}
-          placeholder="Masukkan kata sandi saat ini"
+          placeholder={t('Masukkan kata sandi saat ini', 'Enter current password')}
           galat={galat.kataSandiSaatIni}
           autoComplete="current-password"
         />
         <KolomKataSandi
           id="kata-sandi-baru"
-          label="Kata Sandi Baru"
+          label={t('Kata Sandi Baru', 'New Password')}
           nilai={nilai.kataSandiBaru}
           onUbah={ubah('kataSandiBaru')}
-          placeholder="Masukkan kata sandi baru"
+          placeholder={t('Masukkan kata sandi baru', 'Enter new password')}
           galat={galat.kataSandiBaru}
         />
         <KolomKataSandi
           id="konfirmasi-kata-sandi"
-          label="Konfirmasi Kata Sandi Baru"
+          label={t('Konfirmasi Kata Sandi Baru', 'Confirm New Password')}
           nilai={nilai.konfirmasiKataSandi}
           onUbah={ubah('konfirmasiKataSandi')}
-          placeholder="Ulangi kata sandi baru"
+          placeholder={t('Ulangi kata sandi baru', 'Re-enter new password')}
           galat={galat.konfirmasiKataSandi}
         />
         <div className="flex flex-wrap items-center justify-end gap-3">
@@ -448,7 +470,7 @@ function UbahKataSandi() {
             disabled={memproses}
             className="h-12 rounded-xl border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Batal
+            {t('Batal', 'Cancel')}
           </button>
           <button
             type="submit"
@@ -457,10 +479,10 @@ function UbahKataSandi() {
           >
             {memproses ? (
               <>
-                <Spinner /> Memperbarui...
+                <Spinner /> {t('Memperbarui...', 'Updating...')}
               </>
             ) : (
-              'Perbarui Kata Sandi'
+              t('Perbarui Kata Sandi', 'Update Password')
             )}
           </button>
         </div>
@@ -470,10 +492,13 @@ function UbahKataSandi() {
 }
 
 export default function ProfilPage() {
+  const { t } = useBahasa();
   return (
     <div className="mx-auto max-w-[1100px] lg:max-w-none">
-      <h1 className="text-3xl font-extrabold tracking-tight">Profil</h1>
-      <p className="mb-6 mt-1 text-sm text-slate-500">Kelola informasi akun admin, data toko, dan keamanan akun.</p>
+      <h1 className="text-3xl font-extrabold tracking-tight">{t('Profil', 'Profile')}</h1>
+      <p className="mb-6 mt-1 text-sm text-slate-500">
+        {t('Kelola informasi akun admin, data toko, dan keamanan akun.', 'Manage admin account details, store channels, and account security.')}
+      </p>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <ProfilAkun />

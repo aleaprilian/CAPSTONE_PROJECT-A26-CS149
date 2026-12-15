@@ -4,16 +4,11 @@ import { IkonInstagram, IkonTelegram, IkonWhatsApp } from '../ui/BrandIcons.jsx'
 import FormattedChatText from '../ui/FormattedChatText.jsx';
 import { KONTAK_TOKO } from '../../constants/produk.js';
 import { useProducts } from '../../context/ProductContext.jsx';
+import { useBahasa } from '../../i18n/index.js';
 import { sendChatMessage } from '../../services/aiChatService.js';
 
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
-const CHIP = ['Cek Stok Ukuran M', 'Info Lokasi Toko', 'Cara Pemesanan'];
-const POLA_PRIVASI_HARGA = /\b(harga|berapaan|rupiah|rp\b|modal|margin|untung|laba|omzet|diskon|murah|mahal)\b/i;
-
-const SAPAAN = {
-  dari: 'bot',
-  teks: 'Halo! Selamat datang di Royal Thrift Store. Ada ukuran atau model pakaian yang sedang kakak cari?',
-};
+const POLA_PRIVASI_HARGA = /\b(harga|berapaan|rupiah|rp\b|modal|margin|untung|laba|omzet|diskon|murah|mahal|price|cost|profit|revenue|margin|discount)\b/i;
 
 // Ukuran kotak chat (piksel). Ukuran diubah lewat tepi/sudut kotak; posisi dipindah dengan menahan dan menarik tombol bulat.
 const JARAK_TEPI = 8;
@@ -95,13 +90,25 @@ const PEGANGAN = [
 
 export default function ChatWidget() {
   const { produk } = useProducts();
+  const { t, isEn, bahasa } = useBahasa();
+  const chip = isEn
+    ? ['Check Size M Stock', 'Store Location Info', 'How to Order']
+    : ['Cek Stok Ukuran M', 'Info Lokasi Toko', 'Cara Pemesanan'];
+  const sapaanTeks = t(
+    'Halo! Selamat datang di Royal Thrift Store. Ada ukuran atau model pakaian yang sedang kakak cari?',
+    'Hello! Welcome to Royal Thrift Store. Looking for a specific size or clothing style today?',
+  );
   const [buka, setBuka] = useState(false);
   const [diperkecil, setDiperkecil] = useState(false);
-  const [pesan, setPesan] = useState([SAPAAN]);
+  const [pesan, setPesan] = useState(() => [{ dari: 'bot', teks: sapaanTeks, awal: true }]);
   const [isi, setIsi] = useState('');
   const [mengetik, setMengetik] = useState(false);
   const [k, setK] = useState(() => kotakAwal(false));
   const [geser, setGeser] = useState({ dx: 0, dy: 0 });
+
+  useEffect(() => {
+    setPesan((prev) => prev.map((m) => (m.awal ? { ...m, teks: sapaanTeks } : m)));
+  }, [bahasa, sapaanTeks]);
 
   const akhirRef = useRef(null);
   const panelRef = useRef(null);
@@ -196,13 +203,28 @@ export default function ChatWidget() {
   }, [buka, diperkecil, geser.dx, geser.dy, k]);
 
   const jawabLokal = (tanya) => {
-    const t = tanya.toLowerCase();
-    if (POLA_PRIVASI_HARGA.test(t)) {
-      return 'Maaf kak, informasi harga tidak ditampilkan di sistem katalog. Untuk info harga & pemesanan langsung, silakan hubungi admin Royal Thrift Store via WhatsApp ya!';
+    const q = tanya.toLowerCase();
+    if (POLA_PRIVASI_HARGA.test(q)) {
+      return t(
+        'Maaf kak, informasi harga tidak ditampilkan di sistem katalog. Untuk info harga & pemesanan langsung, silakan hubungi admin Royal Thrift Store via WhatsApp ya!',
+        'Sorry, pricing is not displayed in our catalog system. For pricing & direct orders, please contact Royal Thrift Store admin via WhatsApp!',
+      );
     }
-    const ukuran = (t.match(/\b(xl|s|m|l)\b/i) || [])[1]?.toUpperCase();
-    const kategoriCocok = ['blouse', 'cardigan', 'kemeja', 'dress', 'rok', 'celana'].find((kItem) => t.includes(kItem));
-    if (ukuran || kategoriCocok || t.includes('stok') || t.includes('ukuran') || t.includes('ada')) {
+    const ukuran = (q.match(/\b(xl|s|m|l)\b/i) || [])[1]?.toUpperCase();
+    const kategoriMap = {
+      blouse: 'blouse',
+      cardigan: 'cardigan',
+      kemeja: 'kemeja',
+      shirt: 'kemeja',
+      dress: 'dress',
+      rok: 'rok',
+      skirt: 'rok',
+      celana: 'celana',
+      pants: 'celana',
+    };
+    const kunciKat = Object.keys(kategoriMap).find((kItem) => q.includes(kItem));
+    const kategoriCocok = kunciKat ? kategoriMap[kunciKat] : null;
+    if (ukuran || kategoriCocok || q.includes('stok') || q.includes('stock') || q.includes('ukuran') || q.includes('size') || q.includes('ada')) {
       const tersedia = (produk || [])
         .filter((p) => {
           if (p.stok_pcs <= 0) return false;
@@ -213,21 +235,38 @@ export default function ChatWidget() {
         .sort((a, b) => b.stok_pcs - a.stok_pcs)
         .slice(0, 3);
       if (tersedia.length === 0) {
-        return `Untuk ${kategoriCocok ? `kategori ${kategoriCocok} ` : ''}${
-          ukuran ? `ukuran ${ukuran}` : 'pencarian tersebut'
-        }, stok belum tersedia saat ini. Pantau katalog karena koleksi baru ditambahkan berkala.`;
+        return t(
+          `Untuk ${kategoriCocok ? `kategori ${kategoriCocok} ` : ''}${
+            ukuran ? `ukuran ${ukuran}` : 'pencarian tersebut'
+          }, stok belum tersedia saat ini. Pantau katalog karena koleksi baru ditambahkan berkala.`,
+          `No stock is currently available for that${ukuran ? ` size ${ukuran}` : ''} search. Keep an eye on our catalog as new arrivals are added regularly.`,
+        );
       }
-      return `Tersedia saat ini: ${tersedia
-        .map((p) => `${p.nama_produk} (${p.warna}, ${p.ukuran}, ${p.stok_pcs} pcs)`)
-        .join('; ')}. Konfirmasi ke admin sebelum membayar ya.`;
+      return t(
+        `Tersedia saat ini: ${tersedia
+          .map((p) => `${p.nama_produk} (${p.warna}, ${p.ukuran}, ${p.stok_pcs} pcs)`)
+          .join('; ')}. Konfirmasi ke admin sebelum membayar ya.`,
+        `Currently available: ${tersedia
+          .map((p) => `${p.nama_produk} (${p.warna}, ${p.ukuran}, ${p.stok_pcs} pcs)`)
+          .join('; ')}. Please confirm with our admin before payment.`,
+      );
     }
-    if (t.includes('lokasi') || t.includes('alamat') || t.includes('toko') || t.includes('buka')) {
-      return `Toko kami di ${KONTAK_TOKO.alamat}, buka ${KONTAK_TOKO.jamOperasional}. Lihat halaman Info & Lokasi Toko untuk peta.`;
+    if (q.includes('lokasi') || q.includes('alamat') || q.includes('toko') || q.includes('buka') || q.includes('location') || q.includes('address') || q.includes('store') || q.includes('open')) {
+      return t(
+        `Toko kami di ${KONTAK_TOKO.alamat}, buka ${KONTAK_TOKO.jamOperasional}. Lihat halaman Info & Lokasi Toko untuk peta.`,
+        `Our store is located in ${KONTAK_TOKO.alamat}, open daily 10:00 – 21:00 WIB. Check the Store Info & Location page for directions.`,
+      );
     }
-    if (t.includes('pesan') || t.includes('beli') || t.includes('bayar')) {
-      return 'Cek stok di katalog, konfirmasi ke admin lewat WhatsApp atau Instagram, lalu bayar tunai, transfer, atau QRIS.';
+    if (q.includes('pesan') || q.includes('beli') || q.includes('bayar') || q.includes('order') || q.includes('buy') || q.includes('pay')) {
+      return t(
+        'Cek stok di katalog, konfirmasi ke admin lewat WhatsApp atau Instagram, lalu bayar tunai, transfer, atau QRIS.',
+        'Check stock in the catalog, confirm with our admin via WhatsApp or Instagram, then pay in cash, bank transfer, or QRIS.',
+      );
     }
-    return 'Maaf, saya baru bisa membantu cek stok, kategori/ukuran pakaian, lokasi toko, dan cara pemesanan. Untuk pertanyaan lain, hubungi admin lewat WhatsApp.';
+    return t(
+      'Maaf, saya baru bisa membantu cek stok, kategori/ukuran pakaian, lokasi toko, dan cara pemesanan. Untuk pertanyaan lain, hubungi admin lewat WhatsApp.',
+      'Sorry, I can only assist with stock availability, clothing categories/sizes, store location, and how to order. For other inquiries, please message our admin on WhatsApp.',
+    );
   };
 
   const kirim = async (teks) => {
@@ -316,7 +355,7 @@ export default function ChatWidget() {
       {buka && (
         <section
           ref={panelRef}
-          aria-label="Asisten Katalog RoyalStore"
+          aria-label={t('Asisten Katalog RoyalStore', 'RoyalStore Catalog Assistant')}
           onKeyDown={(e) => e.key === 'Escape' && setBuka(false)}
           style={{ left: k.x, top: k.y, width: k.w, height: diperkecil ? undefined : k.h }}
           className="fixed z-[45] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)]"
@@ -335,16 +374,18 @@ export default function ChatWidget() {
               <Bot size={20} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[14px] font-semibold leading-tight">Asisten Katalog RoyalStore</p>
+              <p className="truncate text-[14px] font-semibold leading-tight">
+                {t('Asisten Katalog RoyalStore', 'RoyalStore Catalog Assistant')}
+              </p>
               <p className="mt-0.5 flex items-center gap-1.5 overflow-hidden whitespace-nowrap text-[11px] text-blue-100">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
-                Online • Tanya Stok & Info Toko
+                {t('Online • Tanya Stok & Info Toko', 'Online • Ask Stock & Store Info')}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setDiperkecil((d) => !d)}
-              aria-label={diperkecil ? 'Perbesar chat' : 'Perkecil chat'}
+              aria-label={diperkecil ? t('Perbesar chat', 'Expand chat') : t('Perkecil chat', 'Minimize chat')}
               className="rounded-lg p-1.5 hover:bg-white/15"
             >
               {diperkecil ? <ChevronUp size={16} /> : <Minus size={16} />}
@@ -352,7 +393,7 @@ export default function ChatWidget() {
             <button
               type="button"
               onClick={() => setBuka(false)}
-              aria-label="Tutup chat"
+              aria-label={t('Tutup chat', 'Close chat')}
               className="rounded-lg p-1.5 hover:bg-white/15"
             >
               <X size={16} />
@@ -363,7 +404,7 @@ export default function ChatWidget() {
             <>
               <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto bg-white px-3.5 pb-2 pt-3" aria-live="polite">
                 <div className="self-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] text-slate-500">
-                  Mode Pelanggan
+                  {t('Mode Pelanggan', 'Customer Mode')}
                 </div>
                 {pesan.map((m, i) => (
                   <div
@@ -379,7 +420,7 @@ export default function ChatWidget() {
                 ))}
                 {mengetik && (
                   <div className="max-w-[88%] self-start rounded-2xl rounded-tl-md bg-slate-100 px-3 py-1.5 text-[12px] text-slate-400">
-                    Sedang mengetik...
+                    {t('Sedang mengetik...', 'Typing...')}
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2 self-start pt-1">
@@ -410,7 +451,7 @@ export default function ChatWidget() {
               </div>
 
               <div className="flex shrink-0 gap-2 overflow-x-auto bg-white px-3.5 pb-2.5 pt-1">
-                {CHIP.map((c) => (
+                {chip.map((c) => (
                   <button
                     key={c}
                     type="button"
@@ -433,13 +474,13 @@ export default function ChatWidget() {
                   type="text"
                   value={isi}
                   onChange={(e) => setIsi(e.target.value)}
-                  placeholder="Tanya stok atau ukuran..."
-                  aria-label="Tulis pertanyaan"
+                  placeholder={t('Tanya stok atau ukuran...', 'Ask about stock or sizes...')}
+                  aria-label={t('Tulis pertanyaan', 'Write a question')}
                   className="h-9 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-[13px] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-200"
                 />
                 <button
                   type="submit"
-                  aria-label="Kirim"
+                  aria-label={t('Kirim', 'Send')}
                   className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2563EB] text-white hover:bg-blue-700"
                 >
                   <Send size={15} />
@@ -458,9 +499,13 @@ export default function ChatWidget() {
           onPointerMove={gerakFab}
           onPointerUp={lepasFab}
           onPointerCancel={lepasFab}
-          aria-label={buka ? 'Tutup chat' : 'Buka chat'}
+          aria-label={buka ? t('Tutup chat', 'Close chat') : t('Buka chat', 'Open chat')}
           aria-expanded={buka}
-          title={`${buka ? 'Tutup chat' : 'Buka chat'}. Tahan dan tarik untuk memindahkan.`}
+          title={
+            buka
+              ? t('Tutup chat. Tahan dan tarik untuk memindahkan.', 'Close chat. Hold and drag to move.')
+              : t('Buka chat. Tahan dan tarik untuk memindahkan.', 'Open chat. Hold and drag to move.')
+          }
           className="relative flex h-[60px] w-[60px] cursor-grab touch-none select-none items-center justify-center rounded-full active:cursor-grabbing bg-[#2563EB] text-white shadow-[0_12px_28px_-6px_rgba(37,99,235,0.6)] hover:bg-blue-700"
         >
           <MessageCircle size={28} />

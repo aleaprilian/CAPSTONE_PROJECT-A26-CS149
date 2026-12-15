@@ -24,3 +24,18 @@ export const NARASI_RESTOCK = [
     teks: 'Rok Plisket (ukuran S) bergerak lebih lambat dibanding kategori lain. Disarankan tidak restock minggu ini dan memprioritaskan promosi di Instagram Story.',
   },
 ];
+
+export const NARASI_RESTOCK_EN = [
+  {
+    judul: 'Priority Bale Replenishment',
+    teks: 'Peplum Collar Blouse (M) has 2 pcs left and Floral Midi Dress (M) is out of stock (0 pcs). Add 12 pcs of Blouse (sizes M & L) and 8 pcs of Dress before the weekend.',
+  },
+  {
+    judul: 'Prepare for Demand Surge',
+    teks: 'The forecasting model predicts Knit Cardigan (All Sizes) demand rising 22% via WhatsApp. Prepare at least 10 pcs to prevent stockouts.',
+  },
+  {
+    judul: 'Optimize Slow-Moving Stock',
+    teks: 'Pleated Skirt (size S) is moving slower than other categories. Hold off on restocking this week and highlight it on Instagram Stories instead.',
+  },
+];

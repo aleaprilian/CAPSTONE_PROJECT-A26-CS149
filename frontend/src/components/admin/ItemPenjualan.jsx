@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Search, Trash2 } from 'lucide-react';
 import { KATEGORI_MASTER } from '../../constants/produk.js';
+import { useBahasa } from '../../i18n/index.js';
 
 const kelasSelect =
   'h-12 w-full appearance-none rounded-xl border bg-white pl-4 pr-10 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/30';
@@ -12,6 +13,7 @@ const kelasSelect =
  * Produk dan ukuran yang stoknya habis tidak ditampilkan sebagai pilihan.
  */
 export default function ItemPenjualan({ nomor, item, grupList, tersedia, info, galat, bisaHapus, onUbah, onHapus }) {
+  const { t, labelUkuran } = useBahasa();
   const grup = grupList.find((g) => g.kunci === item.grup);
   const idDasar = `item-${item.key}`;
 
@@ -30,15 +32,15 @@ export default function ItemPenjualan({ nomor, item, grupList, tersedia, info, g
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
       <div className="flex min-h-8 items-center justify-between gap-3">
-        <p className="text-sm font-bold text-slate-900">Produk {nomor}</p>
+        <p className="text-sm font-bold text-slate-900">{t(`Produk ${nomor}`, `Product ${nomor}`)}</p>
         {bisaHapus && (
           <button
             type="button"
             onClick={onHapus}
-            aria-label={`Hapus produk ${nomor}`}
+            aria-label={t(`Hapus produk ${nomor}`, `Remove product ${nomor}`)}
             className="flex h-8 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 text-sm font-semibold text-red-600 hover:bg-red-50"
           >
-            <Trash2 size={14} /> Hapus
+            <Trash2 size={14} /> {t('Hapus', 'Remove')}
           </button>
         )}
       </div>
@@ -46,7 +48,7 @@ export default function ItemPenjualan({ nomor, item, grupList, tersedia, info, g
       {item.catatan && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{item.catatan}</p>}
 
       <label htmlFor={`${idDasar}-produk`} className="mt-2 block text-sm font-medium text-slate-700">
-        Produk
+        {t('Produk', 'Product')}
       </label>
       <PilihProduk
         id={`${idDasar}-produk`}
@@ -60,7 +62,7 @@ export default function ItemPenjualan({ nomor, item, grupList, tersedia, info, g
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor={`${idDasar}-ukuran`} className="block text-sm font-medium text-slate-700">
-            Ukuran
+            {t('Ukuran', 'Size')}
           </label>
           <div className="relative mt-2">
             <select
@@ -73,10 +75,10 @@ export default function ItemPenjualan({ nomor, item, grupList, tersedia, info, g
                 galat?.ukuran ? 'border-red-400' : 'border-slate-200'
               } ${item.produkId ? 'text-slate-900' : 'text-slate-400'}`}
             >
-              <option value="">Pilih ukuran</option>
+              <option value="">{t('Pilih ukuran', 'Select size')}</option>
               {varianTersedia.map((v) => (
                 <option key={v.id} value={v.id} className="text-slate-900">
-                  {v.ukuran}
+                  {labelUkuran(v.ukuran)}
                 </option>
               ))}
             </select>
@@ -87,7 +89,7 @@ export default function ItemPenjualan({ nomor, item, grupList, tersedia, info, g
 
         <div>
           <label htmlFor={`${idDasar}-jumlah`} className="block text-sm font-medium text-slate-700">
-            Jumlah Terjual
+            {t('Jumlah Terjual', 'Quantity Sold')}
           </label>
           <div className="relative mt-2">
             <input
@@ -118,6 +120,7 @@ export default function ItemPenjualan({ nomor, item, grupList, tersedia, info, g
  * Bisa dipakai dengan keyboard: panah atas/bawah untuk berpindah, Enter memilih, Esc menutup.
  */
 function PilihProduk({ id, grupList, nilai, galat, onPilih }) {
+  const { t, labelKategori, labelWarna } = useBahasa();
   const [buka, setBuka] = useState(false);
   const [kata, setKata] = useState('');
   const [aktif, setAktif] = useState(0);
@@ -217,7 +220,9 @@ function PilihProduk({ id, grupList, nilai, galat, onPilih }) {
         }`}
       >
         <span className={`truncate ${terpilih ? 'text-slate-900' : 'text-slate-400'}`}>
-          {terpilih ? `${terpilih.nama} — ${terpilih.warna} (Sisa ${terpilih.sisa} pcs)` : 'Pilih produk'}
+          {terpilih
+            ? `${terpilih.nama} — ${labelWarna(terpilih.warna)} (${t('Sisa', 'Left')} ${terpilih.sisa} pcs)`
+            : t('Pilih produk', 'Select product')}
         </span>
       </button>
       <ChevronDown
@@ -239,8 +244,8 @@ function PilihProduk({ id, grupList, nilai, galat, onPilih }) {
                   setAktif(0);
                 }}
                 onKeyDown={tombolKeyboard}
-                placeholder="Cari nama produk, warna, atau kategori"
-                aria-label="Cari produk"
+                placeholder={t('Cari nama produk, warna, atau kategori', 'Search product name, color, or category')}
+                aria-label={t('Cari produk', 'Search products')}
                 aria-controls={idDaftar}
                 aria-activedescendant={urut[aktif] ? `${id}-opsi-${aktif}` : undefined}
                 className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-500/30"
@@ -248,10 +253,10 @@ function PilihProduk({ id, grupList, nilai, galat, onPilih }) {
             </div>
           </div>
 
-          <ul ref={daftarRef} id={idDaftar} role="listbox" aria-label="Daftar produk" className="max-h-72 overflow-y-auto py-1">
+          <ul ref={daftarRef} id={idDaftar} role="listbox" aria-label={t('Daftar produk', 'Product list')} className="max-h-72 overflow-y-auto py-1">
             {urut.length === 0 && (
               <li className="px-4 py-6 text-center text-sm text-slate-500">
-                {grupList.length === 0 ? 'Semua produk sedang habis.' : 'Produk tidak ditemukan.'}
+                {grupList.length === 0 ? t('Semua produk sedang habis.', 'All products are out of stock.') : t('Produk tidak ditemukan.', 'No products found.')}
               </li>
             )}
             {KATEGORI_MASTER.map((k) => {
@@ -260,7 +265,7 @@ function PilihProduk({ id, grupList, nilai, galat, onPilih }) {
               return (
                 <li key={k.id} role="presentation">
                   <p className="px-4 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    {k.nama_kategori}
+                    {labelKategori(k.nama_kategori)}
                   </p>
                   <ul role="presentation">
                     {isi.map((g) => {
@@ -282,9 +287,9 @@ function PilihProduk({ id, grupList, nilai, galat, onPilih }) {
                           } ${dipilih ? 'font-semibold text-blue-700' : 'text-slate-800'}`}
                         >
                           <span className="min-w-0 truncate">
-                            {g.nama} <span className="text-slate-500">— {g.warna}</span>
+                            {g.nama} <span className="text-slate-500">— {labelWarna(g.warna)}</span>
                           </span>
-                          <span className="shrink-0 text-xs text-slate-500">Sisa {g.sisa} pcs</span>
+                          <span className="shrink-0 text-xs text-slate-500">{t(`Sisa ${g.sisa} pcs`, `${g.sisa} pcs left`)}</span>
                         </li>
                       );
                     })}

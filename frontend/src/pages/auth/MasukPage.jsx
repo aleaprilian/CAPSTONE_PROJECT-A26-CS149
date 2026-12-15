@@ -5,11 +5,13 @@ import { KartuForm, KartuInfo, KepalaAuth, PesanGalat, kelasInput } from '../../
 import Spinner from '../../components/ui/Spinner.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useBahasa } from '../../i18n/index.js';
 import { AKUN_SIMULASI } from '../../services/authService.js';
 
 export default function MasukPage() {
   const { masuk, sudahMasuk } = useAuth();
   const toast = useToast();
+  const { t } = useBahasa();
   const navigate = useNavigate();
   const lokasi = useLocation();
   const tujuan = lokasi.state?.dari?.startsWith('/admin') ? lokasi.state.dari : '/admin/beranda';
@@ -31,8 +33,8 @@ export default function MasukPage() {
   const kirim = async (e) => {
     e.preventDefault();
     const baru = {};
-    if (!nilai.identitas.trim()) baru.identitas = 'Nama pengguna atau email wajib diisi.';
-    if (!nilai.kataSandi) baru.kataSandi = 'Kata sandi wajib diisi.';
+    if (!nilai.identitas.trim()) baru.identitas = t('Nama pengguna atau email wajib diisi.', 'Username or email is required.');
+    if (!nilai.kataSandi) baru.kataSandi = t('Kata sandi wajib diisi.', 'Password is required.');
     setGalat(baru);
     if (Object.keys(baru).length > 0) return;
 
@@ -40,7 +42,7 @@ export default function MasukPage() {
     setGalatServer('');
     try {
       const sesi = await masuk({ identitas: nilai.identitas, kataSandi: nilai.kataSandi });
-      toast.sukses(`Berhasil masuk. Selamat datang kembali, ${sesi.pengguna.nama}.`);
+      toast.sukses(t(`Berhasil masuk. Selamat datang kembali, ${sesi.pengguna.nama}.`, `Signed in. Welcome back, ${sesi.pengguna.nama}.`));
       navigate(tujuan, { replace: true });
     } catch (err) {
       setGalatServer(err.message);
@@ -51,15 +53,18 @@ export default function MasukPage() {
   return (
     <>
       <KepalaAuth
-        judul="Kelola Stok Lebih Cepat, Akurat & Mudah"
-        subjudul="Sistem manajemen stok pakaian untuk Royal Thrift Store"
+        judul={t('Kelola Stok Lebih Cepat, Akurat & Mudah', 'Manage Inventory Faster, Accurately & Effortlessly')}
+        subjudul={t('Sistem manajemen stok pakaian untuk Royal Thrift Store', 'Clothing inventory management system for Royal Thrift Store')}
       />
 
       <div className="mt-10 grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
         <KartuForm className="w-full max-w-[500px] justify-self-center lg:justify-self-start">
-          <h2 className="text-[28px] font-bold tracking-tight text-slate-900">Masuk</h2>
+          <h2 className="text-[28px] font-bold tracking-tight text-slate-900">{t('Masuk', 'Sign In')}</h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-500">
-            Silakan masuk menggunakan akun admin untuk mengelola stok dan melihat rekomendasi restock.
+            {t(
+              'Silakan masuk menggunakan akun admin untuk mengelola stok dan melihat rekomendasi restock.',
+              'Sign in with your admin account to manage inventory and view restock recommendations.',
+            )}
           </p>
 
           <form onSubmit={kirim} noValidate className="mt-7 space-y-5">
@@ -75,7 +80,7 @@ export default function MasukPage() {
 
             <div>
               <label htmlFor="identitas" className="text-sm font-semibold text-slate-800">
-                Nama Pengguna
+                {t('Nama Pengguna', 'Username')}
               </label>
               <div className="relative mt-2">
                 <User size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -85,7 +90,7 @@ export default function MasukPage() {
                   autoComplete="username"
                   value={nilai.identitas}
                   onChange={ubah('identitas')}
-                  placeholder="Masukkan nama pengguna atau email"
+                  placeholder={t('Masukkan nama pengguna atau email', 'Enter username or email')}
                   aria-invalid={Boolean(galat.identitas)}
                   aria-describedby={galat.identitas ? 'galat-identitas' : undefined}
                   className={`${kelasInput} pl-11 ${galat.identitas ? 'border-red-400' : 'border-slate-200'}`}
@@ -96,7 +101,7 @@ export default function MasukPage() {
 
             <div>
               <label htmlFor="kata-sandi" className="text-sm font-semibold text-slate-800">
-                Kata Sandi
+                {t('Kata Sandi', 'Password')}
               </label>
               <div className="relative mt-2">
                 <Lock size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -106,16 +111,16 @@ export default function MasukPage() {
                   autoComplete="current-password"
                   value={nilai.kataSandi}
                   onChange={ubah('kataSandi')}
-                  placeholder="Masukkan kata sandi"
+                  placeholder={t('Masukkan kata sandi', 'Enter password')}
                   aria-invalid={Boolean(galat.kataSandi)}
                   aria-describedby={galat.kataSandi ? 'galat-sandi' : undefined}
                   className={`${kelasInput} pl-11 pr-12 ${galat.kataSandi ? 'border-red-400' : 'border-slate-200'}`}
                 />
                 <button
                   type="button"
-                  onClick={() => setLihatKataSandi((t) => !t)}
+                  onClick={() => setLihatKataSandi((v) => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:text-slate-600"
-                  aria-label={lihatKataSandi ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                  aria-label={lihatKataSandi ? t('Sembunyikan kata sandi', 'Hide password') : t('Tampilkan kata sandi', 'Show password')}
                   aria-pressed={lihatKataSandi}
                 >
                   {lihatKataSandi ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -124,7 +129,7 @@ export default function MasukPage() {
               <PesanGalat id="galat-sandi">{galat.kataSandi}</PesanGalat>
               <div className="mt-2 text-right">
                 <Link to="/lupa-kata-sandi" className="text-xs font-medium text-blue-600 hover:underline">
-                  Lupa Kata Sandi?
+                  {t('Lupa Kata Sandi?', 'Forgot Password?')}
                 </Link>
               </div>
             </div>
@@ -136,17 +141,17 @@ export default function MasukPage() {
             >
               {memproses ? (
                 <>
-                  <Spinner /> Memproses...
+                  <Spinner /> {t('Memproses...', 'Signing in...')}
                 </>
               ) : (
-                'Masuk'
+                t('Masuk', 'Sign In')
               )}
             </button>
 
             {import.meta.env.DEV && (
               <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                Mode pengembangan: gunakan <strong>{AKUN_SIMULASI.identitas[0]}</strong> dan kata sandi{' '}
-                <strong>{AKUN_SIMULASI.kataSandi}</strong>.
+                {t('Mode pengembangan: gunakan', 'Dev mode: use')} <strong>{AKUN_SIMULASI.identitas[0]}</strong>{' '}
+                {t('dan kata sandi', 'and password')} <strong>{AKUN_SIMULASI.kataSandi}</strong>.
               </p>
             )}
           </form>
@@ -155,22 +160,28 @@ export default function MasukPage() {
             to="/"
             className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800"
           >
-            <ArrowLeft size={14} /> Kembali ke katalog
+            <ArrowLeft size={14} /> {t('Kembali ke katalog', 'Back to catalog')}
           </Link>
         </KartuForm>
 
         <ul className="space-y-4">
-          <KartuInfo ikon={Search} judul="Cek Ketersediaan Ukuran (< 3 Detik)">
-            Cari stok berdasarkan nama baju, kategori, dan ukuran (S, M, L, XL, Semua Ukuran) secara instan saat
-            melayani pelanggan.
+          <KartuInfo ikon={Search} judul={t('Cek Ketersediaan Ukuran (< 3 Detik)', 'Check Size Availability (< 3 Seconds)')}>
+            {t(
+              'Cari stok berdasarkan nama baju, kategori, dan ukuran (S, M, L, XL, Semua Ukuran) secara instan saat melayani pelanggan.',
+              'Search stock instantly by product name, category, and size (S, M, L, XL, All Sizes) while assisting customers.',
+            )}
           </KartuInfo>
-          <KartuInfo ikon={Camera} warna="kuning" judul="Pembaruan Stok Otomatis & Pindai Foto AI">
-            Stok berkurang otomatis saat penjualan dicatat, dan kategori serta warna pakaian terisi otomatis dari
-            foto produk.
+          <KartuInfo ikon={Camera} warna="kuning" judul={t('Pembaruan Stok Otomatis & Pindai Foto AI', 'Automatic Stock Updates & AI Photo Scan')}>
+            {t(
+              'Stok berkurang otomatis saat penjualan dicatat, dan kategori serta warna pakaian terisi otomatis dari foto produk.',
+              'Stock deducts automatically when sales are recorded, while category and color autofill from product photos.',
+            )}
           </KartuInfo>
-          <KartuInfo ikon={Sparkles} warna="hijau" judul="Prediksi Permintaan & Rekomendasi Restock AI">
-            Pantau produk terlaris, peringatan stok menipis, serta saran pengisian ulang bal pakaian mingguan
-            berbasis AI.
+          <KartuInfo ikon={Sparkles} warna="hijau" judul={t('Prediksi Permintaan & Rekomendasi Restock AI', 'Demand Forecasting & AI Restock Advice')}>
+            {t(
+              'Pantau produk terlaris, peringatan stok menipis, serta saran pengisian ulang bal pakaian mingguan berbasis AI.',
+              'Track best sellers, low-stock alerts, and AI-powered weekly restock recommendations.',
+            )}
           </KartuInfo>
         </ul>
       </div>

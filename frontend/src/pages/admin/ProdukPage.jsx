@@ -9,6 +9,7 @@ import Spinner from '../../components/ui/Spinner.jsx';
 import { KATEGORI_MASTER, UKURAN_FILTER } from '../../constants/produk.js';
 import { useProducts } from '../../context/ProductContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useBahasa } from '../../i18n/index.js';
 import { getBatasMenipis, getStatusStok } from '../../utils/stock.js';
 
 const JUMLAH_PER_HALAMAN = 8;
@@ -33,6 +34,7 @@ function urutkan(daftar, urut) {
 export default function ProdukPage() {
   const { produk, memuat, galat, muat, hapus } = useProducts();
   const toast = useToast();
+  const { t, labelKategori, labelUkuran, labelWarna } = useBahasa();
   const navigate = useNavigate();
 
   const [params] = useSearchParams();
@@ -51,14 +53,17 @@ export default function ProdukPage() {
 
   const opsiKategori = useMemo(
     () => [
-      { value: 'semua', label: 'Semua' },
-      ...KATEGORI_MASTER.map((k) => ({ value: k.nama_kategori, label: k.nama_kategori })),
+      { value: 'semua', label: t('Semua', 'All') },
+      ...KATEGORI_MASTER.map((k) => ({ value: k.nama_kategori, label: labelKategori(k.nama_kategori) })),
     ],
-    [],
+    [t, labelKategori],
   );
   const opsiUkuran = useMemo(
-    () => [{ value: 'semua', label: 'Semua' }, ...UKURAN_FILTER.map((u) => ({ value: u, label: u }))],
-    [],
+    () => [
+      { value: 'semua', label: t('Semua', 'All') },
+      ...UKURAN_FILTER.map((u) => ({ value: u, label: labelUkuran(u) })),
+    ],
+    [t, labelUkuran],
   );
 
   const hasilFilter = useMemo(() => {
@@ -95,7 +100,7 @@ export default function ProdukPage() {
     setGalatHapus('');
     try {
       await hapus(target.id);
-      toast.sukses(`Produk "${target.nama_produk}" berhasil dihapus.`);
+      toast.sukses(t(`Produk "${target.nama_produk}" berhasil dihapus.`, `Product "${target.nama_produk}" deleted successfully.`));
       setTarget(null);
     } catch (err) {
       setGalatHapus(err.message);
@@ -109,15 +114,17 @@ export default function ProdukPage() {
     <div className="mx-auto max-w-[1100px] lg:max-w-none">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Produk</h1>
-          <p className="mt-1 text-sm text-slate-500">Daftar semua produk beserta jumlah stok per ukuran</p>
+          <h1 className="text-3xl font-extrabold tracking-tight">{t('Produk', 'Products')}</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {t('Daftar semua produk beserta jumlah stok per ukuran', 'All products and their stock quantities per size')}
+          </p>
         </div>
         <Link
           to="/admin/produk/tambah"
           className="flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
         >
           <Plus size={16} strokeWidth={2.2} />
-          Tambah Produk
+          {t('Tambah Produk', 'Add Product')}
         </Link>
       </div>
 
@@ -127,7 +134,7 @@ export default function ProdukPage() {
         <div className="mt-5 min-h-[200px]">
           {memuat && (
             <p className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500" role="status">
-              <Spinner /> Memuat data produk...
+              <Spinner /> {t('Memuat data produk...', 'Loading products...')}
             </p>
           )}
 
@@ -139,14 +146,16 @@ export default function ProdukPage() {
                 onClick={muat}
                 className="mt-4 h-10 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Coba lagi
+                {t('Coba lagi', 'Try again')}
               </button>
             </div>
           )}
 
           {!memuat && !galat && total === 0 && (
             <p className="py-16 text-center text-sm text-slate-500">
-              {produk.length === 0 ? 'Belum ada produk. Klik Tambah Produk untuk memulai.' : 'Produk tidak ditemukan.'}
+              {produk.length === 0
+                ? t('Belum ada produk. Klik Tambah Produk untuk memulai.', 'No products yet. Click Add Product to get started.')
+                : t('Produk tidak ditemukan.', 'No matching products found.')}
             </p>
           )}
 
@@ -165,7 +174,10 @@ export default function ProdukPage() {
         {!memuat && !galat && total > 0 && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
             <p className="text-xs text-slate-500" aria-live="polite">
-              Menampilkan {awal + 1} sampai {awal + tampil.length} dari {total} produk
+              {t(
+                `Menampilkan ${awal + 1} sampai ${awal + tampil.length} dari ${total} produk`,
+                `Showing ${awal + 1} to ${awal + tampil.length} of ${total} products`,
+              )}
             </p>
             <Pagination halaman={halamanAktif} totalHalaman={totalHalaman} onUbah={setHalaman} />
           </div>
@@ -173,22 +185,27 @@ export default function ProdukPage() {
       </section>
 
       <p className="mt-3 text-xs text-slate-400">
-        Status stok otomatis: Habis = 0 pcs, Menipis = 1 sampai {getBatasMenipis()} pcs, Tersedia = lebih dari{' '}
-        {getBatasMenipis()} pcs (ambang batas dapat diubah di Pengaturan).
+        {t(
+          `Status stok otomatis: Habis = 0 pcs, Menipis = 1 sampai ${getBatasMenipis()} pcs, Tersedia = lebih dari ${getBatasMenipis()} pcs (ambang batas dapat diubah di Pengaturan).`,
+          `Automatic stock status: Out of Stock = 0 pcs, Low Stock = 1 to ${getBatasMenipis()} pcs, In Stock = more than ${getBatasMenipis()} pcs (threshold can be changed in Settings).`,
+        )}
       </p>
 
       <ConfirmDialog
         buka={Boolean(target)}
         ikon={Trash2}
         nadaTombol="danger"
-        judul="Hapus Produk?"
+        judul={t('Hapus Produk?', 'Delete Product?')}
         deskripsi={
           target
-            ? `"${target.nama_produk}" (${target.warna}, ${target.ukuran}) akan dihapus dari daftar stok dan katalog pelanggan. Tindakan ini tidak dapat dibatalkan.`
+            ? t(
+                `"${target.nama_produk}" (${target.warna}, ${target.ukuran}) akan dihapus dari daftar stok dan katalog pelanggan. Tindakan ini tidak dapat dibatalkan.`,
+                `"${target.nama_produk}" (${labelWarna(target.warna)}, ${labelUkuran(target.ukuran)}) will be removed from inventory and the public catalog. This action cannot be undone.`,
+              )
             : ''
         }
-        labelKonfirmasi="Ya, Hapus"
-        labelMemproses="Menghapus..."
+        labelKonfirmasi={t('Ya, Hapus', 'Yes, Delete')}
+        labelMemproses={t('Menghapus...', 'Deleting...')}
         memproses={menghapus}
         galat={galatHapus}
         onKonfirmasi={konfirmasiHapus}

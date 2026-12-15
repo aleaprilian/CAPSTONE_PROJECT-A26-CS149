@@ -16,6 +16,7 @@ import { perkecilFoto, validasiFoto } from '../../utils/gambar.js';
 import { adaPerubahan, hitungPerubahan } from '../../utils/perubahanProduk.js';
 import { validasiProduk, validasiStok } from '../../utils/validasi.js';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useBahasa } from '../../i18n/index.js';
 
 const NILAI_KOSONG = {
   nama_produk: '',
@@ -43,14 +44,20 @@ const kelasInput = (ada) =>
   }`;
 
 function LencanaAI() {
+  const { t } = useBahasa();
   return (
-    <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700">Otomatis AI</span>
+    <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+      {t('Otomatis AI', 'AI Auto-fill')}
+    </span>
   );
 }
 
 function LencanaReview() {
+  const { t } = useBahasa();
   return (
-    <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Perlu Review</span>
+    <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+      {t('Perlu Review', 'Needs Review')}
+    </span>
   );
 }
 
@@ -76,6 +83,7 @@ function Galat({ id, children }) {
 export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLihatProduk }) {
   const tambah = mode === 'tambah';
   const toast = useToast();
+  const { t, isEn, labelKategori, labelWarna } = useBahasa();
   const idForm = useId();
 
   const [nilai, setNilai] = useState({ ...NILAI_KOSONG, ...nilaiAwal });
@@ -139,7 +147,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
 
   const pindai = async () => {
     if (!fileRef.current) {
-      setGalatFoto('Unggah foto pakaian terlebih dahulu sebelum memindai.');
+      setGalatFoto(t('Unggah foto pakaian terlebih dahulu sebelum memindai.', 'Please upload a clothing photo before scanning.'));
       return;
     }
     setMemindai(true);
@@ -175,12 +183,12 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
     setGalat(hasil);
     const pertama = URUTAN_FIELD.find((k) => hasil[k]);
     if (pertama) {
-      setGalatForm('Data belum lengkap. Periksa kolom yang ditandai merah lalu simpan lagi.');
+      setGalatForm(t('Data belum lengkap. Periksa kolom yang ditandai merah lalu simpan lagi.', 'Incomplete form. Please fix the highlighted fields and try again.'));
       document.getElementById(`${idForm}-${ID_FIELD[pertama]}`)?.focus();
       return;
     }
     if (!tambah && !adaPerubahan(asli, nilai)) {
-      toast.info('Belum ada perubahan untuk disimpan.');
+      toast.info(t('Belum ada perubahan untuk disimpan.', 'No changes to save.'));
       return;
     }
     setGalatForm('');
@@ -253,7 +261,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
         mode={mode}
         namaProduk={hasilSimpan?.nama ?? ''}
         stok={hasilSimpan?.stok ?? 0}
-        labelTetap={tambah ? 'Tambah Produk Lagi' : 'Tetap di Halaman'}
+        labelTetap={tambah ? t('Tambah Produk Lagi', 'Add Another Product') : t('Tetap di Halaman', 'Stay Here')}
         onTetap={tutupBerhasil}
         onLihat={onLihatProduk ?? onBatal}
       />
@@ -272,7 +280,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
     <>
       <div>
         <label htmlFor={idInput('nama_produk')} className="text-sm font-semibold text-slate-800">
-          Nama Produk
+          {t('Nama Produk', 'Product Name')}
         </label>
         <input
           id={idInput('nama_produk')}
@@ -281,7 +289,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
           maxLength={80}
           onChange={(e) => ubah('nama_produk', e.target.value)}
           onBlur={() => nilai.nama_produk && cekSatuField('nama_produk')}
-          placeholder="Contoh: Blouse Putih Lengan Balon"
+          placeholder={t('Contoh: Blouse Putih Lengan Balon', 'Example: White Puff Sleeve Blouse')}
           aria-invalid={Boolean(galat.nama_produk)}
           aria-describedby={galat.nama_produk ? idInput('galat-nama') : undefined}
           className={`mt-2 ${kelasInput(galat.nama_produk)}`}
@@ -292,7 +300,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
       <div className="grid gap-5 sm:grid-cols-2">
         <div className={top3.length > 0 ? 'sm:col-span-2' : ''}>
           <label htmlFor={idInput('category_id')} className="text-sm font-semibold text-slate-800">
-            Kategori
+            {t('Kategori', 'Category')}
             {aiField.kategori && <LencanaAI />}
             {perluReview && <LencanaReview />}
           </label>
@@ -300,7 +308,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
           {top3.length > 0 && (
             <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
               <p id={idInput('judul-top3')} className="text-xs font-semibold text-slate-600">
-                Rekomendasi AI: Top 3 kategori. Klik untuk memilih.
+                {t('Rekomendasi AI: Top 3 kategori. Klik untuk memilih.', 'AI Suggestion: Top 3 categories. Click to select.')}
               </p>
               <div role="group" aria-labelledby={idInput('judul-top3')} className="mt-2 grid grid-cols-3 gap-2">
                 {top3.map((item, i) => {
@@ -318,12 +326,14 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
                       }`}
                     >
                       <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                        Peringkat {i + 1}
+                        {t(`Peringkat ${i + 1}`, `Rank ${i + 1}`)}
                       </span>
-                      <span className="mt-0.5 block text-sm font-bold text-slate-900">{item.kategori}</span>
+                      <span className="mt-0.5 block text-sm font-bold text-slate-900">{labelKategori(item.kategori)}</span>
                       {item.skor !== null && (
                         <>
-                          <span className="mt-0.5 block text-xs font-semibold text-slate-600">{persen(item.skor)} cocok</span>
+                          <span className="mt-0.5 block text-xs font-semibold text-slate-600">
+                            {persen(item.skor)} {t('cocok', 'match')}
+                          </span>
                           <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
                             <span
                               className={`block h-full rounded-full ${aktif ? 'bg-blue-600' : 'bg-slate-400'}`}
@@ -336,7 +346,9 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
                   );
                 })}
               </div>
-              <p className="mt-3 text-xs text-slate-500">Tidak ada yang sesuai? Pilih kategori lain dari daftar di bawah.</p>
+              <p className="mt-3 text-xs text-slate-500">
+                {t('Tidak ada yang sesuai? Pilih kategori lain dari daftar di bawah.', 'None of these match? Pick another category from the dropdown below.')}
+              </p>
             </div>
           )}
 
@@ -349,10 +361,10 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
               aria-describedby={galat.category_id ? idInput('galat-kategori') : undefined}
               className={`${kelasInput(galat.category_id)} appearance-none pr-10 ${nilai.category_id ? '' : 'text-slate-400'}`}
             >
-              <option value="">Pilih kategori</option>
+              <option value="">{t('Pilih kategori', 'Select category')}</option>
               {KATEGORI_MASTER.map((k) => (
                 <option key={k.id} value={k.id}>
-                  {k.nama_kategori}
+                  {labelKategori(k.nama_kategori)}
                 </option>
               ))}
             </select>
@@ -363,7 +375,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
 
         <div>
           <label htmlFor={idInput('warna')} className="text-sm font-semibold text-slate-800">
-            Warna
+            {t('Warna', 'Color')}
             {aiField.warna && <LencanaAI />}
           </label>
           <input
@@ -373,7 +385,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
             maxLength={40}
             onChange={(e) => ubah('warna', e.target.value)}
             onBlur={() => nilai.warna && cekSatuField('warna')}
-            placeholder="Contoh: Putih"
+            placeholder={t('Contoh: Putih', 'Example: White')}
             aria-invalid={Boolean(galat.warna)}
             aria-describedby={galat.warna ? idInput('galat-warna') : undefined}
             className={`mt-2 ${kelasInput(galat.warna)}`}
@@ -385,7 +397,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
       <div className={tambah ? '' : 'grid gap-5 sm:grid-cols-2'}>
         <div>
           <span id={idInput('label-ukuran')} tabIndex={-1} className="text-sm font-semibold text-slate-800 outline-none">
-            Ukuran
+            {t('Ukuran', 'Size')}
           </span>
           <div className="mt-2">
             <SizeSelector
@@ -401,7 +413,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
 
         <div className={tambah ? 'mt-5' : ''}>
           <label htmlFor={idInput('stok_pcs')} className="text-sm font-semibold text-slate-800">
-            {tambah ? 'Jumlah Stok Awal (pcs)' : 'Jumlah Stok (pcs)'}
+            {tambah ? t('Jumlah Stok Awal (pcs)', 'Initial Stock Quantity (pcs)') : t('Jumlah Stok (pcs)', 'Stock Quantity (pcs)')}
           </label>
           <div className={`relative mt-2 ${tambah ? 'max-w-[220px]' : ''}`}>
             <input
@@ -426,7 +438,9 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
           </div>
           <Galat id={idInput('galat-stok')}>{galat.stok_pcs}</Galat>
           <p id={idInput('petunjuk-stok')} className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            {tambah ? 'Isi dengan bilangan bulat, minimal 0.' : 'Bilangan bulat, minimal 0. Status stok akan diperbarui otomatis.'}
+            {tambah
+              ? t('Isi dengan bilangan bulat, minimal 0.', 'Enter a whole number, minimum 0.')
+              : t('Bilangan bulat, minimal 0. Status stok akan diperbarui otomatis.', 'Whole number, minimum 0. Stock status updates automatically.')}
             {stokValid && <StatusBadge stok={Number(nilai.stok_pcs)} />}
           </p>
         </div>
@@ -442,7 +456,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
         disabled={memproses}
         className="h-12 rounded-xl border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
       >
-        Batal
+        {t('Batal', 'Cancel')}
       </button>
       <button
         type="submit"
@@ -451,12 +465,12 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
       >
         {memproses ? (
           <>
-            <Spinner /> Menyimpan...
+            <Spinner /> {t('Menyimpan...', 'Saving...')}
           </>
         ) : tambah ? (
-          'Simpan Produk'
+          t('Simpan Produk', 'Save Product')
         ) : (
-          'Simpan Perubahan'
+          t('Simpan Perubahan', 'Save Changes')
         )}
       </button>
     </div>
@@ -477,9 +491,9 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
       <>
         <form onSubmit={kirim} noValidate className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold text-slate-900">Ubah Data Produk</h2>
+            <h2 className="text-xl font-bold text-slate-900">{t('Ubah Data Produk', 'Edit Product Details')}</h2>
             <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-              Mengubah: {nilaiAwal.nama_produk}
+              {t('Mengubah:', 'Editing:')} {nilaiAwal.nama_produk}
             </span>
           </div>
           {banner}
@@ -498,10 +512,12 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
     >
       <TriangleAlert size={18} className="mt-0.5 shrink-0 text-amber-600" />
       <div>
-        <p className="font-bold">Perlu Review</p>
+        <p className="font-bold">{t('Perlu Review', 'Needs Review')}</p>
         <p className="mt-0.5">
-          AI kurang yakin dengan kategori pakaian ini, misalnya dress tanpa lengan yang bisa mirip blouse atau kemeja. Pastikan
-          kategori sudah benar: pilih salah satu dari Top 3 di bawah atau pilih kategori lain dari daftar.
+          {t(
+            'AI kurang yakin dengan kategori pakaian ini, misalnya dress tanpa lengan yang bisa mirip blouse atau kemeja. Pastikan kategori sudah benar: pilih salah satu dari Top 3 di bawah atau pilih kategori lain dari daftar.',
+            'AI has low confidence for this item category (e.g. a sleeveless dress resembling a blouse or shirt). Please verify by picking one of the Top 3 suggestions or choosing from the dropdown.',
+          )}
         </p>
       </div>
     </div>
@@ -511,7 +527,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
     <>
       <form onSubmit={kirim} noValidate className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <section className="rounded-2xl border border-slate-200 bg-white p-6">
-          <h2 className="text-lg font-bold text-slate-900">Foto Produk</h2>
+          <h2 className="text-lg font-bold text-slate-900">{t('Foto Produk', 'Product Photo')}</h2>
 
           <div
             onDragOver={(e) => {
@@ -530,13 +546,13 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
           >
             {nilai.foto_url ? (
               <>
-                <img src={nilai.foto_url} alt="Pratinjau foto produk" className="absolute inset-0 h-full w-full object-cover" />
+                <img src={nilai.foto_url} alt={t('Pratinjau foto produk', 'Product photo preview')} className="absolute inset-0 h-full w-full object-cover" />
                 <button
                   type="button"
                   onClick={() => inputFileRef.current?.click()}
                   className="absolute bottom-3 right-3 rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow hover:bg-white"
                 >
-                  Ganti foto
+                  {t('Ganti foto', 'Change photo')}
                 </button>
               </>
             ) : (
@@ -546,8 +562,10 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
                 className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center"
               >
                 <Camera size={34} strokeWidth={1.6} className="text-blue-600" />
-                <span className="text-sm font-semibold text-slate-800">Unggah atau ambil foto pakaian</span>
-                <span className="text-xs text-slate-500">JPG atau PNG, maksimal 5 MB</span>
+                <span className="text-sm font-semibold text-slate-800">
+                  {t('Unggah atau ambil foto pakaian', 'Upload or capture clothing photo')}
+                </span>
+                <span className="text-xs text-slate-500">{t('JPG atau PNG, maksimal 5 MB', 'JPG or PNG, max 5 MB')}</span>
               </button>
             )}
             <input
@@ -557,7 +575,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
               capture="environment"
               className="sr-only"
               tabIndex={-1}
-              aria-label="Pilih file foto produk"
+              aria-label={t('Pilih file foto produk', 'Choose product photo file')}
               onChange={(e) => {
                 pilihFoto(e.target.files?.[0]);
                 e.target.value = '';
@@ -579,11 +597,11 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
           >
             {memindai ? (
               <>
-                <Spinner /> Memindai foto...
+                <Spinner /> {t('Memindai foto...', 'Scanning photo...')}
               </>
             ) : (
               <>
-                <ScanLine size={16} /> Pindai Foto Produk
+                <ScanLine size={16} /> {t('Pindai Foto Produk', 'Scan Product Photo')}
               </>
             )}
           </button>
@@ -598,14 +616,30 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
               }`}
             >
               {hasilPindai.perlu_review ? (
+                isEn ? (
+                  <>
+                    {hasilPindai.warna && (
+                      <>
+                        Detected color: <strong>{labelWarna(hasilPindai.warna)}</strong>.{' '}
+                      </>
+                    )}
+                    Category has low confidence and <strong>needs review</strong>. Check the Top 3 suggestions on the right.
+                  </>
+                ) : (
+                  <>
+                    {hasilPindai.warna && (
+                      <>
+                        Warna terdeteksi: <strong>{hasilPindai.warna}</strong>.{' '}
+                      </>
+                    )}
+                    Kategori masih ragu dan <strong>perlu direview</strong>. Lihat rekomendasi Top 3 pada kolom Kategori di sebelah
+                    kanan.
+                  </>
+                )
+              ) : isEn ? (
                 <>
-                  {hasilPindai.warna && (
-                    <>
-                      Warna terdeteksi: <strong>{hasilPindai.warna}</strong>.{' '}
-                    </>
-                  )}
-                  Kategori masih ragu dan <strong>perlu direview</strong>. Lihat rekomendasi Top 3 pada kolom Kategori di sebelah
-                  kanan.
+                  Scan result: category <strong>{labelKategori(hasilPindai.kategori)}</strong>, color{' '}
+                  <strong>{labelWarna(hasilPindai.warna)}</strong>. The form on the right has been auto-filled and can still be edited.
                 </>
               ) : (
                 <>
@@ -618,7 +652,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
         </section>
 
         <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-          <h2 className="text-lg font-bold text-slate-900">Detail Produk</h2>
+          <h2 className="text-lg font-bold text-slate-900">{t('Detail Produk', 'Product Details')}</h2>
           {banner}
           {bannerReview}
           {bidangDetail}

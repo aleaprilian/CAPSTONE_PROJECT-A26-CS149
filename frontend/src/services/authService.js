@@ -1,5 +1,6 @@
 import api, { AppError, normalisasiGalat } from './api.js';
 import { simpanSesi, hapusSesi } from './authStorage.js';
+import { teks } from '../i18n/store.js';
 
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -25,7 +26,7 @@ export async function masuk({ identitas, kataSandi }) {
       const cocok =
         AKUN_SIMULASI.identitas.includes(identitas.trim().toLowerCase()) &&
         kataSandi === AKUN_SIMULASI.kataSandi;
-      if (!cocok) throw new AppError('Nama pengguna atau kata sandi salah. Periksa lalu coba lagi.', { status: 401 });
+      if (!cocok) throw new AppError(teks('Nama pengguna atau kata sandi salah. Periksa lalu coba lagi.', 'Incorrect username or password. Please check and try again.'), { status: 401 });
       const sesi = { token: 'token-simulasi', pengguna: AKUN_SIMULASI.profil };
       simpanSesi(sesi);
       return sesi;
@@ -35,7 +36,7 @@ export async function masuk({ identitas, kataSandi }) {
     simpanSesi(sesi);
     return sesi;
   } catch (error) {
-    throw normalisasiGalat(error, 'Gagal masuk. Coba lagi.');
+    throw normalisasiGalat(error, teks('Gagal masuk. Coba lagi.', 'Failed to sign in. Please try again.'));
   }
 }
 
@@ -48,14 +49,14 @@ export async function kirimKodeVerifikasi(email) {
     if (PAKAI_MOCK) {
       await tunggu(800);
       if (email.trim().toLowerCase() !== AKUN_SIMULASI.profil.email) {
-        throw new AppError('Email tidak terdaftar sebagai akun admin Royal Thrift Store.', { status: 404 });
+        throw new AppError(teks('Email tidak terdaftar sebagai akun admin Royal Thrift Store.', 'Email is not registered as a Royal Thrift Store admin account.'), { status: 404 });
       }
       return { email: AKUN_SIMULASI.profil.email };
     }
     await api.post('/auth/forgot-password', { email });
     return { email };
   } catch (error) {
-    throw normalisasiGalat(error, 'Kode verifikasi gagal dikirim. Coba lagi.');
+    throw normalisasiGalat(error, teks('Kode verifikasi gagal dikirim. Coba lagi.', 'Failed to send verification code. Please try again.'));
   }
 }
 
@@ -64,14 +65,14 @@ export async function verifikasiKode({ email, kode }) {
     if (PAKAI_MOCK) {
       await tunggu(700);
       if (kode !== AKUN_SIMULASI.kodeVerifikasi) {
-        throw new AppError('Kode verifikasi salah. Periksa kode di email Anda lalu coba lagi.', { status: 400 });
+        throw new AppError(teks('Kode verifikasi salah. Periksa kode di email Anda lalu coba lagi.', 'Incorrect verification code. Please check your email and try again.'), { status: 400 });
       }
       return { email };
     }
     await api.post('/auth/verify-code', { email, kode });
     return { email };
   } catch (error) {
-    throw normalisasiGalat(error, 'Verifikasi kode gagal. Coba lagi.');
+    throw normalisasiGalat(error, teks('Verifikasi kode gagal. Coba lagi.', 'Code verification failed. Please try again.'));
   }
 }
 
@@ -112,15 +113,17 @@ export async function ubahKataSandi({ kataSandiSaatIni, kataSandiBaru }) {
     if (PAKAI_MOCK) {
       await tunggu(800);
       if (kataSandiSaatIni !== AKUN_SIMULASI.kataSandi) {
-        throw new AppError('Kata sandi saat ini salah. Periksa lalu coba lagi.', {
+        const msg = teks('Kata sandi saat ini salah. Periksa lalu coba lagi.', 'Current password is incorrect. Please check and try again.');
+        throw new AppError(msg, {
           status: 403,
-          fieldErrors: { kataSandiSaatIni: 'Kata sandi saat ini salah.' },
+          fieldErrors: { kataSandiSaatIni: teks('Kata sandi saat ini salah.', 'Current password is incorrect.') },
         });
       }
       if (kataSandiBaru === kataSandiSaatIni) {
-        throw new AppError('Kata sandi baru harus berbeda dari kata sandi saat ini.', {
+        const msg = teks('Kata sandi baru harus berbeda dari kata sandi saat ini.', 'New password must differ from current password.');
+        throw new AppError(msg, {
           status: 422,
-          fieldErrors: { kataSandiBaru: 'Kata sandi baru harus berbeda dari kata sandi saat ini.' },
+          fieldErrors: { kataSandiBaru: msg },
         });
       }
       AKUN_SIMULASI.kataSandi = kataSandiBaru; // hanya di memori, kembali ke awal saat halaman dimuat ulang
@@ -129,6 +132,6 @@ export async function ubahKataSandi({ kataSandiSaatIni, kataSandiBaru }) {
     await api.put('/profile/password', { kata_sandi_saat_ini: kataSandiSaatIni, kata_sandi_baru: kataSandiBaru });
     return true;
   } catch (error) {
-    throw normalisasiGalat(error, 'Kata sandi gagal diperbarui. Coba lagi.');
+    throw normalisasiGalat(error, teks('Kata sandi gagal diperbarui. Coba lagi.', 'Failed to update password. Please try again.'));
   }
 }

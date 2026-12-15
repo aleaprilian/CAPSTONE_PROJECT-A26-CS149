@@ -1,5 +1,6 @@
 import api, { AppError, normalisasiGalat } from './api.js';
 import { PENGATURAN_AWAL } from '../constants/pengaturan.js';
+import { teks } from '../i18n/store.js';
 import { daftarkanNamaPenggunaSimulasi } from './authService.js';
 
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
@@ -89,7 +90,7 @@ export async function simpanProfil(profil) {
     });
     return data?.data ?? profil;
   } catch (error) {
-    throw normalisasiGalat(error, 'Profil gagal disimpan.');
+    throw normalisasiGalat(error, teks('Profil gagal disimpan.', 'Failed to save profile.'));
   }
 }
 
@@ -97,7 +98,7 @@ export async function simpanKanal(kanalAktif) {
   try {
     if (PAKAI_MOCK) {
       await tunggu(300);
-      if (kanalAktif.length === 0) throw new AppError('Minimal harus ada satu kanal aktif.');
+      if (kanalAktif.length === 0) throw new AppError(teks('Minimal harus ada satu kanal aktif.', 'At least one active channel is required.'));
       const data = baca();
       data.toko = { ...data.toko, kanalAktif };
       tulis(data);
@@ -106,7 +107,7 @@ export async function simpanKanal(kanalAktif) {
     await api.put('/store/channels', { kanal_aktif: kanalAktif });
     return kanalAktif;
   } catch (error) {
-    throw normalisasiGalat(error, 'Kanal aktif gagal disimpan.');
+    throw normalisasiGalat(error, teks('Kanal aktif gagal disimpan.', 'Failed to save active channels.'));
   }
 }
 
@@ -128,8 +129,11 @@ export async function simpanPengaturan(pengaturan) {
       bahasa: pengaturan.bahasa,
       tema: pengaturan.tema,
     });
+    const lokal = baca();
+    lokal.pengaturan = { ...lokal.pengaturan, ...pengaturan };
+    tulis(lokal);
     return pengaturan;
   } catch (error) {
-    throw normalisasiGalat(error, 'Pengaturan gagal disimpan.');
+    throw normalisasiGalat(error, teks('Pengaturan gagal disimpan.', 'Failed to save settings.'));
   }
 }

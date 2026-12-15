@@ -3,12 +3,19 @@ import { Bot, ChevronUp, MessageCircle, Minus, Send, X } from 'lucide-react';
 import FormattedChatText from '../ui/FormattedChatText.jsx';
 import { usePengaturan } from '../../context/PengaturanContext.jsx';
 import { useProducts } from '../../context/ProductContext.jsx';
+import { useBahasa } from '../../i18n/index.js';
 import { sendChatMessage } from '../../services/aiChatService.js';
 import { INTENT, jawabAsisten } from '../../utils/chatbotAsisten.js';
 
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
-const CHIP = ['Cek Stok Size M', 'Saran Restock', 'Info Toko'];
 const JEDA_BALAS_MS = 600;
+const LABEL_INTENT_EN = {
+  [INTENT.STOK]: 'Stock Inquiry',
+  [INTENT.RESTOCK]: 'Restock Advice',
+  [INTENT.TOKO]: 'Store Info',
+  [INTENT.SAPAAN]: 'Greeting',
+  [INTENT.DILUAR]: 'Out of Scope',
+};
 
 // Ukuran kotak chat (piksel). Ukuran diubah lewat tepi/sudut kotak; posisi dipindah dengan menahan dan menarik tombol bulat.
 const JARAK_TEPI = 8;
@@ -89,14 +96,26 @@ const PEGANGAN = [
 export default function ChatbotAsisten() {
   const { produk } = useProducts();
   const { profil } = usePengaturan();
+  const { t, isEn, bahasa } = useBahasa();
   const nama = profil.namaLengkap.split(' ')[0] || 'Admin';
+  const chip = isEn
+    ? ['Check Size M Stock', 'Restock Advice', 'Store Info']
+    : ['Cek Stok Size M', 'Saran Restock', 'Info Toko'];
+  const sapaanTeks = t(
+    `Halo ${nama}! Ada yang ingin dicek dari stok Royal Thrift Store hari ini?`,
+    `Hello ${nama}! What would you like to check in Royal Thrift Store inventory today?`,
+  );
 
   const [buka, setBuka] = useState(false);
   const [diperkecil, setDiperkecil] = useState(false);
   const [intent, setIntent] = useState(INTENT.STOK);
   const [pesan, setPesan] = useState(() => [
-    { id: 0, dari: 'bot', berdata: false, teks: `Halo ${nama}! Ada yang ingin dicek dari stok Royal Thrift Store hari ini?` },
+    { id: 0, dari: 'bot', berdata: false, awal: true, teks: sapaanTeks },
   ]);
+
+  useEffect(() => {
+    setPesan((prev) => prev.map((m) => (m.awal ? { ...m, teks: sapaanTeks } : m)));
+  }, [bahasa, sapaanTeks]);
   const [isi, setIsi] = useState('');
   const [menunggu, setMenunggu] = useState(0);
   const [kotak, setKotak] = useState(null); // null = letak awal; berisi { x, y, w, h } setelah ukurannya diubah (di luar pergeseran)
@@ -257,14 +276,14 @@ export default function ChatbotAsisten() {
       });
       const intentApi = String(data?.intent || '').toLowerCase();
       if (intentApi.includes('owner') || intentApi.includes('restock')) setIntent(INTENT.RESTOCK);
-      else if (intentApi.includes('toko') || intentApi.includes('pemesanan')) setIntent(INTENT.INFO);
+      else if (intentApi.includes('toko') || intentApi.includes('pemesanan')) setIntent(INTENT.TOKO);
       else setIntent(INTENT.STOK);
       setPesan((p) => [
         ...p,
         {
           id: idBerikut.current++,
           dari: 'bot',
-          teks: data?.reply || 'Maaf, respons asisten belum tersedia.',
+          teks: data?.reply || t('Maaf, respons asisten belum tersedia.', 'Sorry, assistant response is temporarily unavailable.'),
           berdata: Boolean(data?.matched_products?.length || intentApi.includes('owner')),
         },
       ]);
@@ -287,12 +306,14 @@ export default function ChatbotAsisten() {
     setBuka((b) => !b);
   };
 
+  const labelIntent = isEn ? (LABEL_INTENT_EN[intent] ?? intent) : intent;
+
   return (
     <>
       {buka && (
         <section
           ref={panelRef}
-          aria-label="Asisten AI RoyalStore"
+          aria-label={t('Asisten AI RoyalStore', 'RoyalStore AI Assistant')}
           onKeyDown={(e) => e.key === 'Escape' && setBuka(false)}
           style={{ left: k.x, top: k.y, width: k.w, height: diperkecil ? undefined : k.h }}
           className="fixed z-[45] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)]"
@@ -302,16 +323,18 @@ export default function ChatbotAsisten() {
               <Bot size={20} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[14px] font-semibold leading-tight">Asisten AI RoyalStore</p>
+              <p className="truncate text-[14px] font-semibold leading-tight">
+                {t('Asisten AI RoyalStore', 'RoyalStore AI Assistant')}
+              </p>
               <p className="mt-0.5 flex items-center gap-1.5 overflow-hidden whitespace-nowrap text-[11px] text-blue-100">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                Online · RAG Katalog Aktif
+                {t('Online · RAG Katalog Aktif', 'Online · Live Catalog RAG')}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setDiperkecil((d) => !d)}
-              aria-label={diperkecil ? 'Perbesar chat' : 'Perkecil chat'}
+              aria-label={diperkecil ? t('Perbesar chat', 'Expand chat') : t('Perkecil chat', 'Minimize chat')}
               className="rounded-lg p-1.5 hover:bg-white/15"
             >
               {diperkecil ? <ChevronUp size={16} /> : <Minus size={16} />}
@@ -319,7 +342,7 @@ export default function ChatbotAsisten() {
             <button
               type="button"
               onClick={() => setBuka(false)}
-              aria-label="Tutup chat"
+              aria-label={t('Tutup chat', 'Close chat')}
               className="rounded-lg p-1.5 hover:bg-white/15"
             >
               <X size={16} />
@@ -330,7 +353,7 @@ export default function ChatbotAsisten() {
             <>
               <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto bg-white px-3.5 pb-2 pt-3" aria-live="polite">
                 <div className="self-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] text-slate-500">
-                  Intent: {intent} · Konteks Toko Aktif
+                  {t(`Intent: ${labelIntent} · Konteks Toko Aktif`, `Intent: ${labelIntent} · Store Context Active`)}
                 </div>
                 {pesan.map((m) => (
                   <div
@@ -350,7 +373,7 @@ export default function ChatbotAsisten() {
                   <div
                     className="flex max-w-[88%] items-center gap-1 self-start rounded-2xl rounded-tl-md border border-slate-200 bg-slate-50 px-3 py-2.5"
                     role="status"
-                    aria-label="Asisten sedang mengetik"
+                    aria-label={t('Asisten sedang mengetik', 'Assistant is typing')}
                   >
                     {[0, 150, 300].map((d) => (
                       <span
@@ -365,7 +388,7 @@ export default function ChatbotAsisten() {
               </div>
 
               <div className="flex shrink-0 flex-wrap gap-2 bg-white px-3.5 pb-2.5 pt-1">
-                {CHIP.map((c) => (
+                {chip.map((c) => (
                   <button
                     key={c}
                     type="button"
@@ -389,13 +412,13 @@ export default function ChatbotAsisten() {
                   type="text"
                   value={isi}
                   onChange={(e) => setIsi(e.target.value)}
-                  placeholder="Tanya stok, ukuran, atau restock..."
-                  aria-label="Tulis pertanyaan"
+                  placeholder={t('Tanya stok, ukuran, atau restock...', 'Ask about stock, sizes, or restock...')}
+                  aria-label={t('Tulis pertanyaan', 'Write a question')}
                   className="h-9 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-[13px] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-200"
                 />
                 <button
                   type="submit"
-                  aria-label="Kirim"
+                  aria-label={t('Kirim', 'Send')}
                   className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2563EB] text-white hover:bg-blue-700"
                 >
                   <Send size={15} />
@@ -430,9 +453,13 @@ export default function ChatbotAsisten() {
           onPointerMove={gerakFab}
           onPointerUp={lepasFab}
           onPointerCancel={lepasFab}
-          aria-label={buka ? 'Tutup Asisten AI RoyalStore' : 'Buka Asisten AI RoyalStore'}
+          aria-label={buka ? t('Tutup Asisten AI RoyalStore', 'Close RoyalStore AI Assistant') : t('Buka Asisten AI RoyalStore', 'Open RoyalStore AI Assistant')}
           aria-expanded={buka}
-          title={`${buka ? 'Tutup Asisten AI RoyalStore' : 'Buka Asisten AI RoyalStore'}. Tahan dan tarik untuk memindahkan.`}
+          title={
+            buka
+              ? t('Tutup Asisten AI RoyalStore. Tahan dan tarik untuk memindahkan.', 'Close RoyalStore AI Assistant. Hold and drag to move.')
+              : t('Buka Asisten AI RoyalStore. Tahan dan tarik untuk memindahkan.', 'Open RoyalStore AI Assistant. Hold and drag to move.')
+          }
           className="relative flex h-[60px] w-[60px] cursor-grab touch-none select-none items-center justify-center rounded-full active:cursor-grabbing bg-[#2563EB] text-white shadow-[0_12px_28px_-6px_rgba(37,99,235,0.6)] hover:bg-blue-700"
         >
           <MessageCircle size={28} />

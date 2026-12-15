@@ -6,12 +6,14 @@ import KolomKataSandi from '../../components/ui/KolomKataSandi.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
 import { aturUlangKataSandi } from '../../services/authService.js';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useBahasa } from '../../i18n/index.js';
 import { KRITERIA_KATA_SANDI, validasiKataSandiBaru } from '../../utils/validasi.js';
 
 export default function AturUlangKataSandiPage() {
   const lokasi = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
+  const { t, isEn } = useBahasa();
   const { email, kode } = lokasi.state ?? {};
 
   const [kataSandiBaru, setKataSandiBaru] = useState('');
@@ -41,7 +43,7 @@ export default function AturUlangKataSandiPage() {
     setGalatServer('');
     try {
       await aturUlangKataSandi({ email, kode, kataSandiBaru });
-      toast.sukses('Kata sandi baru berhasil disimpan. Silakan masuk dengan kata sandi baru.');
+      toast.sukses(t('Kata sandi baru berhasil disimpan. Silakan masuk dengan kata sandi baru.', 'New password saved. Please sign in with your new password.'));
       navigate('/masuk', { replace: true });
     } catch (err) {
       if (err.fieldErrors) setGalat((g) => ({ ...g, ...err.fieldErrors }));
@@ -53,18 +55,18 @@ export default function AturUlangKataSandiPage() {
   return (
     <>
       <KepalaAuth
-        judul="Buat Kata Sandi Baru"
-        subjudul="Silakan atur kata sandi baru untuk mengamankan kembali akses akun admin Royal Thrift Store."
+        judul={t('Buat Kata Sandi Baru', 'Create a New Password')}
+        subjudul={t('Silakan atur kata sandi baru untuk mengamankan kembali akses akun admin Royal Thrift Store.', 'Set a new password to secure your Royal Thrift Store admin account.')}
       />
 
       <div className="mt-10 grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
         <KartuForm className="w-full max-w-[500px] justify-self-center lg:justify-self-start">
           <Link to="/masuk" className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:underline">
-            <ArrowLeft size={15} /> Kembali ke Halaman Masuk
+            <ArrowLeft size={15} /> {t('Kembali ke Halaman Masuk', 'Back to Sign In')}
           </Link>
-          <h2 className="mt-6 text-[28px] font-bold tracking-tight text-slate-900">Atur Ulang Kata Sandi</h2>
+          <h2 className="mt-6 text-[28px] font-bold tracking-tight text-slate-900">{t('Atur Ulang Kata Sandi', 'Reset Password')}</h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-500">
-            Pastikan kata sandi baru mudah diingat dan berbeda dari kata sandi sebelumnya.
+            {t('Pastikan kata sandi baru mudah diingat dan berbeda dari kata sandi sebelumnya.', 'Make sure your new password is memorable and different from your previous password.')}
           </p>
 
           <form onSubmit={kirim} noValidate className="mt-7 space-y-5">
@@ -80,29 +82,29 @@ export default function AturUlangKataSandiPage() {
 
             <KolomKataSandi
               id="kata-sandi-baru"
-              label="Kata Sandi Baru"
+              label={t('Kata Sandi Baru', 'New Password')}
               nilai={kataSandiBaru}
               onUbah={(isi) => {
                 setKataSandiBaru(isi);
                 bersihkanGalat();
               }}
-              placeholder="Masukkan kata sandi baru"
+              placeholder={t('Masukkan kata sandi baru', 'Enter new password')}
               galat={galat.kataSandiBaru}
             />
 
             <KolomKataSandi
               id="konfirmasi-kata-sandi"
-              label="Konfirmasi Kata Sandi Baru"
+              label={t('Konfirmasi Kata Sandi Baru', 'Confirm New Password')}
               nilai={konfirmasiKataSandi}
               onUbah={(isi) => {
                 setKonfirmasiKataSandi(isi);
                 bersihkanGalat();
               }}
-              placeholder="Ulangi kata sandi baru"
+              placeholder={t('Ulangi kata sandi baru', 'Re-enter new password')}
               galat={galat.konfirmasiKataSandi}
             />
 
-            <ul className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5" aria-label="Kriteria kata sandi">
+            <ul className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5" aria-label={t('Kriteria kata sandi', 'Password requirements')}>
               {KRITERIA_KATA_SANDI.map((k) => {
                 const lolos = k.cek(kataSandiBaru, konfirmasiKataSandi);
                 return (
@@ -117,8 +119,8 @@ export default function AturUlangKataSandiPage() {
                     >
                       <Check size={12} strokeWidth={3.2} />
                     </span>
-                    {k.label}
-                    <span className="sr-only">{lolos ? ' (terpenuhi)' : ' (belum terpenuhi)'}</span>
+                    {isEn ? k.labelEn : k.label}
+                    <span className="sr-only">{lolos ? t(' (terpenuhi)', ' (met)') : t(' (belum terpenuhi)', ' (not met)')}</span>
                   </li>
                 );
               })}
@@ -131,24 +133,24 @@ export default function AturUlangKataSandiPage() {
             >
               {memproses ? (
                 <>
-                  <Spinner /> Menyimpan...
+                  <Spinner /> {t('Menyimpan...', 'Saving...')}
                 </>
               ) : (
-                'Simpan Kata Sandi Baru'
+                t('Simpan Kata Sandi Baru', 'Save New Password')
               )}
             </button>
           </form>
         </KartuForm>
 
         <ul className="space-y-4">
-          <KartuInfo ikon={KeyRound} judul="Gunakan Kombinasi Unik">
-            Gabungkan huruf besar, huruf kecil, dan angka agar akun lebih terlindungi.
+          <KartuInfo ikon={KeyRound} judul={t('Gunakan Kombinasi Unik', 'Use a Unique Combination')}>
+            {t('Gabungkan huruf besar, huruf kecil, dan angka agar akun lebih terlindungi.', 'Combine uppercase, lowercase letters, and numbers for stronger protection.')}
           </KartuInfo>
-          <KartuInfo ikon={TriangleAlert} warna="kuning" judul="Hindari Kata Sandi Umum">
-            Jangan menggunakan tanggal lahir, nama toko, atau urutan angka sederhana.
+          <KartuInfo ikon={TriangleAlert} warna="kuning" judul={t('Hindari Kata Sandi Umum', 'Avoid Common Passwords')}>
+            {t('Jangan menggunakan tanggal lahir, nama toko, atau urutan angka sederhana.', 'Avoid using birthdays, store names, or simple number sequences.')}
           </KartuInfo>
-          <KartuInfo ikon={LogIn} warna="hijau" judul="Masuk Kembali Setelah Disimpan">
-            Setelah kata sandi diperbarui, gunakan kata sandi baru tersebut pada halaman Masuk.
+          <KartuInfo ikon={LogIn} warna="hijau" judul={t('Masuk Kembali Setelah Disimpan', 'Sign In Again After Saving')}>
+            {t('Setelah kata sandi diperbarui, gunakan kata sandi baru tersebut pada halaman Masuk.', 'Once updated, use your new password on the Sign In page.')}
           </KartuInfo>
         </ul>
       </div>

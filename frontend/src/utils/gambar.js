@@ -1,11 +1,13 @@
+import { teks } from '../i18n/store.js';
+
 const TIPE_DIIZINKAN = ['image/jpeg', 'image/png'];
 const UKURAN_MAKS_BYTE = 5 * 1024 * 1024;
 
 /** Mengembalikan pesan galat untuk file foto, atau '' jika valid. */
 export function validasiFoto(file) {
-  if (!file) return 'Pilih foto pakaian terlebih dahulu.';
-  if (!TIPE_DIIZINKAN.includes(file.type)) return 'Format foto harus JPG atau PNG.';
-  if (file.size > UKURAN_MAKS_BYTE) return 'Ukuran foto maksimal 5 MB.';
+  if (!file) return teks('Pilih foto pakaian terlebih dahulu.', 'Please select a clothing photo first.');
+  if (!TIPE_DIIZINKAN.includes(file.type)) return teks('Format foto harus JPG atau PNG.', 'Photo format must be JPG or PNG.');
+  if (file.size > UKURAN_MAKS_BYTE) return teks('Ukuran foto maksimal 5 MB.', 'Maximum photo size is 5 MB.');
   return '';
 }
 
@@ -19,7 +21,7 @@ function muatGambar(file) {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error('Foto tidak dapat dibaca. Coba pilih foto lain.'));
+      reject(new Error(teks('Foto tidak dapat dibaca. Coba pilih foto lain.', 'Photo could not be read. Please choose another image.')));
     };
     img.src = url;
   });

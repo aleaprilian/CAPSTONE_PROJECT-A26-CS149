@@ -1,3 +1,5 @@
+import { useBahasa } from '../../i18n/index.js';
+
 function buatDaftarHalaman(halaman, total) {
   if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
   const set = new Set([1, total, halaman - 1, halaman, halaman + 1]);
@@ -14,17 +16,18 @@ const tombolDasar =
   'h-10 rounded-xl border text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50';
 
 export default function Pagination({ halaman, totalHalaman, onUbah }) {
+  const { t } = useBahasa();
   if (totalHalaman <= 0) return null;
 
   return (
-    <nav className="flex flex-wrap items-center gap-2" aria-label="Paginasi">
+    <nav className="flex flex-wrap items-center gap-2" aria-label={t('Paginasi', 'Pagination')}>
       <button
         type="button"
         disabled={halaman === 1}
         onClick={() => onUbah(halaman - 1)}
         className={`${tombolDasar} border-slate-200 bg-white px-4 text-slate-700 hover:bg-slate-50`}
       >
-        Sebelumnya
+        {t('Sebelumnya', 'Previous')}
       </button>
 
       {buatDaftarHalaman(halaman, totalHalaman).map((item, i) =>
@@ -55,7 +58,7 @@ export default function Pagination({ halaman, totalHalaman, onUbah }) {
         onClick={() => onUbah(halaman + 1)}
         className={`${tombolDasar} border-slate-200 bg-white px-4 text-slate-700 hover:bg-slate-50`}
       >
-        Berikutnya
+        {t('Berikutnya', 'Next')}
       </button>
     </nav>
   );

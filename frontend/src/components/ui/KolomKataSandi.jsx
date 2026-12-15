@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Eye, EyeOff, Lock } from 'lucide-react';
+import { useBahasa } from '../../i18n/index.js';
 
 // Kolom kata sandi dengan tombol tampilkan/sembunyikan.
 export default function KolomKataSandi({ id, label, nilai, onUbah, placeholder, galat, autoComplete = 'new-password' }) {
+  const { t } = useBahasa();
   const [lihatKataSandi, setLihatKataSandi] = useState(false);
   const idGalat = `${id}-galat`;
   return (
@@ -27,8 +29,8 @@ export default function KolomKataSandi({ id, label, nilai, onUbah, placeholder, 
         />
         <button
           type="button"
-          onClick={() => setLihatKataSandi((t) => !t)}
-          aria-label={lihatKataSandi ? `Sembunyikan ${label}` : `Tampilkan ${label}`}
+          onClick={() => setLihatKataSandi((v) => !v)}
+          aria-label={lihatKataSandi ? t(`Sembunyikan ${label}`, `Hide ${label}`) : t(`Tampilkan ${label}`, `Show ${label}`)}
           aria-pressed={lihatKataSandi}
           className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:text-slate-600"
         >

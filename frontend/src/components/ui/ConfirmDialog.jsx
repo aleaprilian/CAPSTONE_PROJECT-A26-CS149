@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import Spinner from './Spinner.jsx';
+import { useBahasa } from '../../i18n/index.js';
 
 const nada = {
   primary: { ikon: 'bg-blue-100 text-blue-600', tombol: 'bg-blue-600 hover:bg-blue-700' },
@@ -16,17 +17,20 @@ export default function ConfirmDialog({
   ikon: Ikon,
   judul,
   deskripsi,
-  labelBatal = 'Batal',
+  labelBatal,
   labelKonfirmasi,
-  labelMemproses = 'Memproses...',
+  labelMemproses,
   nadaTombol = 'primary',
   memproses = false,
   galat = '',
   onKonfirmasi,
   onBatal,
 }) {
+  const { t } = useBahasa();
   const batalRef = useRef(null);
   const warna = nada[nadaTombol];
+  const teksBatal = labelBatal ?? t('Batal', 'Cancel');
+  const teksMemproses = labelMemproses ?? t('Memproses...', 'Processing...');
 
   return (
     <Dialog.Root
@@ -78,7 +82,7 @@ export default function ConfirmDialog({
               disabled={memproses}
               className="h-11 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
             >
-              {labelBatal}
+              {teksBatal}
             </button>
             <button
               type="button"
@@ -88,7 +92,7 @@ export default function ConfirmDialog({
             >
               {memproses ? (
                 <>
-                  <Spinner /> {labelMemproses}
+                  <Spinner /> {teksMemproses}
                 </>
               ) : (
                 labelKonfirmasi
