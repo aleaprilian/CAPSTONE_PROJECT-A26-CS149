@@ -319,9 +319,20 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
     async updateSettings(updates) {
       const user = await getPrimaryUser();
       const current = await getPrimarySettings(user.id);
+      const patch = { ...updates };
+      // Hindari memicu trigger resync_all_stock_notifications jika batas_stok_menipis tidak berubah
+      if (
+        patch.batas_stok_menipis !== undefined &&
+        patch.batas_stok_menipis === current.batas_stok_menipis
+      ) {
+        delete patch.batas_stok_menipis;
+      }
+      if (Object.keys(patch).length === 0) {
+        return buildSettingsBundle(user, current).pengaturan;
+      }
       const { data, error } = await supabase
         .from('store_settings')
-        .update(updates)
+        .update(patch)
         .eq('id', current.id)
         .select('*')
         .single();
