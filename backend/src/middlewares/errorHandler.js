@@ -37,10 +37,15 @@ export function errorHandler(err, _req, res, _next) {
     });
   }
 
+  const SAFE_PUBLIC_5XX_CODES = new Set([
+    'EMAIL_NOT_CONFIGURED',
+    'EMAIL_SEND_FAILED',
+    'SCHEMA_MIGRATION_REQUIRED',
+  ]);
   const statusCode = err.statusCode || 500;
   const code = err.code || (statusCode >= 500 ? 'INTERNAL_SERVER_ERROR' : 'REQUEST_ERROR');
   const message =
-    statusCode >= 500 && process.env.NODE_ENV === 'production'
+    statusCode >= 500 && process.env.NODE_ENV === 'production' && !SAFE_PUBLIC_5XX_CODES.has(code)
       ? 'Terjadi kesalahan pada server.'
       : err.message || 'Terjadi kesalahan.';
 

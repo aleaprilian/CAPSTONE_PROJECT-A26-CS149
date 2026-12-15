@@ -51,9 +51,57 @@ export function normalisasiGalat(error, pesanCadangan) {
   }
   if (error?.response) {
     const { status, data } = error.response;
+    const errorCode = typeof data?.error === 'object' ? data?.error?.code : null;
     const pesan =
       data?.message || (typeof data?.error === 'string' ? data.error : data?.error?.message);
     const reqUrl = String(error.config?.url || '');
+
+    const pesanKode = {
+      EMAIL_NOT_FOUND: teks(
+        'Email tidak terdaftar sebagai akun admin Royal Thrift Store.',
+        'Email is not registered as a Royal Thrift Store admin account.',
+      ),
+      INVALID_OTP: teks(
+        'Kode verifikasi salah. Periksa kode di email Anda lalu coba lagi.',
+        'Incorrect verification code. Please check your email and try again.',
+      ),
+      OTP_EXPIRED: teks(
+        'Kode verifikasi sudah kedaluwarsa atau sudah digunakan. Silakan kirim ulang kode baru.',
+        'Verification code has expired or was already used. Please request a new code.',
+      ),
+      EMAIL_NOT_CONFIGURED: teks(
+        'Layanan email OTP belum dikonfigurasi di server. Atur SMTP_USER dan SMTP_PASS di pengaturan server.',
+        'OTP email service is not configured on the server yet. Configure SMTP_USER and SMTP_PASS in server settings.',
+      ),
+      EMAIL_SEND_FAILED: teks(
+        'Gagal mengirim kode verifikasi ke email. Periksa konfigurasi SMTP atau coba lagi beberapa saat.',
+        'Failed to send the verification code email. Check SMTP settings or try again shortly.',
+      ),
+      DUPLICATE_EMAIL: teks(
+        'Alamat email tersebut sudah digunakan oleh akun lain.',
+        'That email address is already used by another account.',
+      ),
+      DUPLICATE_USERNAME: teks(
+        'Nama pengguna tersebut sudah digunakan oleh akun lain.',
+        'That username is already taken by another account.',
+      ),
+      SAME_PASSWORD: teks(
+        'Kata sandi baru harus berbeda dari kata sandi sebelumnya.',
+        'New password must differ from the previous password.',
+      ),
+      WRONG_CURRENT_PASSWORD: teks(
+        'Kata sandi saat ini salah. Periksa lalu coba lagi.',
+        'Current password is incorrect. Please check and try again.',
+      ),
+    };
+
+    if (errorCode && pesanKode[errorCode]) {
+      return new AppError(pesanKode[errorCode], { status, fieldErrors: data?.errors ?? null });
+    }
+    if (errorCode === 'SCHEMA_MIGRATION_REQUIRED' && pesan) {
+      return new AppError(pesan, { status });
+    }
+
     if (status === 401) {
       if (reqUrl.includes('/auth/login')) {
         return new AppError(

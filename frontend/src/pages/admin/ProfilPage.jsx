@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CircleCheck, CircleAlert, Plus, SlidersHorizontal, Store, X } from 'lucide-react';
 import KolomKataSandi from '../../components/ui/KolomKataSandi.jsx';
@@ -56,24 +56,51 @@ function ProfilAkun() {
   const { t } = useBahasa();
   const inputFotoRef = useRef(null);
 
-  const [nilai, setNilai] = useState({ namaLengkap: profil.namaLengkap, namaPengguna: profil.namaPengguna });
+  const [nilai, setNilai] = useState({
+    namaLengkap: profil.namaLengkap || '',
+    namaPengguna: profil.namaPengguna || '',
+    email: profil.email || '',
+  });
+  const [disentuh, setDisentuh] = useState(false);
   const [galat, setGalat] = useState({});
   const [galatForm, setGalatForm] = useState('');
   const [memproses, setMemproses] = useState(false);
   const [mengunggah, setMengunggah] = useState(false);
 
-  const berubah = nilai.namaLengkap.trim() !== profil.namaLengkap || nilai.namaPengguna.trim() !== profil.namaPengguna;
-  const namaTampilan = profil.namaLengkap.split(' ')[0];
+  useEffect(() => {
+    if (!disentuh) {
+      setNilai({
+        namaLengkap: profil.namaLengkap || '',
+        namaPengguna: profil.namaPengguna || '',
+        email: profil.email || '',
+      });
+    }
+  }, [profil.namaLengkap, profil.namaPengguna, profil.email, disentuh]);
+
+  const berubah =
+    nilai.namaLengkap.trim() !== (profil.namaLengkap || '') ||
+    nilai.namaPengguna.trim() !== (profil.namaPengguna || '') ||
+    nilai.email.trim().toLowerCase() !== (profil.email || '').trim().toLowerCase();
+  const namaTampilan = (profil.namaLengkap || 'Admin').split(' ')[0];
 
   const ubah = (kunci, isi) => {
-    setNilai((n) => ({ ...n, [kunci]: kunci === 'namaPengguna' ? isi.toLowerCase() : isi }));
+    setDisentuh(true);
+    setNilai((n) => ({
+      ...n,
+      [kunci]: kunci === 'namaPengguna' || kunci === 'email' ? isi.toLowerCase() : isi,
+    }));
     setGalat((g) => ({ ...g, [kunci]: '' }));
     setGalatForm('');
   };
 
   // Batal: kembalikan isian ke data profil yang tersimpan.
   const batalkan = () => {
-    setNilai({ namaLengkap: profil.namaLengkap, namaPengguna: profil.namaPengguna });
+    setDisentuh(false);
+    setNilai({
+      namaLengkap: profil.namaLengkap || '',
+      namaPengguna: profil.namaPengguna || '',
+      email: profil.email || '',
+    });
     setGalat({});
     setGalatForm('');
   };
@@ -87,9 +114,16 @@ function ProfilAkun() {
     setMemproses(true);
     setGalatForm('');
     try {
-      await simpanProfil({ namaLengkap: nilai.namaLengkap.trim(), namaPengguna: nilai.namaPengguna.trim(), fotoUrl: profil.fotoUrl });
+      await simpanProfil({
+        namaLengkap: nilai.namaLengkap.trim(),
+        namaPengguna: nilai.namaPengguna.trim(),
+        email: nilai.email.trim().toLowerCase(),
+        fotoUrl: profil.fotoUrl,
+      });
+      setDisentuh(false);
       toast.sukses(t('Profil berhasil disimpan.', 'Profile saved successfully.'));
     } catch (err) {
+      if (err.fieldErrors) setGalat((g) => ({ ...g, ...err.fieldErrors }));
       setGalatForm(err.message);
       toast.gagal(err.message);
     } finally {
@@ -191,6 +225,32 @@ function ProfilAkun() {
               {t(
                 'Huruf kecil, angka, titik, dan garis bawah. Dipakai untuk masuk ke aplikasi.',
                 'Lowercase letters, numbers, dots, and underscores. Used to sign in.',
+              )}
+            </p>
+          )}
+        </div>
+        <div>
+          <label htmlFor="email-profil" className="text-sm font-semibold text-slate-800">
+            {t('Alamat Email', 'Email Address')}
+          </label>
+          <input
+            id="email-profil"
+            type="email"
+            autoComplete="email"
+            value={nilai.email}
+            onChange={(e) => ubah('email', e.target.value)}
+            maxLength={160}
+            placeholder="egi@royalstore.id"
+            aria-invalid={Boolean(galat.email)}
+            aria-describedby={galat.email ? 'galat-email-profil' : 'petunjuk-email-profil'}
+            className={`mt-2 ${kelasInput(galat.email)}`}
+          />
+          <Galat id="galat-email-profil">{galat.email}</Galat>
+          {!galat.email && (
+            <p id="petunjuk-email-profil" className="mt-1.5 text-xs text-slate-500">
+              {t(
+                'Dipakai untuk masuk dan menerima kode OTP pemulihan kata sandi.',
+                'Used to sign in and receive password recovery OTP codes.',
               )}
             </p>
           )}

@@ -30,7 +30,7 @@ export default function LupaKataSandiPage() {
     try {
       const hasil = await kirimKodeVerifikasi(bersih);
       toast.sukses(t('Kode verifikasi sudah dikirim. Periksa email Anda.', 'Verification code sent. Please check your email.'));
-      navigate('/verifikasi-kode', { state: { email: hasil.email } });
+      navigate('/verifikasi-kode', { state: { email: hasil.email, deliveryMode: hasil.deliveryMode } });
     } catch (err) {
       setGalatServer(err.message);
       setMemproses(false);

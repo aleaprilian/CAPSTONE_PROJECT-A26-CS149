@@ -72,7 +72,7 @@ export function validasiKataSandiBaru(kataSandiBaru, konfirmasiKataSandi) {
 
 
 /** Validasi form profil. Mengembalikan objek { namaField: 'pesan' }; kosong berarti valid. */
-export function validasiProfil({ namaLengkap, namaPengguna }) {
+export function validasiProfil({ namaLengkap, namaPengguna, email }) {
   const galat = {};
   const nama = (namaLengkap ?? '').trim();
   if (!nama) galat.namaLengkap = teks('Nama lengkap wajib diisi.', 'Full name is required.');
@@ -85,6 +85,15 @@ export function validasiProfil({ namaLengkap, namaPengguna }) {
   else if (pengguna.length > 30) galat.namaPengguna = teks('Nama pengguna maksimal 30 karakter.', 'Username must be at most 30 characters.');
   else if (!/^[a-z0-9_.]+$/.test(pengguna)) {
     galat.namaPengguna = teks('Nama pengguna hanya boleh huruf kecil, angka, titik, dan garis bawah.', 'Username may only contain lowercase letters, numbers, dots, and underscores.');
+  }
+
+  if (email !== undefined) {
+    const bersihEmail = String(email ?? '').trim().toLowerCase();
+    if (!bersihEmail) galat.email = teks('Alamat email wajib diisi.', 'Email address is required.');
+    else if (bersihEmail.length > 160) galat.email = teks('Alamat email maksimal 160 karakter.', 'Email address must be at most 160 characters.');
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bersihEmail)) {
+      galat.email = teks('Format email belum benar, mis. egi@royalstore.id.', 'Invalid email format, e.g. egi@royalstore.id.');
+    }
   }
   return galat;
 }

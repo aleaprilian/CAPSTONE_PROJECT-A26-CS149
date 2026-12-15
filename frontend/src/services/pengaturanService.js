@@ -1,7 +1,7 @@
 import api, { AppError, normalisasiGalat } from './api.js';
 import { PENGATURAN_AWAL } from '../constants/pengaturan.js';
 import { teks } from '../i18n/store.js';
-import { daftarkanNamaPenggunaSimulasi } from './authService.js';
+import { daftarkanNamaPenggunaSimulasi, perbaruiEmailSimulasi } from './authService.js';
 
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -9,7 +9,7 @@ const KUNCI = 'royalstore_pengaturan_v1';
 
 // Kontrak API yang diusulkan (sepakati dengan tim backend):
 //   GET /settings                -> { profil, toko, pengaturan }
-//   PUT /profile                 { nama_lengkap, nama_pengguna, foto_url }
+//   PUT /profile                 { nama_lengkap, nama_pengguna, email, foto_url }
 //   PUT /store/channels          { kanal_aktif: ["Toko Offline", ...] }
 //   PUT /settings                { batas_menipis, notifikasi_aplikasi, pengingat_restock, hari_pengingat, jam_pengingat, ... }
 //   PUT /profile/password        (lihat authService.ubahKataSandi)
@@ -80,15 +80,24 @@ export async function simpanProfil(profil) {
       const data = baca();
       data.profil = { ...data.profil, ...profil };
       tulis(data);
-      daftarkanNamaPenggunaSimulasi(data.profil.namaPengguna);
+      if (data.profil.namaPengguna) daftarkanNamaPenggunaSimulasi(data.profil.namaPengguna);
+      if (data.profil.email) perbaruiEmailSimulasi(data.profil.email);
       return data.profil;
     }
-    const { data } = await api.put('/profile', {
+    const payload = {
       nama_lengkap: profil.namaLengkap,
       nama_pengguna: profil.namaPengguna,
       foto_url: profil.fotoUrl,
-    });
-    return data?.data ?? profil;
+    };
+    if (profil.email !== undefined) {
+      payload.email = profil.email;
+    }
+    const { data } = await api.put('/profile', payload);
+    const tersimpan = data?.data ?? profil;
+    const lokal = baca();
+    lokal.profil = { ...lokal.profil, ...tersimpan };
+    tulis(lokal);
+    return tersimpan;
   } catch (error) {
     throw normalisasiGalat(error, teks('Profil gagal disimpan.', 'Failed to save profile.'));
   }

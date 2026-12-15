@@ -9,6 +9,23 @@ export function hashPassword(plainPassword) {
   return `${SCRYPT_PREFIX}${salt}$${derived}`;
 }
 
+export function generateOtpCode() {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+export function hashOtpCode(email, code, secret = 'royalstore-otp-secret') {
+  const payload = `${String(email || '').trim().toLowerCase()}:${String(code || '').trim()}`;
+  return crypto.createHmac('sha256', String(secret)).update(payload).digest('hex');
+}
+
+export function verifyOtpHash(email, code, storedHash, secret = 'royalstore-otp-secret') {
+  if (!storedHash || typeof storedHash !== 'string') return false;
+  const expected = hashOtpCode(email, code, secret);
+  const actualBuf = Buffer.from(expected, 'utf-8');
+  const storedBuf = Buffer.from(storedHash, 'utf-8');
+  return actualBuf.length === storedBuf.length && crypto.timingSafeEqual(actualBuf, storedBuf);
+}
+
 export function verifyPassword(plainPassword, storedHash, fallbackDefaultPassword = null) {
   if (!storedHash || typeof storedHash !== 'string') return false;
 

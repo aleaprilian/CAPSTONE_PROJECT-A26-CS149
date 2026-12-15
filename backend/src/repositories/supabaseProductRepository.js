@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { hashPassword, verifyPassword } from '../utils/authCrypto.js';
+import { hashOtpCode, hashPassword, verifyOtpHash, verifyPassword } from '../utils/authCrypto.js';
 import { AppError } from '../utils/errors.js';
 import { applyProductQuery, formatProductRecord } from '../utils/productQuery.js';
 import { computeStockStatus, DEFAULT_LOW_STOCK_THRESHOLD } from '../utils/productValidation.js';
@@ -23,6 +23,24 @@ function mapSupabaseError(error, fallbackMessage) {
 
   switch (error.code) {
     case '23505': {
+      if (msg.includes('uq_users_email') || msg.includes('users_email')) {
+        const err = new AppError(
+          409,
+          'Alamat email tersebut sudah digunakan oleh akun lain.',
+          'DUPLICATE_EMAIL',
+        );
+        err.fieldErrors = { email: 'Alamat email sudah digunakan.' };
+        return err;
+      }
+      if (msg.includes('nama_pengguna')) {
+        const err = new AppError(
+          409,
+          'Nama pengguna tersebut sudah digunakan oleh akun lain.',
+          'DUPLICATE_USERNAME',
+        );
+        err.fieldErrors = { nama_pengguna: 'Nama pengguna sudah digunakan.' };
+        return err;
+      }
       const err = new AppError(
         409,
         'Produk dengan kombinasi nama, warna, dan ukuran tersebut sudah terdaftar.',
@@ -54,9 +72,19 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
   const defaultPassword = authDefaults.defaultPassword || 'royalstore123';
   const storageBucket = authDefaults.storageBucket || 'product-images';
 
-  // State ringan di memori untuk kanal aktif UI & OTP reset password (karena tabel users tidak menyimpan email/OTP)
+  // State ringan di memori hanya untuk kanal aktif UI (email & OTP disimpan permanen di Supabase users)
   let activeChannels = ['Toko Offline', 'WhatsApp', 'Instagram'];
-  let resetOtpState = { email: defaultEmail, code: '482913' };
+
+  function resolveUserEmail(userRow) {
+    const raw = userRow?.email;
+    return typeof raw === 'string' && raw.trim()
+      ? raw.trim().toLowerCase()
+      : defaultEmail.toLowerCase();
+  }
+
+  function isMissingColumnError(error) {
+    return error?.code === '42703' || error?.code === 'PGRST204';
+  }
 
   async function getPrimaryUser() {
     const { data, error } = await supabase
@@ -69,17 +97,29 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
     if (error) throw mapSupabaseError(error, 'Gagal membaca akun pengguna.');
     if (data) return data;
 
-    const { data: created, error: createErr } = await supabase
+    const basePayload = {
+      nama_lengkap: 'Egi',
+      nama_pengguna: defaultUsername,
+      email: defaultEmail.toLowerCase(),
+      password_hash: hashPassword(defaultPassword),
+      nomor_whatsapp: '+62 852-7196-8290',
+      nama_toko: 'Royal Thrift Store',
+    };
+
+    let { data: created, error: createErr } = await supabase
       .from('users')
-      .insert({
-        nama_lengkap: 'Egi',
-        nama_pengguna: defaultUsername,
-        password_hash: hashPassword(defaultPassword),
-        nomor_whatsapp: '+62 852-7196-8290',
-        nama_toko: 'Royal Thrift Store',
-      })
+      .insert(basePayload)
       .select('*')
       .single();
+
+    if (createErr && isMissingColumnError(createErr)) {
+      const { email: _ignoredEmail, ...legacyPayload } = basePayload;
+      ({ data: created, error: createErr } = await supabase
+        .from('users')
+        .insert(legacyPayload)
+        .select('*')
+        .single());
+    }
 
     if (createErr) throw mapSupabaseError(createErr, 'Gagal menyiapkan akun pengguna awal.');
     return created;
@@ -133,6 +173,7 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
   }
 
   function buildSettingsBundle(userRow, settingsRow) {
+    const userEmail = resolveUserEmail(userRow);
     return {
       profil: {
         id: userRow.id,
@@ -140,7 +181,7 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
         nama_lengkap: userRow.nama_lengkap,
         namaPengguna: userRow.nama_pengguna,
         nama_pengguna: userRow.nama_pengguna,
-        email: defaultEmail,
+        email: userEmail,
         nomorWhatsapp: userRow.nomor_whatsapp,
         fotoUrl: userRow.foto_url,
         foto_url: userRow.foto_url,
@@ -187,10 +228,11 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
     // --- AUTH & PROFILE ---
     async authenticateUser(identitas, kataSandi) {
       const user = await getPrimaryUser();
+      const userEmail = resolveUserEmail(user);
       const cleanId = String(identitas || '').trim().toLowerCase();
       const validIds = [
         user.nama_pengguna.toLowerCase(),
-        defaultEmail.toLowerCase(),
+        userEmail,
         user.nama_lengkap.toLowerCase(),
       ];
 
@@ -208,39 +250,112 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
         nama: user.nama_lengkap,
         nama_pengguna: user.nama_pengguna,
         peran: user.peran,
-        email: defaultEmail,
+        email: userEmail,
         foto_url: user.foto_url,
       };
     },
 
-    async requestPasswordReset(email) {
+    async requestPasswordReset(email, { otpCode = '482913', otpSecret, ttlMinutes = 5 } = {}) {
+      const user = await getPrimaryUser();
+      const userEmail = resolveUserEmail(user);
       const clean = String(email || '').trim().toLowerCase();
-      if (clean !== defaultEmail.toLowerCase()) {
+      if (clean !== userEmail) {
         throw new AppError(
           404,
           'Email tidak terdaftar sebagai akun admin Royal Thrift Store.',
           'EMAIL_NOT_FOUND',
         );
       }
-      resetOtpState = { email: defaultEmail, code: '482913' };
-      return { email: defaultEmail };
+
+      const otpHash = hashOtpCode(userEmail, otpCode, otpSecret);
+      const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString();
+
+      const { error } = await supabase
+        .from('users')
+        .update({
+          reset_otp_hash: otpHash,
+          reset_otp_expires_at: expiresAt,
+        })
+        .eq('id', user.id);
+
+      if (error) {
+        if (isMissingColumnError(error)) {
+          throw new AppError(
+            500,
+            'Kolom email/OTP belum tersedia di database Supabase. Jalankan migrasi SQL database/migrations/20261215_add_user_email_otp.sql terlebih dahulu.',
+            'SCHEMA_MIGRATION_REQUIRED',
+          );
+        }
+        throw mapSupabaseError(error, 'Gagal menyimpan kode verifikasi reset kata sandi.');
+      }
+
+      return {
+        email: userEmail,
+        nama: user.nama_lengkap,
+        expires_at: expiresAt,
+      };
     },
 
-    async verifyResetCode(email, kode) {
+    async clearPasswordResetOtp() {
+      const user = await getPrimaryUser();
+      await supabase
+        .from('users')
+        .update({
+          reset_otp_hash: null,
+          reset_otp_expires_at: null,
+        })
+        .eq('id', user.id);
+    },
+
+    async verifyResetCode(email, kode, { otpSecret } = {}) {
+      const user = await getPrimaryUser();
+      const userEmail = resolveUserEmail(user);
       const clean = String(email || '').trim().toLowerCase();
-      if (clean !== resetOtpState.email.toLowerCase() || String(kode || '').trim() !== resetOtpState.code) {
+      const cleanCode = String(kode || '').trim();
+
+      if (clean !== userEmail) {
         throw new AppError(
           400,
           'Kode verifikasi salah. Periksa kode di email Anda lalu coba lagi.',
           'INVALID_OTP',
         );
       }
-      return { email: defaultEmail };
+
+      if (!user.reset_otp_hash || !user.reset_otp_expires_at) {
+        throw new AppError(
+          400,
+          'Kode verifikasi tidak ditemukan atau sudah digunakan. Kirim ulang kode baru.',
+          'OTP_EXPIRED',
+        );
+      }
+
+      if (new Date(user.reset_otp_expires_at).getTime() < Date.now()) {
+        await supabase
+          .from('users')
+          .update({ reset_otp_hash: null, reset_otp_expires_at: null })
+          .eq('id', user.id);
+        throw new AppError(
+          400,
+          'Kode verifikasi sudah kedaluwarsa. Silakan kirim ulang kode baru.',
+          'OTP_EXPIRED',
+        );
+      }
+
+      if (!verifyOtpHash(userEmail, cleanCode, user.reset_otp_hash, otpSecret)) {
+        throw new AppError(
+          400,
+          'Kode verifikasi salah. Periksa kode di email Anda lalu coba lagi.',
+          'INVALID_OTP',
+        );
+      }
+
+      return { email: userEmail };
     },
 
-    async resetPasswordWithCode(email, kode, kataSandiBaru) {
-      await this.verifyResetCode(email, kode);
+    async resetPasswordWithCode(email, kode, kataSandiBaru, { otpSecret } = {}) {
+      await this.verifyResetCode(email, kode, { otpSecret });
       const user = await getPrimaryUser();
+      const userEmail = resolveUserEmail(user);
       if (verifyPassword(kataSandiBaru, user.password_hash, defaultPassword)) {
         const err = new AppError(
           422,
@@ -252,10 +367,14 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
       }
       const { error } = await supabase
         .from('users')
-        .update({ password_hash: hashPassword(kataSandiBaru) })
+        .update({
+          password_hash: hashPassword(kataSandiBaru),
+          reset_otp_hash: null,
+          reset_otp_expires_at: null,
+        })
         .eq('id', user.id);
       if (error) throw mapSupabaseError(error, 'Gagal memperbarui kata sandi.');
-      return { email: defaultEmail };
+      return { email: userEmail };
     },
 
     async changePassword(kataSandiSaatIni, kataSandiBaru) {
@@ -293,11 +412,18 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
       return buildSettingsBundle(user, settings);
     },
 
-    async updateProfile({ nama_lengkap, nama_pengguna, foto_url }) {
+    async updateProfile({ nama_lengkap, nama_pengguna, email, foto_url }) {
       const user = await getPrimaryUser();
       const patch = {};
       if (nama_lengkap !== undefined) patch.nama_lengkap = nama_lengkap;
       if (nama_pengguna !== undefined) patch.nama_pengguna = nama_pengguna;
+      if (email !== undefined) {
+        patch.email = email;
+        if (resolveUserEmail(user) !== email) {
+          patch.reset_otp_hash = null;
+          patch.reset_otp_expires_at = null;
+        }
+      }
       if (foto_url !== undefined) patch.foto_url = foto_url;
 
       const { data, error } = await supabase
@@ -306,7 +432,16 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
         .eq('id', user.id)
         .select('*')
         .single();
-      if (error) throw mapSupabaseError(error, 'Gagal menyimpan profil pengguna.');
+      if (error) {
+        if (isMissingColumnError(error)) {
+          throw new AppError(
+            500,
+            'Kolom email belum tersedia di database Supabase. Jalankan migrasi SQL database/migrations/20261215_add_user_email_otp.sql terlebih dahulu.',
+            'SCHEMA_MIGRATION_REQUIRED',
+          );
+        }
+        throw mapSupabaseError(error, 'Gagal menyimpan profil pengguna.');
+      }
       const settings = await getPrimarySettings(user.id);
       return buildSettingsBundle(data, settings).profil;
     },

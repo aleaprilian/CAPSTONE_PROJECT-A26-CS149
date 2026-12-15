@@ -31,6 +31,7 @@ export function createSettingsController(repo) {
 
       const namaLengkap = body.nama_lengkap ?? body.namaLengkap;
       const namaPengguna = body.nama_pengguna ?? body.namaPengguna;
+      const email = body.email ?? body.alamat_email ?? body.alamatEmail;
       const fotoUrl = body.foto_url !== undefined ? body.foto_url : body.fotoUrl;
 
       const patch = {};
@@ -42,14 +43,23 @@ export function createSettingsController(repo) {
       }
       if (namaPengguna !== undefined) {
         const cleanUser = String(namaPengguna || '').trim();
-        if (!/^[a-zA-Z0-9_]{3,60}$/.test(cleanUser)) {
+        if (!/^[a-zA-Z0-9_.]{3,60}$/.test(cleanUser)) {
           throw new AppError(
             400,
-            'Nama pengguna harus 3-60 karakter huruf, angka, atau garis bawah (_).',
+            'Nama pengguna harus 3-60 karakter huruf, angka, titik (.), atau garis bawah (_).',
             'VALIDATION_ERROR',
           );
         }
         patch.nama_pengguna = cleanUser;
+      }
+      if (email !== undefined) {
+        const cleanEmail = String(email || '').trim().toLowerCase();
+        if (!cleanEmail || cleanEmail.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+          const err = new AppError(400, 'Format alamat email tidak valid.', 'VALIDATION_ERROR');
+          err.fieldErrors = { email: 'Format alamat email tidak valid.' };
+          throw err;
+        }
+        patch.email = cleanEmail;
       }
       if (fotoUrl !== undefined) {
         patch.foto_url = fotoUrl ? String(fotoUrl).trim() : null;

@@ -229,7 +229,7 @@ export default function VerifikasiKodePage() {
               )}
             </button>
 
-            {import.meta.env.DEV && (
+            {import.meta.env.DEV && lokasi.state?.deliveryMode === 'mock' && (
               <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
                 {t('Mode pengembangan: kode yang diterima adalah', 'Dev mode: verification code is')}{' '}
                 <strong>{AKUN_SIMULASI.kodeVerifikasi}</strong>.
