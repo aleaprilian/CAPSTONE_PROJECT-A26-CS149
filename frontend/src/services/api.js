@@ -18,7 +18,10 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (error) => {
-    if (error.response?.status === 401) hapusSesi();
+    const reqUrl = String(error.config?.url || '');
+    const isCredentialCheck =
+      reqUrl.includes('/auth/login') || reqUrl.includes('/profile/password');
+    if (error.response?.status === 401 && !isCredentialCheck) hapusSesi();
     return Promise.reject(error);
   },
 );
@@ -41,8 +44,24 @@ export function normalisasiGalat(error, pesanCadangan = 'Terjadi kesalahan. Coba
   }
   if (error?.response) {
     const { status, data } = error.response;
-    const pesan = data?.message || data?.error;
-    if (status === 401) return new AppError('Sesi berakhir. Silakan masuk kembali.', { status });
+    const pesan =
+      data?.message || (typeof data?.error === 'string' ? data.error : data?.error?.message);
+    const reqUrl = String(error.config?.url || '');
+    if (status === 401) {
+      if (reqUrl.includes('/auth/login')) {
+        return new AppError(
+          pesan || 'Nama pengguna atau kata sandi salah. Periksa lalu coba lagi.',
+          { status },
+        );
+      }
+      if (reqUrl.includes('/profile/password')) {
+        return new AppError(
+          pesan || 'Kata sandi saat ini salah. Periksa lalu coba lagi.',
+          { status },
+        );
+      }
+      return new AppError('Sesi berakhir. Silakan masuk kembali.', { status });
+    }
     if (status >= 500) return new AppError('Server sedang bermasalah. Coba lagi beberapa saat lagi.', { status });
     return new AppError(pesan || pesanCadangan, { status, fieldErrors: data?.errors ?? null });
   }

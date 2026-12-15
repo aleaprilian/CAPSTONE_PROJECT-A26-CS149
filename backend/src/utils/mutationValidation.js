@@ -135,7 +135,6 @@ export const settingsPayloadSchema = Joi.object({
     .trim()
     .lowercase()
     .valid('terang', 'light', 'gelap', 'dark')
-    .custom((v) => (v === 'terang' || v === 'light' ? 'light' : 'dark'))
     .messages({
       'any.only': 'Tema tidak valid.',
     }),
@@ -198,7 +197,7 @@ export function validateSalePayload(body) {
     product_id: value.product_id,
     jumlah: value.jumlah,
     kanal: value.kanal,
-    catatan: value.catatan ?? null,
+    catatan: value.catatan ? String(value.catatan).trim().slice(0, 300) || null : null,
     waktu_transaksi: value.waktu_transaksi || null,
   };
 }
@@ -231,7 +230,7 @@ export function validateRestockPayload(body) {
     product_id: value.product_id,
     jumlah: value.jumlah,
     kanal: value.kanal,
-    catatan: value.catatan ?? null,
+    catatan: value.catatan ? String(value.catatan).trim().slice(0, 300) || null : null,
   };
 }
 
@@ -264,6 +263,9 @@ export function validateSettingsPayload(body) {
   });
   if (error) {
     throw new AppError(400, error.details?.[0]?.message || 'Pengaturan tidak valid.', 'VALIDATION_ERROR');
+  }
+  if (value.tema !== undefined) {
+    value.tema = value.tema === 'terang' || value.tema === 'light' ? 'light' : 'dark';
   }
   return value;
 }
