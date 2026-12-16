@@ -172,7 +172,8 @@ def _warna_pakaian_rgb(image: Image.Image) -> np.ndarray:
     sebaran = float(np.mean(np.min(np.linalg.norm(lab_tepi[:, None, :] - lab_latar[None], axis=2), axis=1)))
     ambang = min(30.0, max(14.0, 2.5 * sebaran))
     mask = jarak > ambang
-    if mask.mean() < 0.06 or mask.mean() > 0.97:            # latar tidak bisa dipisahkan: pakai area tengah
+    center_mask = mask[h // 4 : 3 * h // 4, w // 4 : 3 * w // 4]
+    if mask.mean() < 0.06 or mask.mean() > 0.97 or center_mask.mean() < 0.25:            # latar tidak bisa dipisahkan: pakai area tengah
         mask = np.zeros((h, w), dtype=bool)
         mask[h // 4: 3 * h // 4, w // 4: 3 * w // 4] = True
     px = arr[mask]
