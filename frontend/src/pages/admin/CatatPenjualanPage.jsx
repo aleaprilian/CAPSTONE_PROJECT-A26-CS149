@@ -68,7 +68,7 @@ export default function CatatPenjualanPage() {
   const { produk, memuat, galat, muat } = useProducts();
   const { t } = useBahasa();
 
-  const lokalAwal = modeUbah ? cariPenjualan(id) : null;
+  const lokalAwal = modeUbah && PAKAI_MOCK ? cariPenjualan(id) : null;
   const [transaksi, setTransaksi] = useState(lokalAwal);
   const [memuatTransaksi, setMemuatTransaksi] = useState(Boolean(modeUbah && !lokalAwal));
 
@@ -79,15 +79,8 @@ export default function CatatPenjualanPage() {
       return;
     }
 
-    const dariMock = cariPenjualan(id);
-    if (dariMock) {
-      setTransaksi(dariMock);
-      setMemuatTransaksi(false);
-      return;
-    }
-
     if (PAKAI_MOCK) {
-      setTransaksi(null);
+      setTransaksi(cariPenjualan(id));
       setMemuatTransaksi(false);
       return;
     }
@@ -97,14 +90,21 @@ export default function CatatPenjualanPage() {
 
     const cariDariService = async () => {
       try {
-        const hasil = await mutationService.getMutations({ jenis: 'KELUAR' });
-        const daftar = Array.isArray(hasil) ? hasil : hasil?.data ?? hasil?.mutations ?? hasil?.items ?? [];
-        const ditemukan = daftar.find((item, idx) => String(item.id ?? `trx-${idx}`) === String(id));
+        const ditemukan = await mutationService.getMutationById(id);
         if (!batal) {
           setTransaksi(ditemukan ? normalisasiSatuTransaksi(ditemukan, id) : null);
         }
       } catch {
-        if (!batal) setTransaksi(null);
+        try {
+          const hasil = await mutationService.getMutations({ jenis: 'KELUAR', limit: 200 });
+          const daftar = Array.isArray(hasil) ? hasil : hasil?.data ?? hasil?.mutations ?? hasil?.items ?? [];
+          const ditemukan = daftar.find((item, idx) => String(item.id ?? `trx-${idx}`) === String(id));
+          if (!batal) {
+            setTransaksi(ditemukan ? normalisasiSatuTransaksi(ditemukan, id) : null);
+          }
+        } catch {
+          if (!batal) setTransaksi(null);
+        }
       } finally {
         if (!batal) setMemuatTransaksi(false);
       }
@@ -236,7 +236,10 @@ function FormCatatPenjualan({ produk, transaksi }) {
         : {
             ...itemKosong(),
             jumlah: String(i.jumlah),
-            catatan: `Produk "${i.nama ?? 'lama'}" (${i.ukuran}) sudah dihapus dari daftar produk. Pilih produk pengganti atau hapus item ini.`,
+            catatan: t(
+              `Produk "${i.nama ?? 'lama'}" (${i.ukuran}) sudah dihapus dari daftar produk. Pilih produk pengganti atau hapus item ini.`,
+              `Product "${i.nama ?? 'previous'}" (${i.ukuran}) has been removed from inventory. Choose a replacement or remove this item.`,
+            ),
           };
     });
   });
@@ -400,16 +403,48 @@ function FormCatatPenjualan({ produk, transaksi }) {
 
     try {
       const data = susunData();
+      const waktuIso = new Date(data.waktu).toISOString();
 
-      // Pada mode API live untuk pencatatan penjualan baru, gunakan endpoint atomik
-      // POST /api/v1/mutations/sale per item agar stok terpotong atomik di Supabase
-      // (anti-minus + sinkronisasi AI otomatis) tanpa pemotongan ganda.
+      // Pada mode API live, seluruh pencatatan & perubahan penjualan langsung memanggil
+      // endpoint REST API backend agar stok diperbarui atomik di Supabase & sinkron ke AI.
       if (!PAKAI_MOCK && !modeUbah && typeof mutationService.recordSale === 'function') {
         for (const [idProduk, totalJumlah] of diminta) {
           const res = await mutationService.recordSale({
             product_id: idProduk,
             jumlah: totalJumlah,
             kanal,
+            waktu_transaksi: waktuIso,
+          });
+          sinkronProduk(res?.product);
+        }
+      } else if (!PAKAI_MOCK && modeUbah && typeof mutationService.updateMutation === 'function') {
+        const entries = [...diminta.entries()];
+        const produkAwalId = tersimpan?.items?.[0]?.produkId;
+        entries.sort(([aId], [bId]) => (aId === produkAwalId ? -1 : bId === produkAwalId ? 1 : 0));
+
+        const [pertama, ...tambahan] = entries;
+        if (pertama) {
+          const [idProduk, totalJumlah] = pertama;
+          const res = await mutationService.updateMutation(tersimpan.id, {
+            product_id: idProduk,
+            jumlah: totalJumlah,
+            kanal,
+            waktu_transaksi: waktuIso,
+          });
+          const affected = Array.isArray(res?.affected_products)
+            ? res.affected_products
+            : res?.product
+              ? [res.product]
+              : [];
+          affected.forEach((p) => sinkronProduk(p));
+        }
+
+        for (const [idProduk, totalJumlah] of tambahan) {
+          const res = await mutationService.recordSale({
+            product_id: idProduk,
+            jumlah: totalJumlah,
+            kanal,
+            waktu_transaksi: waktuIso,
           });
           sinkronProduk(res?.product);
         }
@@ -444,10 +479,22 @@ function FormCatatPenjualan({ produk, transaksi }) {
       if (modeUbah) {
         // Perubahan sudah tersimpan: jadi acuan baru bila admin memilih "Tetap di Halaman".
         const waktuInput = keInputWaktu(data.waktu);
-        setTersimpan({ ...tersimpan, ...data });
+        const itemAcuan = !PAKAI_MOCK && data.items.length > 1
+          ? [data.items.find((it) => it.produkId === tersimpan?.items?.[0]?.produkId) ?? data.items[0]]
+          : data.items;
+        const formItemsAcuan = !PAKAI_MOCK && data.items.length > 1
+          ? itemAcuan.map((it) => {
+              const p = produk.find((x) => x.id === it.produkId);
+              return p
+                ? { key: kunciBaru(), grup: kunciGrup(p), produkId: p.id, jumlah: String(it.jumlah) }
+                : itemKosong();
+            })
+          : items;
+        setTersimpan({ ...tersimpan, ...data, items: itemAcuan });
+        if (formItemsAcuan !== items) setItems(formItemsAcuan);
         setModeWaktu('manual');
         setWaktuManual(waktuInput);
-        setAwal({ sidik: sidikItem(items), kanal, modeWaktu: 'manual', waktuManual: waktuInput });
+        setAwal({ sidik: sidikItem(formItemsAcuan), kanal, modeWaktu: 'manual', waktuManual: waktuInput });
       }
       setTahap('berhasil');
     } catch (err) {

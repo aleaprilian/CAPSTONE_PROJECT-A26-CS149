@@ -601,6 +601,148 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
       };
     },
 
+    async getMutationById(id) {
+      const found = mutations.find((m) => m.id === id);
+      if (!found) {
+        throw new AppError(404, 'Transaksi tidak ditemukan. Mungkin sudah dihapus.', 'MUTATION_NOT_FOUND');
+      }
+      return enrichMutation(found);
+    },
+
+    async updateMutation(id, { product_id, jumlah, kanal, catatan = null, waktu_transaksi = null }) {
+      const existing = mutations.find((m) => m.id === id);
+      if (!existing) {
+        throw new AppError(404, 'Transaksi tidak ditemukan. Mungkin sudah dihapus.', 'MUTATION_NOT_FOUND');
+      }
+      if (existing.jenis !== 'KELUAR') {
+        throw new AppError(
+          400,
+          'Hanya transaksi penjualan yang dapat diperbarui melalui endpoint ini.',
+          'VALIDATION_ERROR',
+        );
+      }
+
+      let nextTime = existing.waktu_transaksi;
+      if (waktu_transaksi) {
+        const parsed = new Date(waktu_transaksi);
+        if (Number.isNaN(parsed.getTime())) {
+          throw new AppError(400, 'Format waktu transaksi tidak valid.', 'VALIDATION_ERROR');
+        }
+        nextTime = parsed.toISOString();
+      }
+
+      const nowTs = new Date().toISOString();
+      const affected = [];
+
+      if (product_id === existing.product_id) {
+        const prod = products.find((p) => p.id === product_id);
+        if (!prod) {
+          throw new AppError(404, `Produk dengan ID ${product_id} tidak ditemukan.`, 'PRODUCT_NOT_FOUND');
+        }
+        const delta = jumlah - existing.jumlah;
+        const nextStock = prod.stok_pcs - delta;
+        if (nextStock < 0) {
+          throw new AppError(
+            409,
+            `Stok tidak mencukupi. Stok tersedia termasuk transaksi ini: ${prod.stok_pcs + existing.jumlah} pcs.`,
+            'INSUFFICIENT_STOCK',
+          );
+        }
+        prod.stok_pcs = nextStock;
+        prod.updated_at = nowTs;
+        syncProductNotification(prod);
+        affected.push(
+          formatProductRecord(prod, getCategoryName(prod.category_id), storeSettings.batas_stok_menipis),
+        );
+      } else {
+        const newProd = products.find((p) => p.id === product_id);
+        const oldProd = products.find((p) => p.id === existing.product_id);
+        if (!newProd) {
+          throw new AppError(404, `Produk dengan ID ${product_id} tidak ditemukan.`, 'PRODUCT_NOT_FOUND');
+        }
+        if (newProd.stok_pcs < jumlah) {
+          throw new AppError(
+            409,
+            `Stok tidak mencukupi. Sisa stok saat ini: ${newProd.stok_pcs} pcs.`,
+            'INSUFFICIENT_STOCK',
+          );
+        }
+        newProd.stok_pcs -= jumlah;
+        newProd.updated_at = nowTs;
+        syncProductNotification(newProd);
+        affected.push(
+          formatProductRecord(
+            newProd,
+            getCategoryName(newProd.category_id),
+            storeSettings.batas_stok_menipis,
+          ),
+        );
+
+        if (oldProd) {
+          oldProd.stok_pcs += existing.jumlah;
+          oldProd.updated_at = nowTs;
+          syncProductNotification(oldProd);
+          affected.push(
+            formatProductRecord(
+              oldProd,
+              getCategoryName(oldProd.category_id),
+              storeSettings.batas_stok_menipis,
+            ),
+          );
+        }
+      }
+
+      existing.product_id = product_id;
+      existing.jumlah = jumlah;
+      existing.kanal = kanal;
+      existing.catatan = catatan ?? existing.catatan;
+      existing.waktu_transaksi = nextTime;
+
+      return {
+        mutation: enrichMutation(existing),
+        product: affected[0] || null,
+        affected_products: affected,
+      };
+    },
+
+    async deleteMutation(id) {
+      const idx = mutations.findIndex((m) => m.id === id);
+      if (idx === -1) {
+        throw new AppError(404, 'Transaksi tidak ditemukan. Mungkin sudah dihapus.', 'MUTATION_NOT_FOUND');
+      }
+      const existing = mutations[idx];
+      const prod = products.find((p) => p.id === existing.product_id);
+      let updatedProduct = null;
+
+      if (prod) {
+        if (existing.jenis === 'KELUAR') {
+          prod.stok_pcs += existing.jumlah;
+        } else {
+          if (prod.stok_pcs < existing.jumlah) {
+            throw new AppError(
+              409,
+              `Stok saat ini (${prod.stok_pcs} pcs) kurang dari jumlah mutasi masuk (${existing.jumlah} pcs) sehingga transaksi tidak dapat dibatalkan.`,
+              'INSUFFICIENT_STOCK',
+            );
+          }
+          prod.stok_pcs -= existing.jumlah;
+        }
+        prod.updated_at = new Date().toISOString();
+        syncProductNotification(prod);
+        updatedProduct = formatProductRecord(
+          prod,
+          getCategoryName(prod.category_id),
+          storeSettings.batas_stok_menipis,
+        );
+      }
+
+      mutations.splice(idx, 1);
+      return {
+        deleted: enrichMutation(existing),
+        product: updatedProduct,
+      };
+    },
+
     // --- NOTIFICATIONS ---
     async listNotifications() {
       const items = [...notifications.values()]

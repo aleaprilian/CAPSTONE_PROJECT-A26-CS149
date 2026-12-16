@@ -1,4 +1,5 @@
 import { mockTransaksi } from '../data/mockTransaksi.js';
+import { teks } from '../i18n/store.js';
 
 // Penyimpanan riwayat simulasi di localStorage.
 // - Data contoh (mockTransaksi) tetap di kode; yang dihapus/diubah dari halaman Transaksi dicatat
@@ -141,14 +142,22 @@ export function simpanPenjualan(data) {
 
 export function ubahPenjualan(id, data) {
   const lama = cariPenjualan(id);
-  if (!lama) throw new Error('Transaksi tidak ditemukan. Mungkin sudah dihapus.');
+  if (!lama) {
+    throw new Error(
+      teks('Transaksi tidak ditemukan. Mungkin sudah dihapus.', 'Transaction not found. It may have already been deleted.'),
+    );
+  }
   buangEntri(lama);
   simpanBaru([...buatEntri(id, data, lama.contoh), ...bacaBaru()]);
 }
 
 export function hapusPenjualan(id) {
   const lama = cariPenjualan(id);
-  if (!lama) throw new Error('Transaksi tidak ditemukan. Mungkin sudah dihapus.');
+  if (!lama) {
+    throw new Error(
+      teks('Transaksi tidak ditemukan. Mungkin sudah dihapus.', 'Transaction not found. It may have already been deleted.'),
+    );
+  }
   buangEntri(lama);
 }
 

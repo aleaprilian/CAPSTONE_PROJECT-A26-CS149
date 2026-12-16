@@ -729,6 +729,251 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
       };
     },
 
+    async getMutationById(id) {
+      const { data, error } = await supabase
+        .from('stock_mutations')
+        .select(
+          'id, product_id, jenis, jumlah, kanal, catatan, waktu_transaksi, products(nama_produk, warna, ukuran, categories(nama_kategori))',
+        )
+        .eq('id', id)
+        .maybeSingle();
+
+      if (error) throw mapSupabaseError(error, 'Gagal mengambil detail transaksi.');
+      if (!data) {
+        throw new AppError(404, 'Transaksi tidak ditemukan. Mungkin sudah dihapus.', 'MUTATION_NOT_FOUND');
+      }
+
+      return {
+        id: data.id,
+        product_id: data.product_id,
+        nama_produk: data.products?.nama_produk || 'Produk',
+        nama_kategori: data.products?.categories?.nama_kategori || '',
+        warna: data.products?.warna || '-',
+        ukuran: data.products?.ukuran || 'Semua Ukuran',
+        jenis: data.jenis,
+        jumlah: data.jumlah,
+        kanal: data.kanal,
+        catatan: data.catatan,
+        waktu_transaksi: data.waktu_transaksi,
+      };
+    },
+
+    async updateMutation(id, { product_id, jumlah, kanal, catatan = null, waktu_transaksi = null }) {
+      const { data: existing, error: fetchErr } = await supabase
+        .from('stock_mutations')
+        .select('id, product_id, jenis, jumlah, kanal, catatan, waktu_transaksi')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (fetchErr) throw mapSupabaseError(fetchErr, 'Gagal membaca data transaksi.');
+      if (!existing) {
+        throw new AppError(404, 'Transaksi tidak ditemukan. Mungkin sudah dihapus.', 'MUTATION_NOT_FOUND');
+      }
+      if (existing.jenis !== 'KELUAR') {
+        throw new AppError(
+          400,
+          'Hanya transaksi penjualan yang dapat diperbarui melalui endpoint ini.',
+          'VALIDATION_ERROR',
+        );
+      }
+
+      let nextTime = existing.waktu_transaksi;
+      if (waktu_transaksi) {
+        const parsed = new Date(waktu_transaksi);
+        if (Number.isNaN(parsed.getTime())) {
+          throw new AppError(400, 'Format waktu transaksi tidak valid.', 'VALIDATION_ERROR');
+        }
+        nextTime = parsed.toISOString();
+      }
+
+      const mutationPatch = {
+        product_id,
+        jumlah,
+        kanal,
+        catatan: catatan ?? existing.catatan,
+        waktu_transaksi: nextTime,
+      };
+
+      if (product_id === existing.product_id) {
+        const { data: prod, error: prodErr } = await supabase
+          .from('products')
+          .select('id, stok_pcs')
+          .eq('id', product_id)
+          .maybeSingle();
+        if (prodErr) throw mapSupabaseError(prodErr, 'Gagal memeriksa stok produk.');
+        if (!prod) {
+          throw new AppError(404, `Produk dengan ID ${product_id} tidak ditemukan.`, 'PRODUCT_NOT_FOUND');
+        }
+
+        const delta = jumlah - existing.jumlah;
+        const nextStock = prod.stok_pcs - delta;
+        if (nextStock < 0) {
+          throw new AppError(
+            409,
+            `Stok tidak mencukupi. Stok tersedia termasuk transaksi ini: ${prod.stok_pcs + existing.jumlah} pcs.`,
+            'INSUFFICIENT_STOCK',
+          );
+        }
+
+        if (delta !== 0) {
+          const { error: stockErr } = await supabase
+            .from('products')
+            .update({ stok_pcs: nextStock })
+            .eq('id', prod.id);
+          if (stockErr) throw mapSupabaseError(stockErr, 'Gagal menyesuaikan stok produk.');
+        }
+
+        const { error: mutErr } = await supabase
+          .from('stock_mutations')
+          .update(mutationPatch)
+          .eq('id', id);
+
+        if (mutErr) {
+          if (delta !== 0) {
+            await supabase.from('products').update({ stok_pcs: prod.stok_pcs }).eq('id', prod.id);
+          }
+          throw mapSupabaseError(mutErr, 'Gagal memperbarui data transaksi.');
+        }
+
+        const [updatedMutation, updatedProduct] = await Promise.all([
+          this.getMutationById(id),
+          this.getProductById(product_id),
+        ]);
+        return {
+          mutation: updatedMutation,
+          product: updatedProduct,
+          affected_products: [updatedProduct],
+        };
+      }
+
+      // Produk transaksi diganti: potong stok produk baru & kembalikan stok produk lama
+      const [newProdRes, oldProdRes] = await Promise.all([
+        supabase.from('products').select('id, stok_pcs').eq('id', product_id).maybeSingle(),
+        supabase.from('products').select('id, stok_pcs').eq('id', existing.product_id).maybeSingle(),
+      ]);
+      if (newProdRes.error) throw mapSupabaseError(newProdRes.error, 'Gagal memeriksa produk tujuan.');
+      if (oldProdRes.error) throw mapSupabaseError(oldProdRes.error, 'Gagal memeriksa produk sebelumnya.');
+      if (!newProdRes.data) {
+        throw new AppError(404, `Produk dengan ID ${product_id} tidak ditemukan.`, 'PRODUCT_NOT_FOUND');
+      }
+
+      const newProd = newProdRes.data;
+      const oldProd = oldProdRes.data;
+      if (newProd.stok_pcs < jumlah) {
+        throw new AppError(
+          409,
+          `Stok tidak mencukupi. Sisa stok saat ini: ${newProd.stok_pcs} pcs.`,
+          'INSUFFICIENT_STOCK',
+        );
+      }
+
+      const { error: deductErr } = await supabase
+        .from('products')
+        .update({ stok_pcs: newProd.stok_pcs - jumlah })
+        .eq('id', newProd.id);
+      if (deductErr) throw mapSupabaseError(deductErr, 'Gagal memperbarui stok produk baru.');
+
+      if (oldProd) {
+        const { error: restoreErr } = await supabase
+          .from('products')
+          .update({ stok_pcs: oldProd.stok_pcs + existing.jumlah })
+          .eq('id', oldProd.id);
+        if (restoreErr) {
+          await supabase.from('products').update({ stok_pcs: newProd.stok_pcs }).eq('id', newProd.id);
+          throw mapSupabaseError(restoreErr, 'Gagal mengembalikan stok produk sebelumnya.');
+        }
+      }
+
+      const { error: mutErr } = await supabase
+        .from('stock_mutations')
+        .update(mutationPatch)
+        .eq('id', id);
+
+      if (mutErr) {
+        await supabase.from('products').update({ stok_pcs: newProd.stok_pcs }).eq('id', newProd.id);
+        if (oldProd) {
+          await supabase.from('products').update({ stok_pcs: oldProd.stok_pcs }).eq('id', oldProd.id);
+        }
+        throw mapSupabaseError(mutErr, 'Gagal memperbarui data transaksi.');
+      }
+
+      const [updatedMutation, updatedNewProd, updatedOldProd] = await Promise.all([
+        this.getMutationById(id),
+        this.getProductById(newProd.id),
+        oldProd ? this.getProductById(oldProd.id) : Promise.resolve(null),
+      ]);
+
+      return {
+        mutation: updatedMutation,
+        product: updatedNewProd,
+        affected_products: [updatedNewProd, ...(updatedOldProd ? [updatedOldProd] : [])],
+      };
+    },
+
+    async deleteMutation(id) {
+      const { data: existing, error: fetchErr } = await supabase
+        .from('stock_mutations')
+        .select('id, product_id, jenis, jumlah, kanal, catatan, waktu_transaksi')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (fetchErr) throw mapSupabaseError(fetchErr, 'Gagal membaca data transaksi.');
+      if (!existing) {
+        throw new AppError(404, 'Transaksi tidak ditemukan. Mungkin sudah dihapus.', 'MUTATION_NOT_FOUND');
+      }
+
+      const { data: prod, error: prodErr } = await supabase
+        .from('products')
+        .select('id, stok_pcs')
+        .eq('id', existing.product_id)
+        .maybeSingle();
+      if (prodErr) throw mapSupabaseError(prodErr, 'Gagal memeriksa produk terkait transaksi.');
+
+      let nextStock = null;
+      if (prod) {
+        if (existing.jenis === 'KELUAR') {
+          nextStock = prod.stok_pcs + existing.jumlah;
+        } else {
+          if (prod.stok_pcs < existing.jumlah) {
+            throw new AppError(
+              409,
+              `Stok saat ini (${prod.stok_pcs} pcs) kurang dari jumlah mutasi masuk (${existing.jumlah} pcs) sehingga transaksi tidak dapat dibatalkan.`,
+              'INSUFFICIENT_STOCK',
+            );
+          }
+          nextStock = prod.stok_pcs - existing.jumlah;
+        }
+      }
+
+      // Hapus baris transaksi terlebih dahulu agar klik ganda tidak mengembalikan stok dua kali
+      const { data: deletedRow, error: delErr } = await supabase
+        .from('stock_mutations')
+        .delete()
+        .eq('id', id)
+        .select('id')
+        .maybeSingle();
+
+      if (delErr) throw mapSupabaseError(delErr, 'Gagal menghapus transaksi.');
+      if (!deletedRow) {
+        throw new AppError(404, 'Transaksi tidak ditemukan. Mungkin sudah dihapus.', 'MUTATION_NOT_FOUND');
+      }
+
+      let updatedProduct = null;
+      if (prod && nextStock !== null) {
+        const { error: stockErr } = await supabase
+          .from('products')
+          .update({ stok_pcs: nextStock })
+          .eq('id', prod.id);
+        if (stockErr) throw mapSupabaseError(stockErr, 'Transaksi dihapus tetapi gagal mengembalikan stok.');
+        updatedProduct = await this.getProductById(prod.id);
+      }
+
+      return {
+        deleted: existing,
+        product: updatedProduct,
+      };
+    },
+
     // --- NOTIFICATIONS ---
     async listNotifications() {
       const [batas, res] = await Promise.all([
