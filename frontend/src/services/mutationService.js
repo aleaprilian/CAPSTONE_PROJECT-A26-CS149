@@ -1,4 +1,5 @@
 import api, { AppError, normalisasiGalat } from './api.js';
+import { teks } from '../i18n/store.js';
 import { bacaProduk, simpanProduk } from './mockDb.js';
 
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
@@ -100,11 +101,33 @@ export async function getMutations(params = {}) {
 
     return buka(await api.get('/mutations', { params: query })) ?? [];
   } catch (error) {
-    throw normalisasiGalat(error, 'Riwayat transaksi stok gagal dimuat.');
+    throw normalisasiGalat(error, teks('Riwayat transaksi stok gagal dimuat.', 'Failed to load stock transaction history.'));
   }
 }
 
-export async function recordSale({ product_id, jumlah, kanal, catatan = '' }) {
+export async function getMutationById(id) {
+  try {
+    if (PAKAI_MOCK) {
+      await tunggu(200);
+      const found = bacaMutasiMock().find((m) => String(m.id) === String(id));
+      if (!found) {
+        throw new AppError(
+          teks('Transaksi tidak ditemukan. Mungkin sudah dihapus.', 'Transaction not found. It may have already been deleted.'),
+          { status: 404 },
+        );
+      }
+      return found;
+    }
+    return buka(await api.get(`/mutations/${encodeURIComponent(id)}`));
+  } catch (error) {
+    throw normalisasiGalat(
+      error,
+      teks('Transaksi tidak ditemukan. Mungkin sudah dihapus.', 'Transaction not found. It may have already been deleted.'),
+    );
+  }
+}
+
+export async function recordSale({ product_id, jumlah, kanal, catatan = '', waktu_transaksi = null }) {
   const rawKanal = String(kanal || '').trim();
   const normalizedKanal = /^(toko\s*)?offline$/i.test(rawKanal) ? 'Toko Offline' : rawKanal;
   const payload = {
@@ -112,6 +135,7 @@ export async function recordSale({ product_id, jumlah, kanal, catatan = '' }) {
     jumlah: Number(jumlah),
     kanal: normalizedKanal,
     ...(catatan?.trim() ? { catatan: catatan.trim() } : {}),
+    ...(waktu_transaksi ? { waktu_transaksi } : {}),
   };
 
   try {
@@ -119,16 +143,22 @@ export async function recordSale({ product_id, jumlah, kanal, catatan = '' }) {
       await tunggu(420);
       const produkDaftar = bacaProduk();
       const target = produkDaftar.find((p) => p.id === payload.product_id);
-      if (!target) throw new AppError('Produk tidak ditemukan.', { status: 404 });
+      if (!target) throw new AppError(teks('Produk tidak ditemukan.', 'Product not found.'), { status: 404 });
       if (target.stok_pcs <= 0) {
         throw new AppError(
-          'Stok habis (0 pcs). Penjualan tidak dapat disimpan untuk mencegah stok minus.',
+          teks(
+            'Stok habis (0 pcs). Penjualan tidak dapat disimpan untuk mencegah stok minus.',
+            'Out of stock (0 pcs). Sale cannot be saved to prevent negative stock.',
+          ),
           { status: 409 },
         );
       }
       if (target.stok_pcs < payload.jumlah) {
         throw new AppError(
-          `Stok tidak mencukupi. Sisa stok saat ini: ${target.stok_pcs} pcs.`,
+          teks(
+            `Stok tidak mencukupi. Sisa stok saat ini: ${target.stok_pcs} pcs.`,
+            `Insufficient stock. Remaining stock: ${target.stok_pcs} pcs.`,
+          ),
           { status: 409 },
         );
       }
@@ -149,7 +179,7 @@ export async function recordSale({ product_id, jumlah, kanal, catatan = '' }) {
         jumlah: payload.jumlah,
         kanal: payload.kanal,
         catatan: payload.catatan ?? null,
-        waktu_transaksi: new Date().toISOString(),
+        waktu_transaksi: waktu_transaksi || new Date().toISOString(),
       };
       simpanMutasiMock([mutasiBaru, ...daftarMutasi]);
       return { mutation: mutasiBaru, product: produkBaru };
@@ -157,7 +187,39 @@ export async function recordSale({ product_id, jumlah, kanal, catatan = '' }) {
 
     return buka(await api.post('/mutations/sale', payload));
   } catch (error) {
-    throw normalisasiGalat(error, 'Penjualan gagal dicatat.');
+    throw normalisasiGalat(error, teks('Penjualan gagal dicatat.', 'Failed to record sale.'));
+  }
+}
+
+export async function updateMutation(id, { product_id, jumlah, kanal, catatan = '', waktu_transaksi = null }) {
+  const rawKanal = String(kanal || '').trim();
+  const normalizedKanal = /^(toko\s*)?offline$/i.test(rawKanal) ? 'Toko Offline' : rawKanal;
+  const payload = {
+    product_id: Number(product_id),
+    jumlah: Number(jumlah),
+    kanal: normalizedKanal,
+    ...(catatan?.trim() ? { catatan: catatan.trim() } : {}),
+    ...(waktu_transaksi ? { waktu_transaksi } : {}),
+  };
+
+  try {
+    return buka(await api.put(`/mutations/${encodeURIComponent(id)}`, payload));
+  } catch (error) {
+    throw normalisasiGalat(
+      error,
+      teks('Perubahan transaksi gagal disimpan.', 'Failed to save transaction changes.'),
+    );
+  }
+}
+
+export async function deleteMutation(id) {
+  try {
+    return buka(await api.delete(`/mutations/${encodeURIComponent(id)}`));
+  } catch (error) {
+    throw normalisasiGalat(
+      error,
+      teks('Transaksi gagal dihapus.', 'Failed to delete transaction.'),
+    );
   }
 }
 
@@ -200,6 +262,6 @@ export async function recordRestock({ product_id, jumlah, kanal = 'Stok baru', c
 
     return buka(await api.post('/mutations/restock', payload));
   } catch (error) {
-    throw normalisasiGalat(error, 'Stok masuk gagal dicatat.');
+    throw normalisasiGalat(error, teks('Stok masuk gagal dicatat.', 'Failed to record stock restock.'));
   }
 }

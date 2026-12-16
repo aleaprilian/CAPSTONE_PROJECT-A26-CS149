@@ -55,7 +55,7 @@ function normalisasiRiwayat(raw) {
 }
 
 export default function TransaksiPage() {
-  const { produk, memuat, galat, muat, ubah } = useProducts();
+  const { produk, memuat, galat, muat, ubah, sinkronProduk } = useProducts();
   const { t, isEn, labelKategori, labelUkuran, labelKanal } = useBahasa();
   const [riwayat, setRiwayat] = useState(() => (PAKAI_MOCK ? bacaPenjualan() : []));
 
@@ -198,6 +198,15 @@ export default function TransaksiPage() {
     setTahapHapus('memuat');
     setGalatHapus('');
     try {
+      if (!PAKAI_MOCK) {
+        const res = await mutationService.deleteMutation(trx.id);
+        if (res?.product) sinkronProduk(res.product);
+        else await muat?.();
+        await muatRiwayat();
+        setTahapHapus('berhasil');
+        return;
+      }
+
       if (!cariPenjualan(trx.id)) throw new Error(t('Transaksi tidak ditemukan. Mungkin sudah dihapus.', 'Transaction not found. It may have already been deleted.'));
       const kembali = new Map();
       trx.items.forEach((i) => kembali.set(i.produkId, (kembali.get(i.produkId) ?? 0) + i.jumlah));

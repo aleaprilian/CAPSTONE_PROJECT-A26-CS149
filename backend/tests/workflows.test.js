@@ -451,3 +451,86 @@ test('Profil Email & Sistem OTP Reset Password Sungguhan (Random 6-digit, Single
     await new Promise((resolve) => prodNoSmtp.server.close(resolve));
   }
 });
+
+test('Transaksi Penjualan: GET /:id, PUT /:id (ubah jumlah/produk/kanal/waktu + penyesuaian stok), & DELETE /:id (kembalikan stok & anti-hapus ganda)', async () => {
+  const { server, baseUrl } = await startServer();
+  try {
+    // 1. Produk Blouse Satin Putih (id=2) stok awal 7 pcs -> catat penjualan 2 pcs (sisa 5 pcs)
+    const sale = await reqJson(`${baseUrl}/api/v1/transactions`, {
+      method: 'POST',
+      body: JSON.stringify({
+        product_id: 2,
+        jumlah: 2,
+        kanal: 'WhatsApp',
+        waktu_transaksi: '2026-12-16T10:00:00.000Z',
+      }),
+    });
+    assert.equal(sale.status, 201);
+    assert.equal(sale.body.data.product.stok_pcs, 5);
+    const txId = sale.body.data.mutation.id;
+
+    // 2. GET detail transaksi berdasarkan ID
+    const detail = await reqJson(`${baseUrl}/api/v1/transactions/${txId}`);
+    assert.equal(detail.status, 200);
+    assert.equal(detail.body.data.id, txId);
+    assert.equal(detail.body.data.jumlah, 2);
+    assert.equal(detail.body.data.kanal, 'WhatsApp');
+
+    // 3. PUT ubah jumlah dari 2 -> 4 pcs & ganti kanal ke Instagram -> stok berkurang 2 lagi (5 -> 3 pcs, Menipis)
+    const editSameProd = await reqJson(`${baseUrl}/api/v1/transactions/${txId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        product_id: 2,
+        jumlah: 4,
+        kanal: 'Instagram',
+        waktu_transaksi: '2026-12-16T11:30:00.000Z',
+      }),
+    });
+    assert.equal(editSameProd.status, 200);
+    assert.equal(editSameProd.body.data.mutation.jumlah, 4);
+    assert.equal(editSameProd.body.data.mutation.kanal, 'Instagram');
+    assert.equal(editSameProd.body.data.product.stok_pcs, 3);
+    assert.equal(editSameProd.body.data.product.status_stok, 'Menipis');
+
+    // 4. PUT melebihi stok tersedia (3 + 4 = 7 pcs, coba 10 pcs) ditolak 409 INSUFFICIENT_STOCK
+    const overEdit = await reqJson(`${baseUrl}/api/v1/transactions/${txId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ product_id: 2, jumlah: 10, kanal: 'Instagram' }),
+    });
+    assert.equal(overEdit.status, 409);
+    assert.equal(overEdit.body.error.code, 'INSUFFICIENT_STOCK');
+
+    // 5. PUT ganti produk ke Rok Plisket (id=11, stok awal 5 pcs) jumlah 2 pcs -> id=2 kembali ke 7 pcs, id=11 menjadi 3 pcs
+    const swapProd = await reqJson(`${baseUrl}/api/v1/transactions/${txId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ product_id: 11, jumlah: 2, kanal: 'Toko Offline' }),
+    });
+    assert.equal(swapProd.status, 200);
+    assert.equal(swapProd.body.data.mutation.product_id, 11);
+    assert.equal(swapProd.body.data.product.stok_pcs, 3);
+    assert.equal(swapProd.body.data.affected_products.length, 2);
+
+    const oldProdAfterSwap = await reqJson(`${baseUrl}/api/v1/products/2`);
+    assert.equal(oldProdAfterSwap.body.data.stok_pcs, 7);
+
+    // 6. DELETE transaksi -> stok Rok Plisket (id=11) kembali dari 3 -> 5 pcs (Tersedia)
+    const deleted = await reqJson(`${baseUrl}/api/v1/transactions/${txId}`, {
+      method: 'DELETE',
+    });
+    assert.equal(deleted.status, 200);
+    assert.equal(deleted.body.data.product.stok_pcs, 5);
+    assert.equal(deleted.body.data.product.status_stok, 'Tersedia');
+
+    // 7. DELETE kedua kali pada ID yang sama ditolak 404 MUTATION_NOT_FOUND (tidak mengembalikan stok dua kali)
+    const deleteAgain = await reqJson(`${baseUrl}/api/v1/transactions/${txId}`, {
+      method: 'DELETE',
+    });
+    assert.equal(deleteAgain.status, 404);
+    assert.equal(deleteAgain.body.error.code, 'MUTATION_NOT_FOUND');
+
+    const rokFinal = await reqJson(`${baseUrl}/api/v1/products/11`);
+    assert.equal(rokFinal.body.data.stok_pcs, 5);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

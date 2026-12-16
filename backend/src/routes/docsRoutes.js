@@ -27,6 +27,11 @@ const OPENAPI_SPEC = {
       get: { tags: ['Stock Mutations'], summary: 'Riwayat transaksi penjualan & mutasi stok' },
       post: { tags: ['Stock Mutations'], summary: 'Catat penjualan atomik (potong stok anti-minus)' },
     },
+    '/mutations/{id}': {
+      get: { tags: ['Stock Mutations'], summary: 'Detail transaksi berdasarkan ID' },
+      put: { tags: ['Stock Mutations'], summary: 'Perbarui transaksi penjualan dan sesuaikan stok produk' },
+      delete: { tags: ['Stock Mutations'], summary: 'Hapus transaksi dan kembalikan stok produk' },
+    },
     '/mutations/sale': {
       post: { tags: ['Stock Mutations'], summary: 'Catat penjualan barang keluar (Toko Offline/WA/IG)' },
     },

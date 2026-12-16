@@ -93,6 +93,14 @@ export function normalisasiGalat(error, pesanCadangan) {
         'Kata sandi saat ini salah. Periksa lalu coba lagi.',
         'Current password is incorrect. Please check and try again.',
       ),
+      MUTATION_NOT_FOUND: teks(
+        'Transaksi tidak ditemukan. Mungkin sudah dihapus.',
+        'Transaction not found. It may have already been deleted.',
+      ),
+      OUT_OF_STOCK: teks(
+        'Stok habis (0 pcs). Penjualan tidak dapat disimpan untuk mencegah stok minus.',
+        'Out of stock (0 pcs). Sale cannot be saved to prevent negative stock.',
+      ),
     };
 
     if (errorCode && pesanKode[errorCode]) {
