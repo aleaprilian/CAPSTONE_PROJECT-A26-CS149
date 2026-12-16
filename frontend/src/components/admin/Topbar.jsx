@@ -2,9 +2,11 @@ import { Link } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import NotifikasiPopover from './NotifikasiPopover.jsx';
 import { usePengaturan } from '../../context/PengaturanContext.jsx';
+import { useBahasa } from '../../i18n/index.js';
 
 export default function Topbar({ onBukaMenu }) {
   const { profil } = usePengaturan();
+  const { t } = useBahasa();
   const nama = profil.namaLengkap.split(' ')[0] || 'Admin';
 
   return (
@@ -13,7 +15,7 @@ export default function Topbar({ onBukaMenu }) {
         type="button"
         onClick={onBukaMenu}
         className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
-        aria-label="Buka menu"
+        aria-label={t('Buka menu', 'Open menu')}
       >
         <Menu size={20} />
       </button>
@@ -21,7 +23,7 @@ export default function Topbar({ onBukaMenu }) {
       <div className="ml-auto flex items-center gap-4">
         <NotifikasiPopover />
 
-        <Link to="/admin/profil" className="flex items-center gap-3" aria-label={`Profil ${nama}`}>
+        <Link to="/admin/profil" className="flex items-center gap-3" aria-label={t(`Profil ${nama}`, `${nama}'s profile`)}>
           {profil.fotoUrl ? (
             <img src={profil.fotoUrl} alt="" className="h-11 w-11 rounded-full object-cover" />
           ) : (

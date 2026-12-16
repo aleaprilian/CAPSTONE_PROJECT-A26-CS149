@@ -1,6 +1,7 @@
 import { Clock, ExternalLink, MapPin, Navigation, Store } from 'lucide-react';
 import { IkonInstagram, IkonTelegram, IkonWhatsApp } from '../../components/ui/BrandIcons.jsx';
 import { KONTAK_TOKO } from '../../constants/produk.js';
+import { useBahasa } from '../../i18n/index.js';
 
 function Baris({ ikon: Ikon, judul, isi, aksi }) {
   return (
@@ -21,18 +22,23 @@ const kelasAksi =
   'inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-[#2563EB] hover:bg-blue-50';
 
 export default function InfoLokasiPage() {
+  const { t } = useBahasa();
+
   return (
     <>
       <section className="mx-auto max-w-[1440px] px-4 pb-8 pt-12 md:px-10 md:pt-16">
         <div className="mx-auto max-w-[760px] text-center">
           <span className="mb-5 inline-flex rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-[#2563EB]">
-            Tentang Kami
+            {t('Tentang Kami', 'About Us')}
           </span>
           <h1 className="text-[28px] font-bold leading-tight tracking-tight text-slate-900 md:text-[40px]">
-            Informasi & Lokasi Royal Thrift Store
+            {t('Informasi & Lokasi Royal Thrift Store', 'Royal Thrift Store Info & Location')}
           </h1>
           <p className="mt-4 text-[15px] text-slate-500 md:text-[17px]">
-            Kenali lebih dekat toko fisik dan kanal resmi layanan pelanggan kami.
+            {t(
+              'Kenali lebih dekat toko fisik dan kanal resmi layanan pelanggan kami.',
+              'Learn more about our physical store and official customer service channels.',
+            )}
           </p>
         </div>
       </section>
@@ -47,49 +53,55 @@ export default function InfoLokasiPage() {
               <h2 className="text-2xl font-bold text-slate-900">Royal Thrift Store</h2>
             </div>
             <p className="mt-4 text-sm leading-relaxed text-slate-500">
-              Royal Thrift Store menghadirkan koleksi pakaian impor bekas (thrift) pilihan yang terkurasi untuk gaya
-              kasual maupun harian, melayani pembelian langsung di toko maupun pemesanan online.
+              {t(
+                'Royal Thrift Store menghadirkan koleksi pakaian impor bekas (thrift) pilihan yang terkurasi untuk gaya kasual maupun harian, melayani pembelian langsung di toko maupun pemesanan online.',
+                'Royal Thrift Store brings you curated imported thrift fashion for casual and everyday styles, serving both in-store visits and online orders.',
+              )}
             </p>
 
             <div className="mt-6 space-y-3">
               <Baris
                 ikon={MapPin}
-                judul="Alamat Toko Fisik"
+                judul={t('Alamat Toko Fisik', 'Physical Store Address')}
                 isi={KONTAK_TOKO.alamat}
                 aksi={
                   <a href={KONTAK_TOKO.mapsUrl} target="_blank" rel="noreferrer" className={kelasAksi}>
-                    Buka di Google Maps <ExternalLink size={12} />
+                    {t('Buka di Google Maps', 'Open in Google Maps')} <ExternalLink size={12} />
                   </a>
                 }
               />
-              <Baris ikon={Clock} judul="Jam Operasional" isi={KONTAK_TOKO.jamOperasional} />
+              <Baris
+                ikon={Clock}
+                judul={t('Jam Operasional', 'Operating Hours')}
+                isi={t(KONTAK_TOKO.jamOperasional, 'Daily, 10:00 – 21:00 WIB')}
+              />
               <Baris
                 ikon={IkonWhatsApp}
-                judul="WhatsApp Resmi"
+                judul={t('WhatsApp Resmi', 'Official WhatsApp')}
                 isi={KONTAK_TOKO.whatsappTampil}
                 aksi={
                   <a href={KONTAK_TOKO.whatsappUrl} className={kelasAksi}>
-                    Chat Sekarang
+                    {t('Chat Sekarang', 'Chat Now')}
                   </a>
                 }
               />
               <Baris
                 ikon={IkonInstagram}
-                judul="Instagram Resmi"
+                judul={t('Instagram Resmi', 'Official Instagram')}
                 isi={KONTAK_TOKO.instagramNama}
                 aksi={
                   <a href={KONTAK_TOKO.instagramUrl} target="_blank" rel="noreferrer" className={kelasAksi}>
-                    Lihat Profil
+                    {t('Lihat Profil', 'View Profile')}
                   </a>
                 }
               />
               <Baris
                 ikon={IkonTelegram}
-                judul="Asisten Bot Telegram (24/7)"
+                judul={t('Asisten Bot Telegram (24/7)', '24/7 Telegram Assistant Bot')}
                 isi={KONTAK_TOKO.telegramNama}
                 aksi={
                   <a href={KONTAK_TOKO.telegramUrl} target="_blank" rel="noreferrer" className={kelasAksi}>
-                    Buka Bot Telegram <ExternalLink size={12} />
+                    {t('Buka Bot Telegram', 'Open Telegram Bot')} <ExternalLink size={12} />
                   </a>
                 }
               />
@@ -105,7 +117,7 @@ export default function InfoLokasiPage() {
                 backgroundSize: '44px 44px',
               }}
               role="img"
-              aria-label={`Ilustrasi area toko di ${KONTAK_TOKO.alamat}`}
+              aria-label={t(`Ilustrasi area toko di ${KONTAK_TOKO.alamat}`, `Store area illustration in ${KONTAK_TOKO.alamat}`)}
             >
               <div className="flex flex-col items-center gap-2 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#2563EB] text-white shadow-lg">
@@ -114,7 +126,7 @@ export default function InfoLokasiPage() {
                 <span className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 shadow">
                   Royal Thrift Store
                 </span>
-                <span className="text-xs text-slate-500">Area {KONTAK_TOKO.alamat}</span>
+                <span className="text-xs text-slate-500">{t(`Area ${KONTAK_TOKO.alamat}`, `${KONTAK_TOKO.alamat} Area`)}</span>
               </div>
             </div>
             <a
@@ -123,11 +135,14 @@ export default function InfoLokasiPage() {
               rel="noreferrer"
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#2563EB] text-sm font-semibold text-white hover:bg-blue-700"
             >
-              <Navigation size={16} /> Petunjuk Arah Google Maps
+              <Navigation size={16} /> {t('Petunjuk Arah Google Maps', 'Google Maps Directions')}
             </a>
             <p className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-slate-600">
-              <strong className="text-slate-900">Tip:</strong> Cek ketersediaan ukuran terlebih dahulu di Katalog
-              Pakaian sebelum berkunjung ke toko agar lebih hemat waktu.
+              <strong className="text-slate-900">{t('Tip:', 'Tip:')}</strong>{' '}
+              {t(
+                'Cek ketersediaan ukuran terlebih dahulu di Katalog Pakaian sebelum berkunjung ke toko agar lebih hemat waktu.',
+                'Check size availability in the Clothing Catalog before visiting the store to save time.',
+              )}
             </p>
           </div>
         </div>

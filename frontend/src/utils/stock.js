@@ -1,3 +1,5 @@
+import { isEnglish } from '../i18n/store.js';
+
 // Aturan status stok: Habis = 0, Menipis = 1 sampai batas, Tersedia = di atas batas.
 // Batas "Menipis" diatur di halaman Pengaturan (nilai awal 3 pcs).
 export const BATAS_MENIPIS_AWAL = 3;
@@ -25,17 +27,30 @@ export function getStatusStok(stok) {
 }
 
 export function teksStokPublik(stok) {
+  const en = isEnglish();
   const status = getStatusStok(stok);
-  if (status === STATUS_STOK.MENIPIS) return `Menipis • Sisa ${stok} ${stok === 1 ? 'pc' : 'pcs'}`;
-  if (status === STATUS_STOK.TERSEDIA) return `Tersedia • ${stok} pcs`;
-  return 'Habis';
+  if (status === STATUS_STOK.MENIPIS) {
+    return en
+      ? `Low Stock • ${stok} ${stok === 1 ? 'pc' : 'pcs'} left`
+      : `Menipis • Sisa ${stok} ${stok === 1 ? 'pc' : 'pcs'}`;
+  }
+  if (status === STATUS_STOK.TERSEDIA) {
+    return en ? `In Stock • ${stok} pcs` : `Tersedia • ${stok} pcs`;
+  }
+  return en ? 'Out of Stock' : 'Habis';
 }
 
 /** Teks rentang tiap status untuk batas tertentu, mis. { menipis: '1 sampai 3 pcs', tersedia: 'lebih dari 3 pcs' }. */
 export function teksRentangStatus(batas = batasMenipis) {
+  const en = isEnglish();
   return {
     habis: '0 pcs',
-    menipis: batas === 0 ? 'tidak digunakan' : batas === 1 ? '1 pcs' : `1 sampai ${batas} pcs`,
-    tersedia: `lebih dari ${batas} pcs`,
+    menipis:
+      batas === 0
+        ? en ? 'disabled' : 'tidak digunakan'
+        : batas === 1
+          ? '1 pc'
+          : en ? `1 to ${batas} pcs` : `1 sampai ${batas} pcs`,
+    tersedia: en ? `more than ${batas} pcs` : `lebih dari ${batas} pcs`,
   };
 }

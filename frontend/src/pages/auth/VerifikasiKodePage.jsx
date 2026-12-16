@@ -5,6 +5,7 @@ import { KartuForm, KartuInfo, KepalaAuth } from '../../components/ui/AuthParts.
 import Spinner from '../../components/ui/Spinner.jsx';
 import { AKUN_SIMULASI, kirimKodeVerifikasi, samarkanEmail, verifikasiKode } from '../../services/authService.js';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useBahasa } from '../../i18n/index.js';
 
 const PANJANG_KODE = 6;
 const MASA_BERLAKU_DETIK = 5 * 60;
@@ -16,6 +17,7 @@ export default function VerifikasiKodePage() {
   const lokasi = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
+  const { t, isEn } = useBahasa();
   const email = lokasi.state?.email;
 
   const [digit, setDigit] = useState(Array(PANJANG_KODE).fill(''));
@@ -85,14 +87,21 @@ export default function VerifikasiKodePage() {
 
   const kirim = async (e) => {
     e.preventDefault();
-    if (kedaluwarsa) return setGalat('Kode sudah kedaluwarsa. Klik Kirim Ulang Kode untuk meminta kode baru.');
-    if (kode.length < PANJANG_KODE) return setGalat('Lengkapi 6 digit kode verifikasi.');
+    if (kedaluwarsa) {
+      return setGalat(
+        t(
+          'Kode sudah kedaluwarsa. Klik Kirim Ulang Kode untuk meminta kode baru.',
+          'Code has expired. Click Resend Code to request a new one.',
+        ),
+      );
+    }
+    if (kode.length < PANJANG_KODE) return setGalat(t('Lengkapi 6 digit kode verifikasi.', 'Please enter the complete 6-digit verification code.'));
 
     setMemproses(true);
     setGalat('');
     try {
       await verifikasiKode({ email, kode });
-      toast.sukses('Kode terverifikasi. Silakan buat kata sandi baru.');
+      toast.sukses(t('Kode terverifikasi. Silakan buat kata sandi baru.', 'Code verified. Please create a new password.'));
       navigate('/atur-ulang-kata-sandi', { replace: true, state: { email, kode } });
     } catch (err) {
       setGalat(err.message);
@@ -109,7 +118,7 @@ export default function VerifikasiKodePage() {
       setSisaBerlaku(MASA_BERLAKU_DETIK);
       setSisaJeda(JEDA_KIRIM_ULANG_DETIK);
       kotakRef.current[0]?.focus();
-      toast.sukses('Kode verifikasi baru sudah dikirim.');
+      toast.sukses(t('Kode verifikasi baru sudah dikirim.', 'A new verification code has been sent.'));
     } catch (err) {
       setGalat(err.message);
     } finally {
@@ -120,24 +129,24 @@ export default function VerifikasiKodePage() {
   return (
     <>
       <KepalaAuth
-        judul="Verifikasi Kode Keamanan"
-        subjudul="Masukkan kode 6 digit yang telah dikirimkan ke email Anda."
+        judul={t('Verifikasi Kode Keamanan', 'Verify Security Code')}
+        subjudul={t('Masukkan kode 6 digit yang telah dikirimkan ke email Anda.', 'Enter the 6-digit code sent to your email address.')}
       />
 
       <div className="mt-10 grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
         <KartuForm className="w-full max-w-[500px] justify-self-center lg:justify-self-start">
           <Link to="/lupa-kata-sandi" className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:underline">
-            <ArrowLeft size={15} /> Ganti Alamat Email
+            <ArrowLeft size={15} /> {t('Ganti Alamat Email', 'Change Email Address')}
           </Link>
-          <h2 className="mt-6 text-[26px] font-bold tracking-tight text-slate-900">Masukkan Kode Verifikasi</h2>
+          <h2 className="mt-6 text-[26px] font-bold tracking-tight text-slate-900">{t('Masukkan Kode Verifikasi', 'Enter Verification Code')}</h2>
           <p className="mt-2 text-sm text-slate-500">
-            Kami telah mengirim kode 6 digit ke <strong className="text-slate-900">{samarkanEmail(email)}</strong>
+            {t('Kami telah mengirim kode 6 digit ke', 'We sent a 6-digit code to')} <strong className="text-slate-900">{samarkanEmail(email)}</strong>
           </p>
 
           <form onSubmit={kirim} noValidate className="mt-7">
             <div className="flex items-center justify-between gap-3">
               <span id="label-kode" className="text-sm font-semibold text-slate-800">
-                Kode Verifikasi
+                {t('Kode Verifikasi', 'Verification Code')}
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
@@ -147,7 +156,7 @@ export default function VerifikasiKodePage() {
                 }`}
               >
                 <Clock size={13} />
-                {kedaluwarsa ? 'Kode kedaluwarsa' : `Berlaku ${format(sisaBerlaku)}`}
+                {kedaluwarsa ? t('Kode kedaluwarsa', 'Code expired') : t(`Berlaku ${format(sisaBerlaku)}`, `Expires in ${format(sisaBerlaku)}`)}
               </span>
             </div>
 
@@ -167,7 +176,7 @@ export default function VerifikasiKodePage() {
                   onKeyDown={(e) => tombol(i, e)}
                   onPaste={tempel}
                   onFocus={(e) => e.target.select()}
-                  aria-label={`Digit ke-${i + 1}`}
+                  aria-label={t(`Digit ke-${i + 1}`, `Digit ${i + 1}`)}
                   aria-invalid={Boolean(galat)}
                   className={`h-14 w-full min-w-0 max-w-[54px] rounded-xl border bg-white text-center text-lg font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 ${
                     galat ? 'border-red-400' : 'border-slate-200'
@@ -190,10 +199,10 @@ export default function VerifikasiKodePage() {
               <span>
                 {sisaJeda > 0 ? (
                   <>
-                    Kirim ulang kode dalam <strong className="text-slate-900">{format(sisaJeda)}</strong>
+                    {t('Kirim ulang kode dalam', 'Resend code in')} <strong className="text-slate-900">{format(sisaJeda)}</strong>
                   </>
                 ) : (
-                  'Belum menerima kode?'
+                  t('Belum menerima kode?', "Didn't receive the code?")
                 )}
               </span>
               <button
@@ -202,7 +211,7 @@ export default function VerifikasiKodePage() {
                 disabled={sisaJeda > 0 || mengirimUlang}
                 className="font-medium text-blue-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
               >
-                {mengirimUlang ? 'Mengirim...' : 'Kirim Ulang Kode'}
+                {mengirimUlang ? t('Mengirim...', 'Sending...') : t('Kirim Ulang Kode', 'Resend Code')}
               </button>
             </div>
 
@@ -213,33 +222,37 @@ export default function VerifikasiKodePage() {
             >
               {memproses ? (
                 <>
-                  <Spinner /> Memverifikasi...
+                  <Spinner /> {t('Memverifikasi...', 'Verifying...')}
                 </>
               ) : (
-                'Verifikasi Kode'
+                t('Verifikasi Kode', 'Verify Code')
               )}
             </button>
 
-            {import.meta.env.DEV && (
+            {import.meta.env.DEV && lokasi.state?.deliveryMode === 'mock' && (
               <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                Mode pengembangan: kode yang diterima adalah <strong>{AKUN_SIMULASI.kodeVerifikasi}</strong>.
+                {t('Mode pengembangan: kode yang diterima adalah', 'Dev mode: verification code is')}{' '}
+                <strong>{AKUN_SIMULASI.kodeVerifikasi}</strong>.
               </p>
             )}
           </form>
         </KartuForm>
 
         <div>
-          <p className="mb-3 text-xs font-medium tracking-wide text-slate-400">Panduan keamanan akun</p>
+          <p className="mb-3 text-xs font-medium tracking-wide text-slate-400">{t('Panduan keamanan akun', 'Account security guide')}</p>
           <ul className="space-y-4">
-            <KartuInfo ikon={Clock} warna="kuning" judul="1. Batas Waktu Kode">
-              Kode hanya berlaku selama 5 menit. Jika waktu habis, minta kode baru melalui tombol Kirim Ulang Kode.
+            <KartuInfo ikon={Clock} warna="kuning" judul={t('1. Batas Waktu Kode', '1. Code Expiration')}>
+              {t('Kode hanya berlaku selama 5 menit. Jika waktu habis, minta kode baru melalui tombol Kirim Ulang Kode.', 'The code is valid for 5 minutes. If it expires, click Resend Code to request a new one.')}
             </KartuInfo>
-            <KartuInfo ikon={Lock} judul="2. Jangan Bagikan Kode">
-              Jangan berikan kode kepada siapa pun. Tim RoyalStore tidak pernah meminta kode verifikasi Anda.
+            <KartuInfo ikon={Lock} judul={t('2. Jangan Bagikan Kode', '2. Do Not Share the Code')}>
+              {t('Jangan berikan kode kepada siapa pun. Tim RoyalStore tidak pernah meminta kode verifikasi Anda.', 'Never share this code with anyone. The RoyalStore team will never ask for your verification code.')}
             </KartuInfo>
-            <KartuInfo ikon={CircleHelp} warna="hijau" judul="3. Kendala Tidak Menerima Kode">
-              Periksa folder <em>Spam</em>, pastikan email benar, lalu tunggu hitung mundur selesai untuk mengirim
-              ulang kode.
+            <KartuInfo ikon={CircleHelp} warna="hijau" judul={t('3. Kendala Tidak Menerima Kode', '3. Did Not Receive the Code?')}>
+              {isEn ? (
+                <>Check your <em>Spam</em> folder, verify your email address, then wait for the countdown to resend.</>
+              ) : (
+                <>Periksa folder <em>Spam</em>, pastikan email benar, lalu tunggu hitung mundur selesai untuk mengirim ulang kode.</>
+              )}
             </KartuInfo>
           </ul>
         </div>

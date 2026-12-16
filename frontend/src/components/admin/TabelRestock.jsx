@@ -1,13 +1,14 @@
 import { useState } from 'react';
+import { useBahasa } from '../../i18n/index.js';
 
 const WARNA_PRIORITAS = {
   Kritis: 'bg-red-100 text-red-700',
   Tinggi: 'bg-amber-100 text-amber-800',
   Sedang: 'bg-blue-100 text-blue-800',
 };
-const KOLOM = ['Kategori', 'Ukuran', 'Sisa Stok', 'Prediksi 7 Hari', 'Saran Tambah', 'Prioritas'];
 
 export default function TabelRestock({ data }) {
+  const { t, labelKategori, labelUkuran, labelPrioritas } = useBahasa();
   const [tab, setTab] = useState('semua');
   const normal = data.map((d, idx) => ({
     ...d,
@@ -23,16 +24,24 @@ export default function TabelRestock({ data }) {
   const habis = normal.filter((d) => d.stok === 0);
   const menipis = normal.filter((d) => d.stok > 0);
   const daftarTab = [
-    ['semua', 'Semua', normal],
-    ['habis', 'Habis', habis],
-    ['menipis', 'Menipis', menipis],
+    ['semua', t('Semua', 'All'), normal],
+    ['habis', t('Habis', 'Out of Stock'), habis],
+    ['menipis', t('Menipis', 'Low Stock'), menipis],
   ];
   const tampil = daftarTab.find(([nilai]) => nilai === tab)[2];
+  const kolom = [
+    t('Kategori', 'Category'),
+    t('Ukuran', 'Size'),
+    t('Sisa Stok', 'Current Stock'),
+    t('Prediksi 7 Hari', '7-Day Forecast'),
+    t('Saran Tambah', 'Suggested Restock'),
+    t('Prioritas', 'Priority'),
+  ];
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">Daftar Prioritas Restock</h2>
+        <h2 className="text-lg font-bold">{t('Daftar Prioritas Restock', 'Restock Priority List')}</h2>
         <div className="flex flex-wrap gap-2">
           {daftarTab.map(([nilai, label, isi]) => (
             <button
@@ -54,7 +63,7 @@ export default function TabelRestock({ data }) {
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead>
             <tr className="bg-slate-50 text-xs font-semibold text-slate-600">
-              {KOLOM.map((k) => (
+              {kolom.map((k) => (
                 <th key={k} className="px-6 py-4 first:rounded-l-lg last:rounded-r-lg">
                   {k}
                 </th>
@@ -64,8 +73,8 @@ export default function TabelRestock({ data }) {
           <tbody>
             {tampil.map((d) => (
               <tr key={d.id} className="border-b border-slate-100 last:border-0">
-                <td className="px-6 py-4">{d.kategori}</td>
-                <td className="whitespace-nowrap px-6 py-4">{d.ukuran}</td>
+                <td className="px-6 py-4">{labelKategori(d.kategori)}</td>
+                <td className="whitespace-nowrap px-6 py-4">{labelUkuran(d.ukuran)}</td>
                 <td className={`whitespace-nowrap px-6 py-4 font-bold ${d.stok === 0 ? 'text-red-700' : 'text-amber-700'}`}>
                   {d.stok} pcs
                 </td>
@@ -77,18 +86,23 @@ export default function TabelRestock({ data }) {
                       WARNA_PRIORITAS[d.prioritas] ?? 'bg-slate-100 text-slate-700'
                     }`}
                   >
-                    {d.prioritas}
+                    {labelPrioritas(d.prioritas)}
                   </span>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {tampil.length === 0 && <p className="py-10 text-center text-sm text-slate-500">Tidak ada item prioritas.</p>}
+        {tampil.length === 0 && (
+          <p className="py-10 text-center text-sm text-slate-500">{t('Tidak ada item prioritas.', 'No priority items.')}</p>
+        )}
       </div>
 
       <p className="mt-4 border-t border-slate-100 pt-5 text-xs text-slate-500">
-        Menampilkan {tampil.length} dari {normal.length} item prioritas · Diperbarui otomatis saat transaksi tercatat
+        {t(
+          `Menampilkan ${tampil.length} dari ${normal.length} item prioritas · Diperbarui otomatis saat transaksi tercatat`,
+          `Showing ${tampil.length} of ${normal.length} priority items · Updated automatically as transactions are recorded`,
+        )}
       </p>
     </section>
   );

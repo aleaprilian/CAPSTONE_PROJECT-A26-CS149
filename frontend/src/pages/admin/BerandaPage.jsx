@@ -18,21 +18,23 @@ import TrenPenjualanChart from '../../components/admin/TrenPenjualanChart.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
 import { usePengaturan } from '../../context/PengaturanContext.jsx';
 import { useProducts } from '../../context/ProductContext.jsx';
+import { useBahasa } from '../../i18n/index.js';
 import * as analyticsService from '../../services/analyticsService.js';
 import * as mutationService from '../../services/mutationService.js';
 import * as restockService from '../../services/restockService.js';
 import { STATUS_STOK, getBatasMenipis, getStatusStok } from '../../utils/stock.js';
 
-function formatWaktuRingkas(iso) {
+function formatWaktuRingkas(iso, locale = 'id-ID') {
   if (!iso) return '-';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 export default function BerandaPage() {
   const { profil } = usePengaturan();
   const { produk } = useProducts();
+  const { t, locale, labelKategori, labelKanal, labelUkuran, labelWarna } = useBahasa();
 
   const [analitik, setAnalitik] = useState(null);
   const [restock, setRestock] = useState(null);
@@ -85,10 +87,13 @@ export default function BerandaPage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">
-            Beranda
+            {t('Beranda', 'Dashboard')}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Ringkasan operasional stok Royal Thrift Store — selamat bertugas, {profil?.namaLengkap || 'Admin'}.
+            {t(
+              `Ringkasan operasional stok Royal Thrift Store — selamat bertugas, ${profil?.namaLengkap || 'Admin'}.`,
+              `Royal Thrift Store inventory overview — welcome back, ${profil?.namaLengkap || 'Admin'}.`,
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -97,14 +102,14 @@ export default function BerandaPage() {
             className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
           >
             <ShoppingBag size={16} />
-            Catat Penjualan
+            {t('Catat Penjualan', 'Record Sale')}
           </Link>
           <Link
             to="/admin/produk/tambah"
             className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
           >
             <Plus size={16} strokeWidth={2.2} />
-            Tambah Produk
+            {t('Tambah Produk', 'Add Product')}
           </Link>
         </div>
       </div>
@@ -112,7 +117,7 @@ export default function BerandaPage() {
       {memuat && (
         <div className="rounded-2xl border border-slate-200 bg-white py-20 text-center">
           <p className="flex items-center justify-center gap-2 text-sm text-slate-500" role="status">
-            <Spinner /> Memuat ringkasan dashboard...
+            <Spinner /> {t('Memuat ringkasan dashboard...', 'Loading dashboard overview...')}
           </p>
         </div>
       )}
@@ -125,7 +130,7 @@ export default function BerandaPage() {
             onClick={muatSemua}
             className="mt-4 h-10 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            Coba lagi
+            {t('Coba lagi', 'Try again')}
           </button>
         </div>
       )}
@@ -136,7 +141,9 @@ export default function BerandaPage() {
           <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-2xl border border-slate-200 bg-white p-5">
               <div className="flex items-center justify-between">
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Stok Aktif</dt>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {t('Total Stok Aktif', 'Active Total Stock')}
+                </dt>
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
                   <Package size={18} />
                 </span>
@@ -145,13 +152,20 @@ export default function BerandaPage() {
                 <span className="text-3xl font-extrabold text-slate-900">
                   {produk.length > 0 ? totalStokLive : (analitik?.kpis?.total_stok_pcs ?? 0)}
                 </span>
-                <span className="text-xs text-slate-500">pcs ({produk.length || analitik?.kpis?.total_produk || 0} varian)</span>
+                <span className="text-xs text-slate-500">
+                  {t(
+                    `pcs (${produk.length || analitik?.kpis?.total_produk || 0} varian)`,
+                    `pcs (${produk.length || analitik?.kpis?.total_produk || 0} variants)`,
+                  )}
+                </span>
               </dd>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-5">
               <div className="flex items-center justify-between">
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Terjual 7 Hari</dt>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {t('Terjual 7 Hari', 'Sold (7 Days)')}
+                </dt>
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
                   <TrendingUp size={18} />
                 </span>
@@ -161,14 +175,19 @@ export default function BerandaPage() {
                   {analitik?.kpis?.unit_terjual_7_hari ?? 0}
                 </span>
                 <span className="text-xs text-slate-500">
-                  pcs (30 hari: {analitik?.kpis?.unit_terjual_30_hari ?? 0} pcs)
+                  {t(
+                    `pcs (30 hari: ${analitik?.kpis?.unit_terjual_30_hari ?? 0} pcs)`,
+                    `pcs (30 days: ${analitik?.kpis?.unit_terjual_30_hari ?? 0} pcs)`,
+                  )}
                 </span>
               </dd>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-5">
               <div className="flex items-center justify-between">
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Perlu Restock</dt>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {t('Perlu Restock', 'Needs Restock')}
+                </dt>
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
                   <AlertTriangle size={18} />
                 </span>
@@ -177,23 +196,30 @@ export default function BerandaPage() {
                 <span className="text-3xl font-extrabold text-amber-600">
                   {produk.length > 0 ? perhatianLiveCount : (analitik?.kpis?.perlu_perhatian_count ?? 0)}
                 </span>
-                <span className="text-xs text-slate-500">produk ≤ {getBatasMenipis()} pcs</span>
+                <span className="text-xs text-slate-500">
+                  {t(`produk ≤ ${getBatasMenipis()} pcs`, `items ≤ ${getBatasMenipis()} pcs`)}
+                </span>
               </dd>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-5">
               <div className="flex items-center justify-between">
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Kategori Terlaris</dt>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {t('Kategori Terlaris', 'Top Category')}
+                </dt>
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
                   <Award size={18} />
                 </span>
               </div>
               <dd className="mt-3">
                 <p className="truncate text-2xl font-extrabold text-slate-900">
-                  {analitik?.kpis?.kategori_terlaris || '-'}
+                  {analitik?.kpis?.kategori_terlaris ? labelKategori(analitik.kpis.kategori_terlaris) : '-'}
                 </p>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Saran restock minggu ini: +{restock?.kpis?.total_saran_tambah_pcs ?? 0} pcs
+                  {t(
+                    `Saran restock minggu ini: +${restock?.kpis?.total_saran_tambah_pcs ?? 0} pcs`,
+                    `Suggested weekly restock: +${restock?.kpis?.total_saran_tambah_pcs ?? 0} pcs`,
+                  )}
                 </p>
               </dd>
             </div>
@@ -204,14 +230,18 @@ export default function BerandaPage() {
             <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">Tren Penjualan 7 Hari Terakhir</h2>
-                  <p className="text-xs text-slate-500">Volume unit pakaian keluar dan masuk per hari</p>
+                  <h2 className="text-lg font-bold text-slate-900">
+                    {t('Tren Penjualan 7 Hari Terakhir', 'Last 7 Days Sales Trend')}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {t('Volume unit pakaian keluar dan masuk per hari', 'Daily outgoing and incoming unit volume')}
+                  </p>
                 </div>
                 <Link
                   to="/admin/analitik-penjualan"
                   className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
                 >
-                  Analitik lengkap <ArrowRight size={14} />
+                  {t('Analitik lengkap', 'Full analytics')} <ArrowRight size={14} />
                 </Link>
               </div>
               <div className="mt-5">
@@ -228,8 +258,10 @@ export default function BerandaPage() {
                       <Sparkles size={16} />
                     </span>
                     <div>
-                      <h2 className="text-base font-bold text-slate-900">Insight Restock AI</h2>
-                      <p className="text-[11px] text-slate-500">Periode {restock?.periode_label || 'Minggu ini'}</p>
+                      <h2 className="text-base font-bold text-slate-900">{t('Insight Restock AI', 'AI Restock Insights')}</h2>
+                      <p className="text-[11px] text-slate-500">
+                        {t(`Periode ${restock?.periode_label || 'Minggu ini'}`, `Period: ${restock?.periode_label || 'This week'}`)}
+                      </p>
                     </div>
                   </div>
                   <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
@@ -261,7 +293,7 @@ export default function BerandaPage() {
                 to="/admin/rekomendasi-restock"
                 className="mt-4 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-blue-700"
               >
-                Lihat Semua Rekomendasi Restock <ArrowRight size={14} />
+                {t('Lihat Semua Rekomendasi Restock', 'View All Restock Recommendations')} <ArrowRight size={14} />
               </Link>
             </section>
           </div>
@@ -272,20 +304,24 @@ export default function BerandaPage() {
             <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">Peringatan Stok Habis & Menipis</h2>
-                  <p className="text-xs text-slate-500">Ambang menipis saat ini: ≤ {getBatasMenipis()} pcs</p>
+                  <h2 className="text-lg font-bold text-slate-900">
+                    {t('Peringatan Stok Habis & Menipis', 'Out-of-Stock & Low-Stock Alerts')}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {t(`Ambang menipis saat ini: ≤ ${getBatasMenipis()} pcs`, `Current low-stock threshold: ≤ ${getBatasMenipis()} pcs`)}
+                  </p>
                 </div>
                 <Link
                   to="/admin/produk?status=menipis"
                   className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
                 >
-                  Lihat di Produk <ArrowRight size={14} />
+                  {t('Lihat di Produk', 'View in Products')} <ArrowRight size={14} />
                 </Link>
               </div>
 
               {produkPerhatian.length === 0 ? (
                 <p className="rounded-xl bg-emerald-50 px-4 py-6 text-center text-sm font-medium text-emerald-800">
-                  Semua produk berada di atas batas stok menipis.
+                  {t('Semua produk berada di atas batas stok menipis.', 'All products are above the low-stock threshold.')}
                 </p>
               ) : (
                 <ul className="divide-y divide-slate-100">
@@ -294,7 +330,7 @@ export default function BerandaPage() {
                       <div className="min-w-0">
                         <p className="truncate text-sm font-bold text-slate-900">{p.nama_produk}</p>
                         <p className="text-xs text-slate-500">
-                          {p.nama_kategori} • {p.warna} • {p.ukuran}
+                          {labelKategori(p.nama_kategori)} • {labelWarna(p.warna)} • {labelUkuran(p.ukuran)}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2.5">
@@ -313,19 +349,25 @@ export default function BerandaPage() {
             <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">Aktivitas Transaksi Terbaru</h2>
-                  <p className="text-xs text-slate-500">5 pergerakan stok keluar & masuk terakhir</p>
+                  <h2 className="text-lg font-bold text-slate-900">
+                    {t('Aktivitas Transaksi Terbaru', 'Recent Transaction Activity')}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {t('5 pergerakan stok keluar & masuk terakhir', 'Last 5 outgoing & incoming stock movements')}
+                  </p>
                 </div>
                 <Link
                   to="/admin/transaksi"
                   className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
                 >
-                  Semua transaksi <ArrowRight size={14} />
+                  {t('Semua transaksi', 'All transactions')} <ArrowRight size={14} />
                 </Link>
               </div>
 
               {mutasiTerbaru.length === 0 ? (
-                <p className="py-10 text-center text-sm text-slate-500">Belum ada aktivitas transaksi tercatat.</p>
+                <p className="py-10 text-center text-sm text-slate-500">
+                  {t('Belum ada aktivitas transaksi tercatat.', 'No transaction activity recorded yet.')}
+                </p>
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {mutasiTerbaru.map((m) => {
@@ -342,10 +384,10 @@ export default function BerandaPage() {
                           </span>
                           <div className="min-w-0">
                             <p className="truncate text-sm font-bold text-slate-900">
-                              {m.nama_produk || `Produk #${m.product_id}`}
+                              {m.nama_produk || t(`Produk #${m.product_id}`, `Product #${m.product_id}`)}
                             </p>
                             <p className="text-xs text-slate-500">
-                              {m.kanal} • {formatWaktuRingkas(m.waktu_transaksi)}
+                              {labelKanal(m.kanal)} • {formatWaktuRingkas(m.waktu_transaksi, locale)}
                             </p>
                           </div>
                         </div>

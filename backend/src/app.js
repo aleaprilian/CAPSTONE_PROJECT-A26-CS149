@@ -13,6 +13,7 @@ import { createProductRouter } from './routes/productRoutes.js';
 import { createRestockRouter } from './routes/restockRoutes.js';
 import { registerSettingsAndProfileRoutes } from './routes/settingsRoutes.js';
 import { createAiBridgeService } from './services/aiBridgeService.js';
+import { createEmailService } from './services/emailService.js';
 
 /**
  * Membangun instance Express dengan repositori & jembatan AI terinjeksi agar mudah diuji.
@@ -22,6 +23,9 @@ export function createApp(
   {
     corsOrigins = ['http://localhost:5173'],
     jwtSecret = 'royalstore-dev-jwt-secret-a26-cs149',
+    nodeEnv = process.env.NODE_ENV || 'development',
+    emailService = null,
+    smtpConfig = null,
     aiBridge = null,
     aiServiceUrl = '',
     aiSyncApiKey = '',
@@ -36,6 +40,12 @@ export function createApp(
       aiServiceUrl,
       aiSyncApiKey,
       timeoutMs: aiTimeoutMs,
+    });
+  const mailer =
+    emailService ||
+    createEmailService({
+      ...(smtpConfig || {}),
+      nodeEnv,
     });
 
   const healthController = createHealthController(repo);
@@ -52,7 +62,7 @@ export function createApp(
 
   apiRouter.get('/health', asyncHandler(healthController.getHealth));
   apiRouter.use(createDocsRouter());
-  apiRouter.use('/auth', createAuthRouter(repo, { jwtSecret }));
+  apiRouter.use('/auth', createAuthRouter(repo, { jwtSecret, emailService: mailer, nodeEnv }));
   registerSettingsAndProfileRoutes(apiRouter, repo);
   apiRouter.use('/categories', createCategoryRouter(repo));
   apiRouter.use('/products', createProductRouter(repo, bridge));

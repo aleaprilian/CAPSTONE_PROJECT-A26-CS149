@@ -7,7 +7,7 @@ export const BATAS_KANAL_MAKS = 8;
 export const BATAS_AMBANG_MAKS = 999;
 
 export const PENGATURAN_AWAL = {
-  profil: { namaLengkap: 'Egi', namaPengguna: 'egi_royalthrift', fotoUrl: null },
+  profil: { namaLengkap: 'Egi', namaPengguna: 'egi_royalthrift', email: 'egi@royalstore.id', fotoUrl: null },
   toko: {
     namaToko: 'Royal Thrift Store',
     kanalAktif: ['Toko Offline', 'WhatsApp', 'Instagram'],

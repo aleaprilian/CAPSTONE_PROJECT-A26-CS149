@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as pengaturanService from '../services/pengaturanService.js';
+import { setBahasa } from '../i18n/store.js';
 import { setBatasMenipis } from '../utils/stock.js';
 
 const PengaturanContext = createContext(null);
@@ -11,6 +12,7 @@ export function PengaturanProvider({ children }) {
   const [data, setData] = useState(() => {
     const awal = pengaturanService.muatPengaturan();
     setBatasMenipis(awal.pengaturan.batasMenipis); // dipasang sebelum komponen pertama dirender
+    setBahasa(awal.pengaturan.bahasa);
     return awal;
   });
 
@@ -19,6 +21,7 @@ export function PengaturanProvider({ children }) {
     pengaturanService.ambilPengaturanServer().then((serverData) => {
       if (!aktif || !serverData) return;
       setBatasMenipis(serverData.pengaturan.batasMenipis);
+      setBahasa(serverData.pengaturan.bahasa);
       setData(serverData);
     });
     return () => {
@@ -52,6 +55,7 @@ export function PengaturanProvider({ children }) {
   const simpanPengaturan = useCallback(async (pengaturan) => {
     const hasil = await pengaturanService.simpanPengaturan(pengaturan);
     setBatasMenipis(hasil.batasMenipis);
+    setBahasa(hasil.bahasa);
     setData((d) => ({ ...d, pengaturan: { ...d.pengaturan, ...hasil } }));
   }, []);
 

@@ -8,6 +8,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { usePengaturan } from '../context/PengaturanContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
+import { useBahasa } from '../i18n/index.js';
 
 export default function AdminLayout() {
   const [menuTerbuka, setMenuTerbuka] = useState(false);
@@ -15,6 +16,7 @@ export default function AdminLayout() {
   const { keluar, pengguna } = useAuth();
   const toast = useToast(); 
   const { pengaturan } = usePengaturan();
+  const { t } = useBahasa();
 
 // Tema gelap hanya berlaku di area admin; kelasnya dilepas lagi saat keluar dari admin.
 useLayoutEffect(() => {
@@ -27,7 +29,7 @@ useLayoutEffect(() => {
     // ProtectedRoute otomatis mengarahkan ke katalog publik setelah sesi dihapus.
     setDialogKeluar(false);
     keluar();
-    toast.info('Anda sudah keluar dari akun admin.');
+    toast.info(t('Anda sudah keluar dari akun admin.', 'You have signed out of your admin account.'));
   };
 
   return (
@@ -52,9 +54,12 @@ useLayoutEffect(() => {
       <ConfirmDialog
         buka={dialogKeluar}
         ikon={LogOut}
-        judul="Keluar dari Akun?"
-        deskripsi="Sesi Anda akan diakhiri dan Anda perlu masuk kembali untuk mengelola stok Royal Thrift Store."
-        labelKonfirmasi="Ya, Keluar"
+        judul={t('Keluar dari Akun?', 'Sign Out of Account?')}
+        deskripsi={t(
+          'Sesi Anda akan diakhiri dan Anda perlu masuk kembali untuk mengelola stok Royal Thrift Store.',
+          'Your session will end and you will need to sign in again to manage Royal Thrift Store inventory.',
+        )}
+        labelKonfirmasi={t('Ya, Keluar', 'Yes, Sign Out')}
         onKonfirmasi={konfirmasiKeluar}
         onBatal={() => setDialogKeluar(false)}
       />

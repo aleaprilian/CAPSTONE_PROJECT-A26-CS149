@@ -330,3 +330,124 @@ test('Integrasi AI: Caching Mingguan Restock, Fallback saat Rate-Limit 429, CV A
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('Profil Email & Sistem OTP Reset Password Sungguhan (Random 6-digit, Single-Use, & Guard Production)', async () => {
+  const sentEmails = [];
+  const fakeSmtpService = {
+    isConfigured: true,
+    async sendPasswordResetOtp(payload) {
+      sentEmails.push(payload);
+      return { delivered: true, mode: 'smtp', to: payload.to };
+    },
+  };
+
+  const { server, baseUrl } = await startServer({
+    emailService: fakeSmtpService,
+    nodeEnv: 'production',
+  });
+
+  try {
+    // 1. Validasi format email tidak valid ditolak 400
+    const badEmail = await reqJson(`${baseUrl}/api/v1/profile`, {
+      method: 'PUT',
+      body: JSON.stringify({ email: 'bukan-email-valid' }),
+    });
+    assert.equal(badEmail.status, 400);
+    assert.equal(badEmail.body.error.code, 'VALIDATION_ERROR');
+
+    // 2. Perbarui email profil admin ke alamat email baru
+    const updatedProf = await reqJson(`${baseUrl}/api/v1/profile`, {
+      method: 'PUT',
+      body: JSON.stringify({ email: 'Owner.Royal@Gmail.com' }),
+    });
+    assert.equal(updatedProf.status, 200);
+    assert.equal(updatedProf.body.data.email, 'owner.royal@gmail.com');
+
+    // 3. Login bisa memakai email yang baru disimpan
+    const emailLogin = await reqJson(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      body: JSON.stringify({ identitas: 'owner.royal@gmail.com', kata_sandi: 'royalstore123' }),
+    });
+    assert.equal(emailLogin.status, 200);
+    assert.equal(emailLogin.body.pengguna.email, 'owner.royal@gmail.com');
+
+    // 4. Email lama tidak lagi diterima oleh forgot-password (404)
+    const oldFp = await reqJson(`${baseUrl}/api/v1/auth/forgot-password`, {
+      method: 'POST',
+      body: JSON.stringify({ email: 'egi@royalstore.id' }),
+    });
+    assert.equal(oldFp.status, 404);
+    assert.equal(oldFp.body.error.code, 'EMAIL_NOT_FOUND');
+
+    // 5. Forgot-password ke email baru memicu SMTP dengan kode acak 6 digit dan tidak membocorkan kode di respons HTTP
+    const fp = await reqJson(`${baseUrl}/api/v1/auth/forgot-password`, {
+      method: 'POST',
+      body: JSON.stringify({ email: 'owner.royal@gmail.com' }),
+    });
+    assert.equal(fp.status, 200);
+    assert.equal(fp.body.data.delivery_mode, 'smtp');
+    assert.equal('kode' in fp.body.data, false);
+    assert.equal('code' in fp.body.data, false);
+    assert.equal(sentEmails.length, 1);
+    assert.equal(sentEmails[0].to, 'owner.royal@gmail.com');
+    assert.match(sentEmails[0].code, /^\d{6}$/);
+
+    const otpCode = sentEmails[0].code;
+    const wrongCode = otpCode === '000000' ? '111111' : '000000';
+
+    // 6. Kode salah ditolak 400
+    const badVerify = await reqJson(`${baseUrl}/api/v1/auth/verify-code`, {
+      method: 'POST',
+      body: JSON.stringify({ email: 'owner.royal@gmail.com', kode: wrongCode }),
+    });
+    assert.equal(badVerify.status, 400);
+    assert.equal(badVerify.body.error.code, 'INVALID_OTP');
+
+    // 7. Kode asli diterima & berhasil reset password
+    const okVerify = await reqJson(`${baseUrl}/api/v1/auth/verify-code`, {
+      method: 'POST',
+      body: JSON.stringify({ email: 'owner.royal@gmail.com', kode: otpCode }),
+    });
+    assert.equal(okVerify.status, 200);
+
+    const resetOk = await reqJson(`${baseUrl}/api/v1/auth/reset-password`, {
+      method: 'POST',
+      body: JSON.stringify({
+        email: 'owner.royal@gmail.com',
+        kode: otpCode,
+        kata_sandi_baru: 'sandiSuperAman2026',
+      }),
+    });
+    assert.equal(resetOk.status, 200);
+
+    // 8. OTP bersifat single-use: penggunaan ulang kode yang sama harus ditolak (OTP_EXPIRED)
+    const reuseOtp = await reqJson(`${baseUrl}/api/v1/auth/verify-code`, {
+      method: 'POST',
+      body: JSON.stringify({ email: 'owner.royal@gmail.com', kode: otpCode }),
+    });
+    assert.equal(reuseOtp.status, 400);
+    assert.equal(reuseOtp.body.error.code, 'OTP_EXPIRED');
+
+    // 9. Login dengan kata sandi baru berhasil
+    const newLogin = await reqJson(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      body: JSON.stringify({ identitas: 'owner.royal@gmail.com', kata_sandi: 'sandiSuperAman2026' }),
+    });
+    assert.equal(newLogin.status, 200);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+
+  // 10. Di production tanpa SMTP_USER/SMTP_PASS, forgot-password wajib mengembalikan 503 EMAIL_NOT_CONFIGURED
+  const prodNoSmtp = await startServer({ nodeEnv: 'production' });
+  try {
+    const res503 = await reqJson(`${prodNoSmtp.baseUrl}/api/v1/auth/forgot-password`, {
+      method: 'POST',
+      body: JSON.stringify({ email: 'egi@royalstore.id' }),
+    });
+    assert.equal(res503.status, 503);
+    assert.equal(res503.body.error.code, 'EMAIL_NOT_CONFIGURED');
+  } finally {
+    await new Promise((resolve) => prodNoSmtp.server.close(resolve));
+  }
+});

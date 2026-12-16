@@ -5,8 +5,9 @@ import Spinner from '../../components/ui/Spinner.jsx';
 import { KATEGORI_MASTER } from '../../constants/produk.js';
 import { useProducts } from '../../context/ProductContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useBahasa } from '../../i18n/index.js';
 import { METRIK_MODEL } from '../../data/mockAnalitik.js';
-import { DATA_RESTOCK, NARASI_RESTOCK } from '../../data/mockRestock.js';
+import { DATA_RESTOCK, NARASI_RESTOCK, NARASI_RESTOCK_EN } from '../../data/mockRestock.js';
 import * as restockService from '../../services/restockService.js';
 import { bacaRiwayat } from '../../services/transaksiMock.js';
 import { getBatasMenipis } from '../../utils/stock.js';
@@ -127,9 +128,11 @@ function Kartu({ judul, nilai, satuan, keterangan, ikon: Ikon, warna, bahaya = f
 export default function RekomendasiRestockPage() {
   const { produk } = useProducts();
   const toast = useToast();
+  const { t, isEn, labelKategori, labelUkuran } = useBahasa();
   const [riwayat] = useState(() => (PAKAI_MOCK ? bacaRiwayat() : []));
   const [sumberRestock, setSumberRestock] = useState(DATA_RESTOCK);
-  const [narasiList, setNarasiList] = useState(NARASI_RESTOCK);
+  const [narasiServer, setNarasiServer] = useState(null);
+  const narasiList = narasiServer ?? (isEn ? NARASI_RESTOCK_EN : NARASI_RESTOCK);
   const [metrik, setMetrik] = useState(METRIK_MODEL);
   const [menganalisis, setMenganalisis] = useState(false);
 
@@ -144,7 +147,7 @@ export default function RekomendasiRestockPage() {
       }
 
       if (hasil?.narrative) {
-        setNarasiList(normalisasiNarasi(hasil.narrative));
+        setNarasiServer(normalisasiNarasi(hasil.narrative));
       }
 
       if (hasil?.kpis && (hasil.kpis.mae !== undefined || hasil.kpis.rmse !== undefined)) {
@@ -184,15 +187,15 @@ export default function RekomendasiRestockPage() {
       if (typeof restockService.refreshRestockNarrative === 'function') {
         const narasiTerbaru = await restockService.refreshRestockNarrative({ force_refresh: true });
         if (narasiTerbaru) {
-          setNarasiList(normalisasiNarasi(narasiTerbaru));
+          setNarasiServer(normalisasiNarasi(narasiTerbaru));
         }
       } else {
         await new Promise((r) => setTimeout(r, 900));
       }
       await muatDataRestock();
-      toast.sukses('Analisis diperbarui.');
+      toast.sukses(t('Analisis diperbarui.', 'Analysis refreshed.'));
     } catch {
-      toast.sukses('Analisis diperbarui.');
+      toast.sukses(t('Analisis diperbarui.', 'Analysis refreshed.'));
     } finally {
       setMenganalisis(false);
     }
@@ -202,9 +205,12 @@ export default function RekomendasiRestockPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Rekomendasi Restock</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight">{t('Rekomendasi Restock', 'Restock Recommendations')}</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Rekomendasi pengisian ulang stok berbasis model forecasting unit dan narasi restock AI.
+            {t(
+              'Rekomendasi pengisian ulang stok berbasis model forecasting unit dan narasi restock AI.',
+              'Stock replenishment advice powered by unit demand forecasting and AI restock narratives.',
+            )}
           </p>
         </div>
         <button
@@ -214,39 +220,46 @@ export default function RekomendasiRestockPage() {
           className="flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
         >
           {menganalisis ? <Spinner /> : <RefreshCw size={16} />}
-          Buat Ulang Analisis AI
+          {t('Buat Ulang Analisis AI', 'Regenerate AI Analysis')}
         </button>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <Kartu
-          judul="Perlu Restock Segera"
+          judul={t('Perlu Restock Segera', 'Needs Immediate Restock')}
           nilai={daftar.length}
-          satuan="produk"
-          keterangan={`${habis} habis & ${Math.max(0, daftar.length - habis)} stok menipis`}
+          satuan={t('produk', 'items')}
+          keterangan={t(
+            `${habis} habis & ${Math.max(0, daftar.length - habis)} stok menipis`,
+            `${habis} out of stock & ${Math.max(0, daftar.length - habis)} low stock`,
+          )}
           ikon={TriangleAlert}
           warna="bg-red-100 text-red-700"
           bahaya
         />
         <Kartu
-          judul="Saran Tambah Unit"
+          judul={t('Saran Tambah Unit', 'Suggested Units to Add')}
           nilai={`+${totalSaran}`}
           satuan="pcs"
-          keterangan="Proyeksi kebutuhan 7 hari ke depan"
+          keterangan={t('Proyeksi kebutuhan 7 hari ke depan', 'Projected demand for the next 7 days')}
           ikon={Package}
           warna="bg-blue-100 text-blue-700"
         />
         <Kartu
-          judul="Prioritas Utama"
-          nilai={utama?.nama ?? '-'}
+          judul={t('Prioritas Utama', 'Top Priority')}
+          nilai={utama?.nama ? labelKategori(utama.nama) : '-'}
           keterangan={
-            !utama ? 'Semua stok aman' : utama.nama === 'Blouse' ? 'Ukuran M paling cepat habis' : `Saran tambah ${utama.saran} pcs`
+            !utama
+              ? t('Semua stok aman', 'All stock levels are healthy')
+              : utama.nama === 'Blouse'
+                ? t('Ukuran M paling cepat habis', 'Size M sells out fastest')
+                : t(`Saran tambah ${utama.saran} pcs`, `Suggested add +${utama.saran} pcs`)
           }
           ikon={Star}
           warna="bg-amber-100 text-amber-700"
         />
         <Kartu
-          judul="Akurasi Model AI"
+          judul={t('Akurasi Model AI', 'AI Model Accuracy')}
           nilai={metrik.mae}
           satuan="MAE"
           keterangan={`RMSE ${metrik.rmse}`}
@@ -258,11 +271,16 @@ export default function RekomendasiRestockPage() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.72fr)_minmax(0,1fr)]">
         <section className="rounded-2xl border border-blue-200 bg-blue-50 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">Narasi Rekomendasi Restock AI Mingguan</h2>
-            <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-800">AI Generatif · Aktif</span>
+            <h2 className="text-lg font-bold">{t('Narasi Rekomendasi Restock AI Mingguan', 'Weekly AI Restock Narrative')}</h2>
+            <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-800">
+              {t('AI Generatif · Aktif', 'Generative AI · Active')}
+            </span>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            Ringkasan strategis otomatis berdasarkan stok saat ini dan proyeksi unit terjual (tanpa data harga atau margin laba).
+            {t(
+              'Ringkasan strategis otomatis berdasarkan stok saat ini dan proyeksi unit terjual (tanpa data harga atau margin laba).',
+              'Automated strategic summary based on current stock and projected unit sales (without price or profit margin data).',
+            )}
           </p>
           <ol className="mt-4 space-y-3">
             {narasiList.map((n, i) => (
@@ -275,13 +293,18 @@ export default function RekomendasiRestockPage() {
             ))}
           </ol>
           <p className="mt-4 text-xs text-slate-500">
-            Status API: terhubung ke FastAPI · Fallback otomatis aktif jika kuota API mencapai batas.
+            {t(
+              'Status API: terhubung ke FastAPI · Fallback otomatis aktif jika kuota API mencapai batas.',
+              'API Status: connected to FastAPI · Automatic fallback active if API quota is reached.',
+            )}
           </p>
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-          <h2 className="text-lg font-bold">Saran Tambah Unit per Kategori &amp; Ukuran</h2>
-          <p className="mt-1 text-xs text-slate-500">Berdasarkan selisih stok tersedia vs estimasi permintaan 7 hari</p>
+          <h2 className="text-lg font-bold">{t('Saran Tambah Unit per Kategori & Ukuran', 'Suggested Units by Category & Size')}</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            {t('Berdasarkan selisih stok tersedia vs estimasi permintaan 7 hari', 'Based on gap between available stock and 7-day demand forecast')}
+          </p>
           <ul className="mt-7 space-y-6">
             {perKategori.map((k) => {
               const abu = k.nama === 'Celana';
@@ -289,7 +312,11 @@ export default function RekomendasiRestockPage() {
                 <li key={k.nama}>
                   <div className="mb-2 flex justify-between gap-3 text-sm">
                     <span>
-                      {k.nama} ({k.ukuran[0] === 'Semua Ukuran' ? 'Semua Ukuran' : `Ukuran ${k.ukuran.join(', ')}`})
+                      {labelKategori(k.nama)} (
+                      {k.ukuran[0] === 'Semua Ukuran'
+                        ? labelUkuran('Semua Ukuran')
+                        : `${t('Ukuran', 'Size')} ${k.ukuran.map((u) => labelUkuran(u)).join(', ')}`}
+                      )
                     </span>
                     <b className={`whitespace-nowrap ${abu ? 'text-slate-700' : 'text-blue-600'}`}>+{k.saran} pcs</b>
                   </div>

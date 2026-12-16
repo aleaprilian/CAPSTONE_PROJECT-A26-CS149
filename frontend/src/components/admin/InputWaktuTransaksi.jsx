@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Clock, PencilLine, RotateCcw } from 'lucide-react';
+import { useBahasa } from '../../i18n/index.js';
 import { formatWaktu } from '../../services/transaksiMock.js';
 
 /**
@@ -8,6 +9,7 @@ import { formatWaktu } from '../../services/transaksiMock.js';
  * - Mode "manual": input datetime-local yang bisa diubah; tombol "Gunakan Waktu Sekarang" kembali ke otomatis.
  */
 export default function InputWaktuTransaksi({ id = 'waktu-transaksi', mode, nilaiManual, onUbahMode, onUbahNilai, galat, petunjukManual }) {
+  const { t } = useBahasa();
   const [sekarang, setSekarang] = useState(Date.now());
   const manual = mode === 'manual';
 
@@ -21,7 +23,7 @@ export default function InputWaktuTransaksi({ id = 'waktu-transaksi', mode, nila
     <div>
       <div className="flex items-center justify-between gap-3">
         <label htmlFor={id} className="text-sm font-medium text-slate-700">
-          Tanggal dan Waktu
+          {t('Tanggal dan Waktu', 'Date and Time')}
         </label>
         <span
           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
@@ -29,7 +31,7 @@ export default function InputWaktuTransaksi({ id = 'waktu-transaksi', mode, nila
           }`}
         >
           <span className={`h-1.5 w-1.5 rounded-full bg-current ${manual ? '' : 'motion-safe:animate-pulse'}`} />
-          {manual ? 'Manual' : 'Otomatis'}
+          {manual ? t('Manual', 'Manual') : t('Otomatis', 'Automatic')}
         </span>
       </div>
 
@@ -60,10 +62,10 @@ export default function InputWaktuTransaksi({ id = 'waktu-transaksi', mode, nila
             <button
               type="button"
               onClick={() => onUbahMode('manual')}
-              title="Ubah tanggal dan waktu secara manual"
+              title={t('Ubah tanggal dan waktu secara manual', 'Edit date and time manually')}
               className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:border-blue-300 hover:text-blue-600"
             >
-              <PencilLine size={14} /> Ubah
+              <PencilLine size={14} /> {t('Ubah', 'Edit')}
             </button>
           </>
         )}
@@ -72,8 +74,8 @@ export default function InputWaktuTransaksi({ id = 'waktu-transaksi', mode, nila
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <span>
           {manual
-            ? petunjukManual ?? 'Mode manual aktif. Isi tanggal dan waktu transaksi.'
-            : 'Terisi otomatis sesuai waktu sekarang. Klik Ubah untuk mengisi manual.'}
+            ? petunjukManual ?? t('Mode manual aktif. Isi tanggal dan waktu transaksi.', 'Manual mode active. Enter the transaction date and time.')
+            : t('Terisi otomatis sesuai waktu sekarang. Klik Ubah untuk mengisi manual.', 'Auto-filled with current time. Click Edit to set manually.')}
         </span>
         {manual && (
           <button
@@ -81,7 +83,7 @@ export default function InputWaktuTransaksi({ id = 'waktu-transaksi', mode, nila
             onClick={() => onUbahMode('otomatis')}
             className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-blue-600 hover:text-blue-700"
           >
-            <RotateCcw size={13} strokeWidth={2.2} /> Gunakan Waktu Sekarang
+            <RotateCcw size={13} strokeWidth={2.2} /> {t('Gunakan Waktu Sekarang', 'Use Current Time')}
           </button>
         )}
       </div>

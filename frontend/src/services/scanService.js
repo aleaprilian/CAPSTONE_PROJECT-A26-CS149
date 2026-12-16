@@ -1,5 +1,6 @@
 import api, { AppError, normalisasiGalat } from './api.js';
 import { KATEGORI_MASTER } from '../constants/produk.js';
+import { teks } from '../i18n/store.js';
 import { rataRataWarna, validasiFoto } from '../utils/gambar.js';
 
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
@@ -204,6 +205,9 @@ export async function pindaiFoto(file) {
           : hasil.low_confidence_fallback;
     return susunHasil(hasil.warna, daftar, perluReviewServer);
   } catch (error) {
-    throw normalisasiGalat(error, 'Pemindaian foto gagal. Isi kategori dan warna secara manual.');
+    throw normalisasiGalat(
+      error,
+      teks('Pemindaian foto gagal. Isi kategori dan warna secara manual.', 'Photo scan failed. Please enter category and color manually.'),
+    );
   }
 }

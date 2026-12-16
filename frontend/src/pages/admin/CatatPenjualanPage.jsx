@@ -15,6 +15,7 @@ import { UKURAN_OPSI } from '../../constants/produk.js';
 import { KANAL_PENJUALAN } from '../../constants/transaksi.js';
 import { useProducts } from '../../context/ProductContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useBahasa } from '../../i18n/index.js';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard.js';
 import * as mutationService from '../../services/mutationService.js';
 import {
@@ -65,6 +66,7 @@ export default function CatatPenjualanPage() {
   const { id } = useParams();
   const modeUbah = Boolean(id);
   const { produk, memuat, galat, muat } = useProducts();
+  const { t } = useBahasa();
 
   const lokalAwal = modeUbah ? cariPenjualan(id) : null;
   const [transaksi, setTransaksi] = useState(lokalAwal);
@@ -114,14 +116,14 @@ export default function CatatPenjualanPage() {
     };
   }, [id, modeUbah]);
 
-  const judul = modeUbah ? 'Ubah Penjualan' : 'Catat Penjualan';
+  const judul = modeUbah ? t('Ubah Penjualan', 'Edit Sale') : t('Catat Penjualan', 'Record Sale');
   const sedangMemuat = memuat || memuatTransaksi;
 
   return (
     <div>
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
         <Link to="/admin/transaksi" className="text-slate-500 hover:text-blue-600">
-          Transaksi
+          {t('Transaksi', 'Transactions')}
         </Link>
         <ChevronRight size={14} className="text-slate-400" aria-hidden="true" />
         <span className="font-semibold text-slate-800" aria-current="page">
@@ -131,13 +133,19 @@ export default function CatatPenjualanPage() {
       <h1 className="mt-2 text-3xl font-extrabold tracking-tight">{judul}</h1>
       <p className="mt-1 text-sm text-slate-500">
         {modeUbah
-          ? 'Perbarui data penjualan. Stok produk disesuaikan otomatis saat perubahan disimpan.'
-          : 'Catat produk yang terjual agar jumlah stok berkurang otomatis secara real-time.'}
+          ? t(
+              'Perbarui data penjualan. Stok produk disesuaikan otomatis saat perubahan disimpan.',
+              'Update sales details. Product stock adjusts automatically when saved.',
+            )
+          : t(
+              'Catat produk yang terjual agar jumlah stok berkurang otomatis secara real-time.',
+              'Record sold products so stock quantities deduct automatically in real time.',
+            )}
       </p>
 
       {sedangMemuat && (
         <p className="flex items-center justify-center gap-2 py-24 text-sm text-slate-500" role="status">
-          <Spinner /> Memuat data transaksi...
+          <Spinner /> {t('Memuat data transaksi...', 'Loading transaction data...')}
         </p>
       )}
 
@@ -149,20 +157,20 @@ export default function CatatPenjualanPage() {
             onClick={muat}
             className="mt-4 h-10 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            Coba lagi
+            {t('Coba lagi', 'Try again')}
           </button>
         </div>
       )}
 
       {!sedangMemuat && !galat && modeUbah && !transaksi && (
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center">
-          <p className="text-sm font-semibold text-slate-800">Transaksi tidak ditemukan.</p>
-          <p className="mt-1 text-sm text-slate-500">Transaksi mungkin sudah dihapus.</p>
+          <p className="text-sm font-semibold text-slate-800">{t('Transaksi tidak ditemukan.', 'Transaction not found.')}</p>
+          <p className="mt-1 text-sm text-slate-500">{t('Transaksi mungkin sudah dihapus.', 'This transaction may have been deleted.')}</p>
           <Link
             to="/admin/transaksi"
             className="mt-5 inline-flex h-10 items-center rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700"
           >
-            Kembali ke Riwayat Transaksi
+            {t('Kembali ke Riwayat Transaksi', 'Back to Transaction History')}
           </Link>
         </div>
       )}
@@ -191,6 +199,7 @@ const awalKosong = () => ({
 function FormCatatPenjualan({ produk, transaksi }) {
   const { ubah, sinkronProduk } = useProducts();
   const toast = useToast();
+  const { t, labelKanal, labelUkuran } = useBahasa();
   const navigate = useNavigate();
   const modeUbah = Boolean(transaksi);
   const mode = modeUbah ? 'ubah' : 'tambah';
@@ -290,18 +299,21 @@ function FormCatatPenjualan({ produk, transaksi }) {
     const g = {};
     const teks = String(i.jumlah).trim();
     const n = Number(teks);
-    if (!i.grup) g.produk = 'Pilih produk yang terjual.';
-    else if (!i.produkId) g.ukuran = 'Pilih ukuran.';
-    if (!/^\d+$/.test(teks) || n < 1) g.jumlah = 'Jumlah harus bilangan bulat minimal 1.';
+    if (!i.grup) g.produk = t('Pilih produk yang terjual.', 'Select the sold product.');
+    else if (!i.produkId) g.ukuran = t('Pilih ukuran.', 'Select a size.');
+    if (!/^\d+$/.test(teks) || n < 1) g.jumlah = t('Jumlah harus bilangan bulat minimal 1.', 'Quantity must be a whole number of at least 1.');
     else if (i.produkId) {
       const stok = tersedia(i.produkId);
       const total = diminta.get(i.produkId) ?? 0;
-      if (stok === 0) g.jumlah = 'Stok habis. Pilih produk atau ukuran lain.';
+      if (stok === 0) g.jumlah = t('Stok habis. Pilih produk atau ukuran lain.', 'Out of stock. Choose another product or size.');
       else if (total > stok)
         g.jumlah =
           total === n
-            ? `Jumlah melebihi stok tersedia (${stok} pcs).`
-            : `Total produk ini di transaksi (${total} pcs) melebihi stok tersedia (${stok} pcs).`;
+            ? t(`Jumlah melebihi stok tersedia (${stok} pcs).`, `Quantity exceeds available stock (${stok} pcs).`)
+            : t(
+                `Total produk ini di transaksi (${total} pcs) melebihi stok tersedia (${stok} pcs).`,
+                `Total quantity in this transaction (${total} pcs) exceeds available stock (${stok} pcs).`,
+              );
     }
     return g;
   };
@@ -309,16 +321,23 @@ function FormCatatPenjualan({ produk, transaksi }) {
   const galatItem = items.map(periksaItem);
   // Galat stok langsung tampil; galat isian kosong baru tampil setelah tombol simpan ditekan.
   const galatTampil = galatItem.map((g) =>
-    dicoba ? g : { jumlah: g.jumlah && !g.jumlah.startsWith('Jumlah harus') ? g.jumlah : undefined },
+    dicoba
+      ? g
+      : {
+          jumlah:
+            g.jumlah && !g.jumlah.startsWith('Jumlah harus') && !g.jumlah.startsWith('Quantity must')
+              ? g.jumlah
+              : undefined,
+        },
   );
 
   const sekarang = Date.now();
   const waktuMs = modeWaktu === 'otomatis' ? sekarang : dariInputWaktu(waktuManual);
   const galatWaktu =
     modeWaktu === 'manual' && Number.isNaN(waktuMs)
-      ? 'Tanggal dan waktu wajib diisi.'
+      ? t('Tanggal dan waktu wajib diisi.', 'Date and time are required.')
       : modeWaktu === 'manual' && waktuMs > sekarang + 60000
-        ? 'Waktu transaksi tidak boleh melebihi waktu sekarang.'
+        ? t('Waktu transaksi tidak boleh melebihi waktu sekarang.', 'Transaction time cannot be in the future.')
         : '';
 
   const valid = items.length > 0 && galatItem.every((g) => Object.keys(g).length === 0) && !galatWaktu;
@@ -328,7 +347,10 @@ function FormCatatPenjualan({ produk, transaksi }) {
     const stok = tersedia(i.produkId);
     const total = diminta.get(i.produkId) ?? 0;
     if (stok === 0 || total > stok) return '';
-    return `Stok tersedia ${stok} pcs. Setelah disimpan jadi ${stok - total} pcs.`;
+    return t(
+      `Stok tersedia ${stok} pcs. Setelah disimpan jadi ${stok - total} pcs.`,
+      `Available stock: ${stok} pcs. Remaining after save: ${stok - total} pcs.`,
+    );
   };
 
   const ubahItem = (key, perubahan) => setItems((daftar) => daftar.map((i) => (i.key === key ? { ...i, ...perubahan, catatan: undefined } : i)));
@@ -364,7 +386,7 @@ function FormCatatPenjualan({ produk, transaksi }) {
     setGalatSimpan('');
     if (!valid || memproses) return;
     if (modeUbah && !adaPerubahanTransaksi(lamaTampil, { ...susunData(), waktu: waktuMs })) {
-      toast.info('Belum ada perubahan untuk disimpan.');
+      toast.info(t('Belum ada perubahan untuk disimpan.', 'No changes to save.'));
       return;
     }
     setTahap('konfirmasi');
@@ -437,7 +459,7 @@ function FormCatatPenjualan({ produk, transaksi }) {
           /* abaikan; galat utama tetap ditampilkan */
         }
       }
-      const pesan = err.message || 'Penjualan gagal disimpan. Coba lagi.';
+      const pesan = err.message || t('Penjualan gagal disimpan. Coba lagi.', 'Failed to save sale. Please try again.');
       setTahap('tutup');
       setGalatSimpan(pesan);
       toast.gagal(pesan);
@@ -482,11 +504,17 @@ function FormCatatPenjualan({ produk, transaksi }) {
       <DialogKonfirmasiSimpan
         buka={tahap === 'konfirmasi'}
         mode={mode}
-        judul={modeUbah ? 'Simpan perubahan transaksi?' : 'Simpan penjualan?'}
+        judul={modeUbah ? t('Simpan perubahan transaksi?', 'Save transaction changes?') : t('Simpan penjualan?', 'Save sale?')}
         deskripsi={
           modeUbah
-            ? 'Periksa kembali ringkasan perubahan berikut. Stok produk akan disesuaikan otomatis.'
-            : 'Periksa kembali data penjualan berikut. Stok produk akan berkurang otomatis.'
+            ? t(
+                'Periksa kembali ringkasan perubahan berikut. Stok produk akan disesuaikan otomatis.',
+                'Review the following changes. Product stock will adjust automatically.',
+              )
+            : t(
+                'Periksa kembali data penjualan berikut. Stok produk akan berkurang otomatis.',
+                'Review the following sale details. Product stock will deduct automatically.',
+              )
         }
         ringkasan={ringkasan}
         onPeriksa={() => setTahap('tutup')}
@@ -494,33 +522,36 @@ function FormCatatPenjualan({ produk, transaksi }) {
       />
       <DialogMenyimpan
         buka={tahap === 'memuat'}
-        judul={modeUbah ? 'Menyimpan perubahan…' : 'Menyimpan penjualan…'}
+        judul={modeUbah ? t('Menyimpan perubahan…', 'Saving changes…') : t('Menyimpan penjualan…', 'Saving sale…')}
       />
       <DialogBerhasil
         buka={tahap === 'berhasil'}
         mode={mode}
-        judul={modeUbah ? 'Perubahan transaksi berhasil disimpan' : 'Penjualan berhasil disimpan'}
+        judul={modeUbah ? t('Perubahan transaksi berhasil disimpan', 'Transaction changes saved') : t('Penjualan berhasil disimpan', 'Sale saved successfully')}
         deskripsi={
           modeUbah
-            ? 'Transaksi sudah diperbarui dan stok produk sudah disesuaikan.'
-            : `Penjualan ${hasil?.jumlahProduk ?? 0} produk (${hasil?.pcs ?? 0} pcs) sudah dicatat dan stok produk sudah dikurangi.`
+            ? t('Transaksi sudah diperbarui dan stok produk sudah disesuaikan.', 'The transaction has been updated and product stock adjusted.')
+            : t(
+                `Penjualan ${hasil?.jumlahProduk ?? 0} produk (${hasil?.pcs ?? 0} pcs) sudah dicatat dan stok produk sudah dikurangi.`,
+                `Sale of ${hasil?.jumlahProduk ?? 0} ${hasil?.jumlahProduk === 1 ? 'item' : 'items'} (${hasil?.pcs ?? 0} pcs) recorded and stock updated.`,
+              )
         }
-        labelTetap={modeUbah ? 'Tetap di Halaman' : 'Catat Penjualan Lagi'}
-        labelLihat="Lihat Riwayat"
+        labelTetap={modeUbah ? t('Tetap di Halaman', 'Stay Here') : t('Catat Penjualan Lagi', 'Record Another Sale')}
+        labelLihat={t('Lihat Riwayat', 'View History')}
         onTetap={tutupBerhasil}
         onLihat={() => navigate('/admin/transaksi')}
       >
         {hasil?.stokAkhir.length > 0 && (
           <div className="mt-4">
-            <p className="text-center text-xs font-semibold text-slate-500">Status stok sekarang</p>
+            <p className="text-center text-xs font-semibold text-slate-500">{t('Status stok sekarang', 'Updated stock status')}</p>
             <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
               {hasil.stokAkhir.map((s) => (
                 <li key={s.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                   <span className="min-w-0 break-words text-slate-700">
-                    {s.nama} ({s.ukuran})
+                    {s.nama} ({labelUkuran(s.ukuran)})
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
-                    <span className="text-xs text-slate-500">sisa {s.sisa} pcs</span>
+                    <span className="text-xs text-slate-500">{t(`sisa ${s.sisa} pcs`, `${s.sisa} pcs left`)}</span>
                     <StatusBadge stok={s.sisa} />
                   </span>
                 </li>
@@ -543,10 +574,12 @@ function FormCatatPenjualan({ produk, transaksi }) {
   return (
     <>
       <form onSubmit={kirim} noValidate className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-        <h2 className="text-xl font-bold">Detail Penjualan</h2>
+        <h2 className="text-xl font-bold">{t('Detail Penjualan', 'Sale Details')}</h2>
 
         {produk.length === 0 ? (
-          <p className="mt-5 text-sm text-slate-500">Belum ada produk. Tambahkan produk terlebih dahulu di halaman Produk.</p>
+          <p className="mt-5 text-sm text-slate-500">
+            {t('Belum ada produk. Tambahkan produk terlebih dahulu di halaman Produk.', 'No products yet. Add a product first on the Products page.')}
+          </p>
         ) : (
           <div className="mt-5 space-y-5">
             {items.map((item, idx) => (
@@ -569,11 +602,11 @@ function FormCatatPenjualan({ produk, transaksi }) {
               onClick={tambahItem}
               className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 text-sm font-semibold text-blue-600 hover:border-blue-300 hover:bg-blue-100/60"
             >
-              <Plus size={17} strokeWidth={2.2} /> Tambah Produk
+              <Plus size={17} strokeWidth={2.2} /> {t('Tambah Produk', 'Add Product')}
             </button>
 
             <fieldset>
-              <legend className="text-sm font-medium text-slate-700">Kanal Penjualan</legend>
+              <legend className="text-sm font-medium text-slate-700">{t('Kanal Penjualan', 'Sales Channel')}</legend>
               <div className="mt-2 flex flex-wrap gap-2.5">
                 {KANAL_PENJUALAN.map((k) => (
                   <button
@@ -587,7 +620,7 @@ function FormCatatPenjualan({ produk, transaksi }) {
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    {k.label}
+                    {labelKanal(k.label)}
                   </button>
                 ))}
               </div>
@@ -599,7 +632,7 @@ function FormCatatPenjualan({ produk, transaksi }) {
               onUbahMode={gantiModeWaktu}
               onUbahNilai={setWaktuManual}
               galat={galatWaktu}
-              petunjukManual={modeUbah ? 'Waktu asli transaksi. Ubah bila perlu.' : undefined}
+              petunjukManual={modeUbah ? t('Waktu asli transaksi. Ubah bila perlu.', 'Original transaction time. Edit if needed.') : undefined}
             />
 
             {galatSimpan && (
@@ -609,7 +642,7 @@ function FormCatatPenjualan({ produk, transaksi }) {
             )}
             {dicoba && !valid && !galatSimpan && (
               <p role="alert" className="text-sm font-medium text-red-600">
-                Periksa kembali isian yang ditandai merah.
+                {t('Periksa kembali isian yang ditandai merah.', 'Please review the highlighted fields.')}
               </p>
             )}
 
@@ -620,7 +653,7 @@ function FormCatatPenjualan({ produk, transaksi }) {
                 disabled={memproses}
                 className="h-12 rounded-xl border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
-                Batal
+                {t('Batal', 'Cancel')}
               </button>
               <button
                 type="submit"
@@ -629,12 +662,12 @@ function FormCatatPenjualan({ produk, transaksi }) {
               >
                 {memproses ? (
                   <>
-                    <Spinner /> Menyimpan...
+                    <Spinner /> {t('Menyimpan...', 'Saving...')}
                   </>
                 ) : modeUbah ? (
-                  'Simpan Perubahan'
+                  t('Simpan Perubahan', 'Save Changes')
                 ) : (
-                  'Simpan Penjualan'
+                  t('Simpan Penjualan', 'Save Sale')
                 )}
               </button>
             </div>

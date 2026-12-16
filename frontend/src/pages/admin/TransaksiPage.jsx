@@ -10,22 +10,13 @@ import Spinner from '../../components/ui/Spinner.jsx';
 import { KATEGORI_MASTER, UKURAN_OPSI } from '../../constants/produk.js';
 import { KANAL_PENJUALAN } from '../../constants/transaksi.js';
 import { useProducts } from '../../context/ProductContext.jsx';
+import { useBahasa } from '../../i18n/index.js';
 import * as mutationService from '../../services/mutationService.js';
 import { bacaPenjualan, cariPenjualan, hapusPenjualan } from '../../services/transaksiMock.js';
 
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 const PER_HALAMAN = 8;
 const SEMUA = 'Semua';
-
-const OPSI_KATEGORI = [{ value: SEMUA, label: SEMUA }, ...KATEGORI_MASTER.map((k) => ({ value: k.nama_kategori, label: k.nama_kategori }))];
-const OPSI_UKURAN = [{ value: SEMUA, label: SEMUA }, ...UKURAN_OPSI.map((u) => ({ value: u, label: u }))];
-const OPSI_KANAL = [{ value: SEMUA, label: SEMUA }, ...KANAL_PENJUALAN.map((k) => ({ value: k.nilai, label: k.label }))];
-const OPSI_URUT = [
-  { value: 'terbaru', label: 'Terbaru' },
-  { value: 'terlama', label: 'Terlama' },
-  { value: 'terbanyak', label: 'Jumlah Terbanyak' },
-  { value: 'tersedikit', label: 'Jumlah Tersedikit' },
-];
 
 const totalPcs = (t) => t.items.reduce((n, i) => n + i.jumlah, 0);
 
@@ -65,7 +56,39 @@ function normalisasiRiwayat(raw) {
 
 export default function TransaksiPage() {
   const { produk, memuat, galat, muat, ubah } = useProducts();
+  const { t, isEn, labelKategori, labelUkuran, labelKanal } = useBahasa();
   const [riwayat, setRiwayat] = useState(() => (PAKAI_MOCK ? bacaPenjualan() : []));
+
+  const opsiKategori = useMemo(
+    () => [
+      { value: SEMUA, label: t('Semua', 'All') },
+      ...KATEGORI_MASTER.map((k) => ({ value: k.nama_kategori, label: labelKategori(k.nama_kategori) })),
+    ],
+    [t, labelKategori],
+  );
+  const opsiUkuran = useMemo(
+    () => [
+      { value: SEMUA, label: t('Semua', 'All') },
+      ...UKURAN_OPSI.map((u) => ({ value: u, label: labelUkuran(u) })),
+    ],
+    [t, labelUkuran],
+  );
+  const opsiKanal = useMemo(
+    () => [
+      { value: SEMUA, label: t('Semua', 'All') },
+      ...KANAL_PENJUALAN.map((k) => ({ value: k.nilai, label: labelKanal(k.label) })),
+    ],
+    [t, labelKanal],
+  );
+  const opsiUrut = useMemo(
+    () => [
+      { value: 'terbaru', label: t('Terbaru', 'Newest') },
+      { value: 'terlama', label: t('Terlama', 'Oldest') },
+      { value: 'terbanyak', label: t('Jumlah Terbanyak', 'Highest Qty') },
+      { value: 'tersedikit', label: t('Jumlah Tersedikit', 'Lowest Qty') },
+    ],
+    [t],
+  );
 
   const [cari, setCari] = useState('');
   const [kategori, setKategori] = useState(SEMUA);
@@ -171,19 +194,19 @@ export default function TransaksiPage() {
 
   // Stok dikembalikan dulu; transaksi baru dihapus bila pengembalian stok berhasil.
   const konfirmasiHapus = async () => {
-    const t = akanDihapus;
+    const trx = akanDihapus;
     setTahapHapus('memuat');
     setGalatHapus('');
     try {
-      if (!cariPenjualan(t.id)) throw new Error('Transaksi tidak ditemukan. Mungkin sudah dihapus.');
+      if (!cariPenjualan(trx.id)) throw new Error(t('Transaksi tidak ditemukan. Mungkin sudah dihapus.', 'Transaction not found. It may have already been deleted.'));
       const kembali = new Map();
-      t.items.forEach((i) => kembali.set(i.produkId, (kembali.get(i.produkId) ?? 0) + i.jumlah));
+      trx.items.forEach((i) => kembali.set(i.produkId, (kembali.get(i.produkId) ?? 0) + i.jumlah));
       for (const [id, jumlah] of kembali) {
         const p = produk.find((x) => x.id === id);
         if (p) await ubah(id, { ...p, stok_pcs: p.stok_pcs + jumlah });
       }
 
-      hapusPenjualan(t.id);
+      hapusPenjualan(trx.id);
 
       await muatRiwayat();
       setTahapHapus('berhasil');
@@ -198,20 +221,25 @@ export default function TransaksiPage() {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Transaksi</h1>
-          <p className="mt-1 text-sm text-slate-500">Riwayat penjualan pakaian berdasarkan produk, ukuran, kanal, dan waktu</p>
+          <h1 className="text-3xl font-extrabold tracking-tight">{t('Transaksi', 'Transactions')}</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {t(
+              'Riwayat penjualan pakaian berdasarkan produk, ukuran, kanal, dan waktu',
+              'Clothing sales history by product, size, channel, and timestamp',
+            )}
+          </p>
         </div>
         <Link
           to="/admin/transaksi/catat"
           className="flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700"
         >
-          <Plus size={18} strokeWidth={2.2} /> Catat Penjualan
+          <Plus size={18} strokeWidth={2.2} /> {t('Catat Penjualan', 'Record Sale')}
         </Link>
       </div>
 
       {memuat && (
         <p className="flex items-center justify-center gap-2 py-24 text-sm text-slate-500" role="status">
-          <Spinner /> Memuat data transaksi...
+          <Spinner /> {t('Memuat data transaksi...', 'Loading transactions...')}
         </p>
       )}
 
@@ -223,7 +251,7 @@ export default function TransaksiPage() {
             onClick={muatUlangSemua}
             className="mt-4 h-10 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            Coba lagi
+            {t('Coba lagi', 'Try again')}
           </button>
         </div>
       )}
@@ -238,15 +266,15 @@ export default function TransaksiPage() {
                   type="search"
                   value={cari}
                   onChange={(e) => saring(setCari)(e.target.value)}
-                  placeholder="Cari nama produk"
-                  aria-label="Cari nama produk"
+                  placeholder={t('Cari nama produk', 'Search product name')}
+                  aria-label={t('Cari nama produk', 'Search product name')}
                   className="h-full w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm outline-none placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-500/30"
                 />
               </label>
-              <FilterSelect label="Kategori" value={kategori} options={OPSI_KATEGORI} onChange={saring(setKategori)} />
-              <FilterSelect label="Ukuran" value={ukuran} options={OPSI_UKURAN} onChange={saring(setUkuran)} />
-              <FilterSelect label="Kanal" value={kanal} options={OPSI_KANAL} onChange={saring(setKanal)} />
-              <FilterSelect label="Urutkan" value={urut} options={OPSI_URUT} onChange={saring(setUrut)} icon={ArrowDownUp} />
+              <FilterSelect label={t('Kategori', 'Category')} value={kategori} options={opsiKategori} onChange={saring(setKategori)} />
+              <FilterSelect label={t('Ukuran', 'Size')} value={ukuran} options={opsiUkuran} onChange={saring(setUkuran)} />
+              <FilterSelect label={t('Kanal', 'Channel')} value={kanal} options={opsiKanal} onChange={saring(setKanal)} />
+              <FilterSelect label={t('Urutkan', 'Sort by')} value={urut} options={opsiUrut} onChange={saring(setUrut)} icon={ArrowDownUp} />
             </div>
 
             <div className="mt-5">
@@ -256,11 +284,17 @@ export default function TransaksiPage() {
                 <div className="rounded-xl bg-slate-50 px-4 py-16 text-center">
                   {riwayat.length === 0 ? (
                     <>
-                      <p className="text-sm font-semibold text-slate-700">Belum ada transaksi penjualan.</p>
-                      <p className="mt-1 text-sm text-slate-500">Klik Catat Penjualan untuk mencatat penjualan pertama.</p>
+                      <p className="text-sm font-semibold text-slate-700">
+                        {t('Belum ada transaksi penjualan.', 'No sales transactions yet.')}
+                      </p>
+                      <p className="mt-1 text-sm text-slate-500">
+                        {t('Klik Catat Penjualan untuk mencatat penjualan pertama.', 'Click Record Sale to log your first sale.')}
+                      </p>
                     </>
                   ) : (
-                    <p className="text-sm text-slate-500">Tidak ada transaksi yang cocok dengan pencarian atau filter.</p>
+                    <p className="text-sm text-slate-500">
+                      {t('Tidak ada transaksi yang cocok dengan pencarian atau filter.', 'No transactions match your search or filters.')}
+                    </p>
                   )}
                 </div>
               )}
@@ -269,7 +303,10 @@ export default function TransaksiPage() {
             {tersaring.length > 0 && (
               <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
                 <p className="text-sm text-slate-500">
-                  Menampilkan {awal + 1} sampai {awal + tampil.length} dari {tersaring.length} transaksi
+                  {t(
+                    `Menampilkan ${awal + 1} sampai ${awal + tampil.length} dari ${tersaring.length} transaksi`,
+                    `Showing ${awal + 1} to ${awal + tampil.length} of ${tersaring.length} transactions`,
+                  )}
                 </p>
                 <Pagination halaman={halamanAktif} totalHalaman={totalHalaman} onUbah={setHalaman} />
               </div>
@@ -277,8 +314,10 @@ export default function TransaksiPage() {
           </section>
 
           <p className="mt-5 text-xs text-slate-500">
-            Setiap penjualan yang dicatat otomatis mengurangi jumlah stok produk terkait secara real-time tanpa memuat data harga
-            maupun keuntungan.
+            {t(
+              'Setiap penjualan yang dicatat otomatis mengurangi jumlah stok produk terkait secara real-time tanpa memuat data harga maupun keuntungan.',
+              'Every recorded sale automatically deducts product stock in real time without storing price or profit data.',
+            )}
           </p>
         </>
       )}
@@ -286,10 +325,10 @@ export default function TransaksiPage() {
       <ConfirmDialog
         buka={tahapHapus === 'konfirmasi'}
         ikon={Trash2}
-        judul="Hapus Transaksi?"
-        deskripsi={akanDihapus ? deskripsiHapus(akanDihapus) : ''}
-        labelKonfirmasi="Ya, Hapus"
-        labelMemproses="Menghapus..."
+        judul={t('Hapus Transaksi?', 'Delete Transaction?')}
+        deskripsi={akanDihapus ? deskripsiHapus(akanDihapus, isEn, labelUkuran) : ''}
+        labelKonfirmasi={t('Ya, Hapus', 'Yes, Delete')}
+        labelMemproses={t('Menghapus...', 'Deleting...')}
         nadaTombol="danger"
         galat={galatHapus}
         onKonfirmasi={konfirmasiHapus}
@@ -297,37 +336,52 @@ export default function TransaksiPage() {
       />
       <DialogMenyimpan
         buka={tahapHapus === 'memuat'}
-        judul="Menghapus transaksi…"
-        labelProses="Menghapus…"
+        judul={t('Menghapus transaksi…', 'Deleting transaction…')}
+        labelProses={t('Menghapus…', 'Deleting…')}
       />
       <DialogBerhasil
         buka={tahapHapus === 'berhasil'}
-        judul="Transaksi berhasil dihapus"
+        judul={t('Transaksi berhasil dihapus', 'Transaction deleted')}
         deskripsi={
           akanDihapus ? (
-            <>
-              Transaksi <b className="text-slate-800">{formatRingkas(akanDihapus)}</b> sudah dihapus dan stok produk sudah
-              dikembalikan.
-            </>
+            isEn ? (
+              <>
+                Transaction <b className="text-slate-800">{formatRingkas(akanDihapus, isEn)}</b> has been deleted and stock has been restored.
+              </>
+            ) : (
+              <>
+                Transaksi <b className="text-slate-800">{formatRingkas(akanDihapus, isEn)}</b> sudah dihapus dan stok produk sudah
+                dikembalikan.
+              </>
+            )
           ) : (
             ''
           )
         }
         labelTetap={null}
-        labelLihat="Selesai"
+        labelLihat={t('Selesai', 'Done')}
         onLihat={selesaiHapus}
       />
     </div>
   );
 }
 
-function formatRingkas(t) {
-  return t.items.length === 1 ? `"${t.items[0].nama}"` : `${t.items.length} produk`;
+function formatRingkas(trx, isEn = false) {
+  return trx.items.length === 1
+    ? `"${trx.items[0].nama}"`
+    : isEn
+      ? `${trx.items.length} items`
+      : `${trx.items.length} produk`;
 }
 
-function deskripsiHapus(t) {
-  const daftar = t.items.map((i) => `${i.nama} (${i.ukuran}) ${i.jumlah} pcs`).join(', ');
-  const adaYangHilang = t.items.some((i) => !i.ada);
+function deskripsiHapus(trx, isEn = false, fmtUkuran = (u) => u) {
+  const daftar = trx.items.map((i) => `${i.nama} (${fmtUkuran(i.ukuran)}) ${i.jumlah} pcs`).join(', ');
+  const adaYangHilang = trx.items.some((i) => !i.ada);
+  if (isEn) {
+    return `Transaction containing ${daftar} will be deleted and product stock will be restored.${
+      adaYangHilang ? ' Products already removed from inventory will not be restored.' : ''
+    } This action cannot be undone.`;
+  }
   return `Transaksi berisi ${daftar} akan dihapus dan stok produk tersebut dikembalikan.${
     adaYangHilang ? ' Produk yang sudah dihapus dari daftar produk tidak ikut dikembalikan stoknya.' : ''
   } Tindakan ini tidak bisa dibatalkan.`;

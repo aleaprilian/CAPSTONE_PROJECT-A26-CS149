@@ -1,9 +1,12 @@
 import { Link } from 'react-router-dom';
 import { Flame, Shirt } from 'lucide-react';
 import StokPill from './StokPill.jsx';
+import { useBahasa } from '../../i18n/index.js';
 import { teksStokPublik } from '../../utils/stock.js';
 
 export default function ProductCard({ produk, terlaris = false }) {
+  const { t, labelKategori, labelWarna } = useBahasa();
+
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <Link to={`/katalog/${produk.id}`} className="block" tabIndex={-1} aria-hidden="true">
@@ -13,12 +16,12 @@ export default function ProductCard({ produk, terlaris = false }) {
           ) : (
             <>
               <Shirt size={48} strokeWidth={1.5} />
-              <span className="text-xs font-medium text-slate-500">{produk.nama_kategori}</span>
+              <span className="text-xs font-medium text-slate-500">{labelKategori(produk.nama_kategori)}</span>
             </>
           )}
           {terlaris && (
             <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#0F172A] px-2.5 py-1 text-[11px] font-semibold text-white">
-              <Flame size={12} /> Terlaris
+              <Flame size={12} /> {t('Terlaris', 'Best Seller')}
             </span>
           )}
           <StokPill stok={produk.stok_pcs} className="absolute right-3 top-3" />
@@ -32,13 +35,13 @@ export default function ProductCard({ produk, terlaris = false }) {
         </h3>
         <div className="flex flex-wrap gap-1.5">
           <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-[#2563EB]">
-            {produk.nama_kategori}
+            {labelKategori(produk.nama_kategori)}
           </span>
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
-            {produk.warna}
+            {labelWarna(produk.warna)}
           </span>
           <span className="rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white">
-            Ukuran: {produk.ukuran === 'Semua Ukuran' ? 'Semua' : produk.ukuran}
+            {t('Ukuran:', 'Size:')} {produk.ukuran === 'Semua Ukuran' ? t('Semua', 'All') : produk.ukuran}
           </span>
         </div>
         <p className="text-[13px] font-medium text-slate-600">{teksStokPublik(produk.stok_pcs)}</p>

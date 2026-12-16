@@ -1,4 +1,4 @@
-import { hashPassword, verifyPassword } from '../utils/authCrypto.js';
+import { hashOtpCode, hashPassword, verifyOtpHash, verifyPassword } from '../utils/authCrypto.js';
 import { AppError } from '../utils/errors.js';
 import { applyProductQuery, formatProductRecord } from '../utils/productQuery.js';
 import { computeStockStatus, DEFAULT_LOW_STOCK_THRESHOLD } from '../utils/productValidation.js';
@@ -69,16 +69,16 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
     id: 1,
     nama_lengkap: 'Egi',
     nama_pengguna: authDefaults.defaultUsername || 'egi_royalthrift',
-    email: authDefaults.defaultEmail || 'egi@royalstore.id',
+    email: (authDefaults.defaultEmail || 'egi@royalstore.id').toLowerCase(),
     password_hash: hashPassword(authDefaults.defaultPassword || 'royalstore123'),
+    reset_otp_hash: null,
+    reset_otp_expires_at: null,
     nomor_whatsapp: '+62 852-7196-8290',
     foto_url: null,
     nama_toko: 'Royal Thrift Store',
     peran: 'Admin',
     kanal_aktif: ['Toko Offline', 'WhatsApp', 'Instagram'],
   };
-
-  let resetOtpState = { email: adminUser.email, code: '482913' };
 
   const storeSettings = {
     id: 1,
@@ -269,7 +269,7 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
       };
     },
 
-    async requestPasswordReset(email) {
+    async requestPasswordReset(email, { otpCode = '482913', otpSecret, ttlMinutes = 5 } = {}) {
       const clean = String(email || '').trim().toLowerCase();
       if (clean !== adminUser.email.toLowerCase()) {
         throw new AppError(
@@ -278,13 +278,47 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
           'EMAIL_NOT_FOUND',
         );
       }
-      resetOtpState = { email: adminUser.email, code: '482913' };
-      return { email: adminUser.email };
+      adminUser.reset_otp_hash = hashOtpCode(adminUser.email, otpCode, otpSecret);
+      adminUser.reset_otp_expires_at = new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString();
+      return {
+        email: adminUser.email,
+        nama: adminUser.nama_lengkap,
+        expires_at: adminUser.reset_otp_expires_at,
+      };
     },
 
-    async verifyResetCode(email, kode) {
+    async clearPasswordResetOtp() {
+      adminUser.reset_otp_hash = null;
+      adminUser.reset_otp_expires_at = null;
+    },
+
+    async verifyResetCode(email, kode, { otpSecret } = {}) {
       const clean = String(email || '').trim().toLowerCase();
-      if (clean !== resetOtpState.email.toLowerCase() || String(kode || '').trim() !== resetOtpState.code) {
+      const cleanCode = String(kode || '').trim();
+      if (clean !== adminUser.email.toLowerCase()) {
+        throw new AppError(
+          400,
+          'Kode verifikasi salah. Periksa kode di email Anda lalu coba lagi.',
+          'INVALID_OTP',
+        );
+      }
+      if (!adminUser.reset_otp_hash || !adminUser.reset_otp_expires_at) {
+        throw new AppError(
+          400,
+          'Kode verifikasi tidak ditemukan atau sudah digunakan. Kirim ulang kode baru.',
+          'OTP_EXPIRED',
+        );
+      }
+      if (new Date(adminUser.reset_otp_expires_at).getTime() < Date.now()) {
+        adminUser.reset_otp_hash = null;
+        adminUser.reset_otp_expires_at = null;
+        throw new AppError(
+          400,
+          'Kode verifikasi sudah kedaluwarsa. Silakan kirim ulang kode baru.',
+          'OTP_EXPIRED',
+        );
+      }
+      if (!verifyOtpHash(adminUser.email, cleanCode, adminUser.reset_otp_hash, otpSecret)) {
         throw new AppError(
           400,
           'Kode verifikasi salah. Periksa kode di email Anda lalu coba lagi.',
@@ -294,8 +328,8 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
       return { email: adminUser.email };
     },
 
-    async resetPasswordWithCode(email, kode, kataSandiBaru) {
-      await this.verifyResetCode(email, kode);
+    async resetPasswordWithCode(email, kode, kataSandiBaru, { otpSecret } = {}) {
+      await this.verifyResetCode(email, kode, { otpSecret });
       if (verifyPassword(kataSandiBaru, adminUser.password_hash)) {
         const err = new AppError(
           422,
@@ -306,6 +340,8 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
         throw err;
       }
       adminUser.password_hash = hashPassword(kataSandiBaru);
+      adminUser.reset_otp_hash = null;
+      adminUser.reset_otp_expires_at = null;
       return { email: adminUser.email };
     },
 
@@ -337,9 +373,17 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
       return formatSettingsResponse();
     },
 
-    async updateProfile({ nama_lengkap, nama_pengguna, foto_url }) {
+    async updateProfile({ nama_lengkap, nama_pengguna, email, foto_url }) {
       if (nama_lengkap !== undefined) adminUser.nama_lengkap = nama_lengkap;
       if (nama_pengguna !== undefined) adminUser.nama_pengguna = nama_pengguna;
+      if (email !== undefined) {
+        const normalizedEmail = String(email).trim().toLowerCase();
+        if (adminUser.email.toLowerCase() !== normalizedEmail) {
+          adminUser.reset_otp_hash = null;
+          adminUser.reset_otp_expires_at = null;
+        }
+        adminUser.email = normalizedEmail;
+      }
       if (foto_url !== undefined) adminUser.foto_url = foto_url;
       return formatSettingsResponse().profil;
     },

@@ -39,27 +39,35 @@ $$ LANGUAGE plpgsql;
 
 -- 3. TABEL USERS (Layar 01 Masuk & 11 Profil)
 CREATE TABLE IF NOT EXISTS users (
-  id              BIGINT GENERATED ALWAYS AS IDENTITY,
-  nama_lengkap    VARCHAR(100) NOT NULL,
-  nama_pengguna   VARCHAR(60)  NOT NULL,
-  password_hash   TEXT         NOT NULL,
-  nomor_whatsapp  VARCHAR(30),
-  foto_url        TEXT,
-  nama_toko       VARCHAR(120) NOT NULL DEFAULT 'Royal Thrift Store',
-  peran           VARCHAR(60)  NOT NULL DEFAULT 'Admin / Pemilik Toko',
-  status_aktif    BOOLEAN      NOT NULL DEFAULT TRUE,
-  created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-  updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  id                   BIGINT GENERATED ALWAYS AS IDENTITY,
+  nama_lengkap         VARCHAR(100) NOT NULL,
+  nama_pengguna        VARCHAR(60)  NOT NULL,
+  email                VARCHAR(160),
+  password_hash        TEXT         NOT NULL,
+  reset_otp_hash       TEXT,
+  reset_otp_expires_at TIMESTAMPTZ,
+  nomor_whatsapp       VARCHAR(30),
+  foto_url             TEXT,
+  nama_toko            VARCHAR(120) NOT NULL DEFAULT 'Royal Thrift Store',
+  peran                VARCHAR(60)  NOT NULL DEFAULT 'Admin / Pemilik Toko',
+  status_aktif         BOOLEAN      NOT NULL DEFAULT TRUE,
+  created_at           TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  updated_at           TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
 
   CONSTRAINT pk_users                        PRIMARY KEY (id),
   CONSTRAINT uq_users_nama_pengguna          UNIQUE (nama_pengguna),
   CONSTRAINT chk_users_nama_lengkap_not_blank CHECK (LENGTH(TRIM(nama_lengkap)) > 0),
   CONSTRAINT chk_users_nama_pengguna_format  CHECK (nama_pengguna ~ '^[a-zA-Z0-9_]{3,60}$'),
+  CONSTRAINT chk_users_email_format          CHECK (email IS NULL OR email ~* '^[^\s@]+@[^\s@]+\.[^\s@]+$'),
   CONSTRAINT chk_users_password_not_blank    CHECK (LENGTH(TRIM(password_hash)) > 0),
   CONSTRAINT chk_users_whatsapp_format       CHECK (nomor_whatsapp IS NULL OR nomor_whatsapp ~ '^\+?[0-9\s\-]{8,25}$'),
   CONSTRAINT chk_users_nama_toko_not_blank   CHECK (LENGTH(TRIM(nama_toko)) > 0),
   CONSTRAINT chk_users_peran_not_blank       CHECK (LENGTH(TRIM(peran)) > 0)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_lower
+  ON users (LOWER(email))
+  WHERE email IS NOT NULL;
 
 DROP TRIGGER IF EXISTS trg_users_updated_at ON users;
 CREATE TRIGGER trg_users_updated_at

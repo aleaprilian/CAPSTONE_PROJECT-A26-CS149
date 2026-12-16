@@ -1,7 +1,10 @@
 import { UKURAN_OPSI } from '../../constants/produk.js';
+import { useBahasa } from '../../i18n/index.js';
 
 // Pilihan ukuran satu-dari-banyak (S, M, L, XL, Semua Ukuran) dengan aksesibilitas radiogroup.
 export default function SizeSelector({ nilai, onUbah, idLabel, galat, idGalat }) {
+  const { labelUkuran } = useBahasa();
+
   return (
     <div role="radiogroup" aria-labelledby={idLabel} aria-invalid={Boolean(galat)} aria-describedby={galat ? idGalat : undefined} className="flex flex-wrap gap-2.5">
       {UKURAN_OPSI.map((u) => {
@@ -21,7 +24,7 @@ export default function SizeSelector({ nilai, onUbah, idLabel, galat, idGalat })
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
             } ${u === 'Semua Ukuran' ? 'px-6' : 'min-w-[52px]'}`}
           >
-            {u}
+            {labelUkuran(u)}
           </button>
         );
       })}

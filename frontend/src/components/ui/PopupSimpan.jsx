@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { CircleCheck, LoaderCircle, Save, TriangleAlert } from 'lucide-react';
 import StatusBadge from '../admin/StatusBadge.jsx';
+import { useBahasa } from '../../i18n/index.js';
 
 const NADA = {
   biru: 'bg-blue-100 text-blue-600',
@@ -61,6 +62,7 @@ function Kerangka({ ikon: Ikon, nada, putar = false, judul, deskripsi, bisaDitut
 
 /* Satu baris ringkasan. Nilai berisi banyak baris (pakai \n) ditampilkan bertumpuk. */
 function BarisRingkasan({ p, tambah }) {
+  const { t } = useBahasa();
   const gabungan = `${p.lama ?? ''}${p.baru ?? ''}`;
   const banyak = gabungan.includes('\n') || gabungan.length > 34;
   let isi;
@@ -86,7 +88,7 @@ function BarisRingkasan({ p, tambah }) {
     isi = (
       <span className="whitespace-pre-line break-words text-right text-slate-800">
         {p.baru}
-        {!tambah && <i className="ml-1.5 text-xs text-slate-400">(tidak berubah)</i>}
+        {!tambah && <i className="ml-1.5 text-xs text-slate-400">{t('(tidak berubah)', '(unchanged)')}</i>}
       </span>
     );
   }
@@ -108,30 +110,31 @@ export function DialogKonfirmasiSimpan({
   onSimpan,
   judul,
   deskripsi,
-  labelPeriksa = 'Periksa Lagi',
-  labelSimpan = 'Ya, Simpan',
+  labelPeriksa,
+  labelSimpan,
 }) {
+  const { t } = useBahasa();
   if (!buka) return null;
   const tambah = mode === 'tambah';
   return (
     <Kerangka
       ikon={Save}
       nada="biru"
-      judul={judul ?? (tambah ? 'Simpan produk baru?' : 'Simpan perubahan produk?')}
+      judul={judul ?? (tambah ? t('Simpan produk baru?', 'Save new product?') : t('Simpan perubahan produk?', 'Save product changes?'))}
       deskripsi={
         deskripsi ??
         (tambah
-          ? 'Periksa kembali data produk berikut sebelum disimpan.'
-          : 'Periksa kembali ringkasan perubahan berikut sebelum disimpan.')
+          ? t('Periksa kembali data produk berikut sebelum disimpan.', 'Please review the following product details before saving.')
+          : t('Periksa kembali ringkasan perubahan berikut sebelum disimpan.', 'Please review the following changes before saving.'))
       }
       onTutup={onPeriksa}
       aksi={
         <>
           <button type="button" className={tombolLuar} onClick={onPeriksa}>
-            {labelPeriksa}
+            {labelPeriksa ?? t('Periksa Lagi', 'Review Again')}
           </button>
           <button type="button" className={tombolUtama} onClick={onSimpan}>
-            {labelSimpan}
+            {labelSimpan ?? t('Ya, Simpan', 'Yes, Save')}
           </button>
         </>
       }
@@ -148,33 +151,35 @@ export function DialogKonfirmasiSimpan({
 /* 2. Loading: tidak bisa ditutup */
 export function DialogMenyimpan({
   buka,
-  judul = 'Menyimpan perubahan…',
-  deskripsi = 'Mohon tunggu sebentar dan jangan tutup halaman ini.',
-  labelProses = 'Menyimpan…',
+  judul,
+  deskripsi,
+  labelProses,
 }) {
+  const { t } = useBahasa();
   if (!buka) return null;
+  const teksProses = labelProses ?? t('Menyimpan…', 'Saving…');
   return (
     <Kerangka
       ikon={LoaderCircle}
       putar
       nada="biru"
-      judul={judul}
-      deskripsi={deskripsi}
+      judul={judul ?? t('Menyimpan perubahan…', 'Saving changes…')}
+      deskripsi={deskripsi ?? t('Mohon tunggu sebentar dan jangan tutup halaman ini.', 'Please wait a moment and do not close this page.')}
       bisaDitutup={false}
       aksi={
         <>
           <button type="button" className={tombolLuar} disabled>
-            Batal
+            {t('Batal', 'Cancel')}
           </button>
           <button type="button" className={tombolUtama} disabled>
-            {labelProses}
+            {teksProses}
           </button>
         </>
       }
     >
       <div
         role="progressbar"
-        aria-label={labelProses}
+        aria-label={teksProses}
         className="mt-5 h-2 w-full overflow-hidden rounded-full bg-slate-100"
       >
         <div className="h-full w-2/3 animate-pulse rounded-full bg-blue-600" />
@@ -194,18 +199,29 @@ export function DialogBerhasil({
   stok,
   judul,
   deskripsi,
-  labelTetap = 'Tetap di Halaman',
-  labelLihat = 'Lihat Produk',
+  labelTetap,
+  labelLihat,
   onTetap,
   onLihat,
   children,
 }) {
+  const { t, isEn } = useBahasa();
   if (!buka) return null;
   const tambah = mode === 'tambah';
   const satuTombol = labelTetap === null;
   const teksBawaan = tambah ? (
+    isEn ? (
+      <>
+        Product <b className="text-slate-800">{namaProduk}</b> has been added to inventory.
+      </>
+    ) : (
+      <>
+        Produk <b className="text-slate-800">{namaProduk}</b> sudah ditambahkan ke daftar stok.
+      </>
+    )
+  ) : isEn ? (
     <>
-      Produk <b className="text-slate-800">{namaProduk}</b> sudah ditambahkan ke daftar stok.
+      Product <b className="text-slate-800">{namaProduk}</b> has been updated.
     </>
   ) : (
     <>
@@ -216,18 +232,18 @@ export function DialogBerhasil({
     <Kerangka
       ikon={CircleCheck}
       nada="hijau"
-      judul={judul ?? (tambah ? 'Produk berhasil disimpan' : 'Perubahan berhasil disimpan')}
+      judul={judul ?? (tambah ? t('Produk berhasil disimpan', 'Product saved successfully') : t('Perubahan berhasil disimpan', 'Changes saved successfully'))}
       deskripsi={deskripsi ?? teksBawaan}
       onTutup={satuTombol ? onLihat : onTetap}
       aksi={
         <>
           {!satuTombol && (
             <button type="button" className={tombolLuar} onClick={onTetap}>
-              {labelTetap}
+              {labelTetap ?? t('Tetap di Halaman', 'Stay Here')}
             </button>
           )}
           <button type="button" className={tombolUtama} onClick={onLihat}>
-            {labelLihat}
+            {labelLihat ?? t('Lihat Produk', 'View Products')}
           </button>
         </>
       }
@@ -235,7 +251,7 @@ export function DialogBerhasil({
       {children ??
         (stok !== undefined && (
           <p className="mt-4 flex items-center justify-center gap-2 text-sm text-slate-600">
-            {tambah ? 'Status stok:' : 'Status stok diperbarui:'} <StatusBadge stok={stok} />
+            {tambah ? t('Status stok:', 'Stock status:') : t('Status stok diperbarui:', 'Updated stock status:')} <StatusBadge stok={stok} />
           </p>
         ))}
     </Kerangka>
@@ -247,26 +263,27 @@ export function DialogBelumDisimpan({
   buka,
   onKeluar,
   onLanjut,
-  judul = 'Perubahan belum disimpan',
-  deskripsi = 'Jika keluar sekarang, semua perubahan akan hilang.',
-  labelKeluar = 'Keluar Tanpa Simpan',
-  labelLanjut = 'Lanjut Mengedit',
+  judul,
+  deskripsi,
+  labelKeluar,
+  labelLanjut,
 }) {
+  const { t } = useBahasa();
   if (!buka) return null;
   return (
     <Kerangka
       ikon={TriangleAlert}
       nada="kuning"
-      judul={judul}
-      deskripsi={deskripsi}
+      judul={judul ?? t('Perubahan belum disimpan', 'Unsaved changes')}
+      deskripsi={deskripsi ?? t('Jika keluar sekarang, semua perubahan akan hilang.', 'If you leave now, all unsaved changes will be lost.')}
       onTutup={onLanjut}
       aksi={
         <>
           <button type="button" className={tombolBahayaLuar} onClick={onKeluar}>
-            {labelKeluar}
+            {labelKeluar ?? t('Keluar Tanpa Simpan', 'Leave Without Saving')}
           </button>
           <button type="button" className={tombolUtama} onClick={onLanjut}>
-            {labelLanjut}
+            {labelLanjut ?? t('Lanjut Mengedit', 'Continue Editing')}
           </button>
         </>
       }

@@ -27,6 +27,9 @@ export function getEnvConfig() {
   }
 
   const aiTimeoutMs = Number.parseInt(process.env.AI_TIMEOUT_MS || '12000', 10);
+  const smtpPort = Number.parseInt(process.env.SMTP_PORT || '465', 10);
+  const smtpSecureRaw = (process.env.SMTP_SECURE || '').trim().toLowerCase();
+  const smtpSecure = smtpSecureRaw ? smtpSecureRaw === 'true' : (Number.isNaN(smtpPort) ? 465 : smtpPort) === 465;
 
   return {
     port: Number.isNaN(port) ? 3000 : port,
@@ -40,6 +43,12 @@ export function getEnvConfig() {
     adminDefaultUsername: (process.env.ADMIN_DEFAULT_USERNAME || 'egi_royalthrift').trim(),
     adminDefaultEmail: (process.env.ADMIN_DEFAULT_EMAIL || 'egi@royalstore.id').trim(),
     adminDefaultPassword: process.env.ADMIN_DEFAULT_PASSWORD || 'royalstore123',
+    smtpHost: (process.env.SMTP_HOST || 'smtp.gmail.com').trim(),
+    smtpPort: Number.isNaN(smtpPort) ? 465 : smtpPort,
+    smtpSecure,
+    smtpUser: (process.env.SMTP_USER || '').trim(),
+    smtpPass: (process.env.SMTP_PASS || '').replace(/\s+/g, '').trim(),
+    smtpFrom: (process.env.SMTP_FROM || '').trim(),
     aiServiceUrl: (process.env.AI_SERVICE_URL || 'http://localhost:8000').trim().replace(/\/+$/, ''),
     aiSyncApiKey: (process.env.AI_SYNC_API_KEY || '').trim(),
     aiTimeoutMs: Number.isNaN(aiTimeoutMs) ? 12000 : aiTimeoutMs,
