@@ -1,5 +1,6 @@
 import api, { AppError, normalisasiGalat } from './api.js';
 import { KATEGORI_MASTER } from '../constants/produk.js';
+import { teks } from '../i18n/store.js';
 import { bacaProduk, simpanProduk } from './mockDb.js';
 
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
@@ -19,7 +20,7 @@ function namaKategori(categoryId) {
 }
 
 function rapikan(nilai) {
-  return {
+  const payload = {
     nama_produk: nilai.nama_produk.trim(),
     category_id: Number(nilai.category_id),
     warna: nilai.warna.trim(),
@@ -27,6 +28,13 @@ function rapikan(nilai) {
     stok_pcs: Number(String(nilai.stok_pcs).trim()),
     foto_url: nilai.foto_url ?? null,
   };
+  if (nilai.ai_detected_category !== undefined) {
+    payload.ai_detected_category = nilai.ai_detected_category ?? null;
+  }
+  if (nilai.ai_detected_color !== undefined) {
+    payload.ai_detected_color = nilai.ai_detected_color ?? null;
+  }
+  return payload;
 }
 
 function adaDuplikat(daftar, data, abaikanId = null) {
@@ -35,10 +43,21 @@ function adaDuplikat(daftar, data, abaikanId = null) {
 }
 
 const galatDuplikat = () =>
-  new AppError('Produk dengan nama, warna, dan ukuran yang sama sudah ada. Ubah stok produk tersebut atau gunakan nama lain.', {
-    status: 409,
-    fieldErrors: { nama_produk: 'Produk dengan nama, warna, dan ukuran yang sama sudah ada.' },
-  });
+  new AppError(
+    teks(
+      'Produk dengan nama, warna, dan ukuran yang sama sudah ada. Ubah stok produk tersebut atau gunakan nama lain.',
+      'A product with the same name, color, and size already exists. Update its stock or use a different name.',
+    ),
+    {
+      status: 409,
+      fieldErrors: {
+        nama_produk: teks(
+          'Produk dengan nama, warna, dan ukuran yang sama sudah ada.',
+          'A product with the same name, color, and size already exists.',
+        ),
+      },
+    },
+  );
 
 export async function getProducts() {
   try {
@@ -48,7 +67,7 @@ export async function getProducts() {
     }
     return buka(await api.get('/products'));
   } catch (error) {
-    throw normalisasiGalat(error, 'Data produk gagal dimuat.');
+    throw normalisasiGalat(error, teks('Data produk gagal dimuat.', 'Failed to load products.'));
   }
 }
 
@@ -69,9 +88,9 @@ export async function createProduct(nilai) {
       simpanProduk([...daftar, baru]);
       return baru;
     }
-    return buka(await api.post('/products', data));
+    return buka(await api.post('/products', data, { timeout: 20000 }));
   } catch (error) {
-    throw normalisasiGalat(error, 'Produk gagal disimpan.');
+    throw normalisasiGalat(error, teks('Produk gagal disimpan.', 'Failed to save product.'));
   }
 }
 
@@ -82,15 +101,20 @@ export async function updateProduct(id, nilai) {
       await tunggu(700);
       const daftar = bacaProduk();
       const lama = daftar.find((p) => p.id === id);
-      if (!lama) throw new AppError('Produk tidak ditemukan. Mungkin sudah dihapus.', { status: 404 });
+      if (!lama) {
+        throw new AppError(
+          teks('Produk tidak ditemukan. Mungkin sudah dihapus.', 'Product not found. It may have been deleted.'),
+          { status: 404 },
+        );
+      }
       if (adaDuplikat(daftar, data, id)) throw galatDuplikat();
       const baru = { ...lama, ...data, nama_kategori: namaKategori(data.category_id) };
       simpanProduk(daftar.map((p) => (p.id === id ? baru : p)));
       return baru;
     }
-    return buka(await api.put(`/products/${id}`, data));
+    return buka(await api.put(`/products/${id}`, data, { timeout: 20000 }));
   } catch (error) {
-    throw normalisasiGalat(error, 'Perubahan produk gagal disimpan.');
+    throw normalisasiGalat(error, teks('Perubahan produk gagal disimpan.', 'Failed to save product changes.'));
   }
 }
 
@@ -100,7 +124,10 @@ export async function deleteProduct(id) {
       await tunggu(600);
       const daftar = bacaProduk();
       if (!daftar.some((p) => p.id === id)) {
-        throw new AppError('Produk tidak ditemukan. Mungkin sudah dihapus.', { status: 404 });
+        throw new AppError(
+          teks('Produk tidak ditemukan. Mungkin sudah dihapus.', 'Product not found. It may have been deleted.'),
+          { status: 404 },
+        );
       }
       simpanProduk(daftar.filter((p) => p.id !== id));
       return id;
@@ -108,6 +135,6 @@ export async function deleteProduct(id) {
     await api.delete(`/products/${id}`);
     return id;
   } catch (error) {
-    throw normalisasiGalat(error, 'Produk gagal dihapus.');
+    throw normalisasiGalat(error, teks('Produk gagal dihapus.', 'Failed to delete product.'));
   }
 }

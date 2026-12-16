@@ -182,3 +182,82 @@ test('Validasi input menolak stok negatif/desimal/huruf, field kosong, varian du
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('Simpan & ubah foto produk mendukung data URI base64 > 2048 karakter, upload Storage, hapus foto, dan menolak data URI non-gambar', async () => {
+  const uploadedPayloads = [];
+  const repo = createMemoryProductRepository();
+  repo.uploadProductImage = async (file) => {
+    uploadedPayloads.push(file);
+    return `https://storage.example.test/products/uploaded-${uploadedPayloads.length}.jpg`;
+  };
+
+  const app = createApp(repo);
+  const server = await new Promise((resolve) => {
+    const srv = app.listen(0, '127.0.0.1', () => resolve(srv));
+  });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    // Buat data URI JPEG palsu > 5.000 karakter (mensimulasikan hasil perkecilFoto canvas browser)
+    const longBase64 = Buffer.alloc(4096, 0xab).toString('base64');
+    const dataUri = `data:image/jpeg;base64,${longBase64}`;
+    assert.ok(dataUri.length > 5000);
+
+    // 1. Tambah produk dengan foto base64 -> otomatis diunggah ke storage & disimpan sebagai URL publik ringkas
+    const created = await requestJson(`${baseUrl}/api/products`, {
+      method: 'POST',
+      body: JSON.stringify({
+        category_id: 4,
+        nama_produk: 'Fairy Midi Dress Pink Pastel',
+        warna: 'Merah Muda',
+        ukuran: 'M',
+        stok_pcs: 3,
+        foto_url: dataUri,
+      }),
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.data.foto_url, 'https://storage.example.test/products/uploaded-1.jpg');
+    assert.equal(uploadedPayloads.length, 1);
+    assert.equal(uploadedPayloads[0].mimetype, 'image/jpeg');
+
+    const productId = created.body.data.id;
+
+    // 2. Ubah foto produk dengan foto baru (data URI PNG > 2048 karakter)
+    const newPngDataUri = `data:image/png;base64,${Buffer.alloc(3000, 0xcd).toString('base64')}`;
+    const updated = await requestJson(`${baseUrl}/api/products/${productId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ foto_url: newPngDataUri }),
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.data.foto_url, 'https://storage.example.test/products/uploaded-2.jpg');
+    assert.equal(uploadedPayloads.length, 2);
+    assert.equal(uploadedPayloads[1].mimetype, 'image/png');
+
+    // 3. Fallback aman bila storage mengembalikan null: data URI tetap tersimpan tanpa error 2048 karakter
+    repo.uploadProductImage = async () => null;
+    const fallbackUpdate = await requestJson(`${baseUrl}/api/products/${productId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ foto_url: dataUri }),
+    });
+    assert.equal(fallbackUpdate.status, 200);
+    assert.equal(fallbackUpdate.body.data.foto_url, dataUri);
+
+    // 4. Hapus foto produk (foto_url: null)
+    const removedPhoto = await requestJson(`${baseUrl}/api/products/${productId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ foto_url: null }),
+    });
+    assert.equal(removedPhoto.status, 200);
+    assert.equal(removedPhoto.body.data.foto_url, null);
+
+    // 5. Data URI non-gambar (XSS/HTML) tetap ditolak 400
+    const badDataUri = await requestJson(`${baseUrl}/api/products/${productId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ foto_url: 'data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==' }),
+    });
+    assert.equal(badDataUri.status, 400);
+    assert.equal(badDataUri.body.success, false);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

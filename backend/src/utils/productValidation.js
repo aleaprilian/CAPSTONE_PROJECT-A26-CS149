@@ -63,6 +63,57 @@ const nonNegativeStockSchema = Joi.alternatives().try(
     .custom((val) => Number.parseInt(val, 10)),
 );
 
+const MAX_FOTO_URL_LENGTH = 2048;
+const MAX_FOTO_DATA_URI_LENGTH = 1_500_000;
+const IMAGE_DATA_URI_REGEX = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/i;
+
+/**
+ * Mengurai string data URI gambar (JPEG/PNG/WebP) menjadi Buffer untuk diunggah ke Storage.
+ * Mengembalikan null bila nilai bukan data URI gambar.
+ */
+export function parseImageDataUri(fotoUrl) {
+  if (typeof fotoUrl !== 'string') return null;
+  const trimmed = fotoUrl.trim();
+  const match = trimmed.match(IMAGE_DATA_URI_REGEX);
+  if (!match) return null;
+  const subtype = match[1].toLowerCase();
+  const base64 = match[2].replace(/\s+/g, '');
+  const buffer = Buffer.from(base64, 'base64');
+  if (buffer.length === 0) return null;
+  const mimetype = subtype === 'jpg' ? 'image/jpeg' : `image/${subtype}`;
+  const ext = subtype === 'jpeg' ? 'jpg' : subtype;
+  return { buffer, mimetype, ext };
+}
+
+function buildFotoUrlSchema() {
+  return Joi.string()
+    .strict()
+    .trim()
+    .allow('', null)
+    .custom((val, helpers) => {
+      if (val === '' || val === null) return null;
+      if (/^data:/i.test(val)) {
+        if (!IMAGE_DATA_URI_REGEX.test(val)) {
+          return helpers.error('foto.invalidDataUri');
+        }
+        if (val.length > MAX_FOTO_DATA_URI_LENGTH) {
+          return helpers.error('foto.dataUriTooLarge');
+        }
+        return val;
+      }
+      if (val.length > MAX_FOTO_URL_LENGTH) {
+        return helpers.error('string.max', { limit: MAX_FOTO_URL_LENGTH });
+      }
+      return val;
+    })
+    .messages({
+      'string.base': 'foto_url harus berupa teks.',
+      'string.max': `foto_url maksimal ${MAX_FOTO_URL_LENGTH} karakter.`,
+      'foto.invalidDataUri': 'Format foto produk tidak valid. Gunakan gambar JPG, PNG, atau WebP.',
+      'foto.dataUriTooLarge': 'Ukuran foto produk terlalu besar. Perkecil ukuran foto lalu coba lagi.',
+    });
+}
+
 function buildOptionalStringSchema(fieldLabel, maxLength) {
   return Joi.string()
     .strict()
@@ -118,7 +169,7 @@ export const createProductSchema = Joi.object({
     'alternatives.types':
       'Jumlah stok (stok_pcs) harus berupa bilangan bulat minimal 0 (tidak boleh huruf, desimal, atau negatif).',
   }),
-  foto_url: buildOptionalStringSchema('foto_url', 2048).default(null),
+  foto_url: buildFotoUrlSchema().default(null),
   ai_detected_category: buildOptionalStringSchema('ai_detected_category', 80).default(null),
   ai_detected_color: buildOptionalStringSchema('ai_detected_color', 60).default(null),
 });
@@ -147,7 +198,7 @@ export const updateProductSchema = Joi.object({
     'alternatives.types':
       'Jumlah stok (stok_pcs) harus berupa bilangan bulat minimal 0 (tidak boleh huruf, desimal, atau negatif).',
   }),
-  foto_url: buildOptionalStringSchema('foto_url', 2048),
+  foto_url: buildFotoUrlSchema(),
   ai_detected_category: buildOptionalStringSchema('ai_detected_category', 80),
   ai_detected_color: buildOptionalStringSchema('ai_detected_color', 60),
 })

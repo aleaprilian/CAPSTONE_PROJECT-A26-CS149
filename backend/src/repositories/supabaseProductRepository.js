@@ -1029,14 +1029,32 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
       try {
         const ext = (filename?.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
         const objectPath = `products/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext || 'jpg'}`;
-        const { error } = await supabase.storage.from(storageBucket).upload(objectPath, buffer, {
+        let { error } = await supabase.storage.from(storageBucket).upload(objectPath, buffer, {
           contentType: mimetype || 'image/jpeg',
           upsert: false,
         });
-        if (error) return null;
+
+        // Jika bucket belum dibuat di Supabase Storage, coba buat bucket publik lalu unggah ulang 1x
+        if (error && /not\s+found|does\s+not\s+exist/i.test(String(error.message || ''))) {
+          const { error: bucketErr } = await supabase.storage.createBucket(storageBucket, {
+            public: true,
+          });
+          if (!bucketErr || /already\s+exists/i.test(String(bucketErr.message || ''))) {
+            ({ error } = await supabase.storage.from(storageBucket).upload(objectPath, buffer, {
+              contentType: mimetype || 'image/jpeg',
+              upsert: false,
+            }));
+          }
+        }
+
+        if (error) {
+          console.warn('[RoyalStore Storage] Gagal unggah foto ke Supabase Storage, memakai fallback data URI:', error.message);
+          return null;
+        }
         const { data } = supabase.storage.from(storageBucket).getPublicUrl(objectPath);
         return data?.publicUrl || null;
-      } catch {
+      } catch (err) {
+        console.warn('[RoyalStore Storage] Exception unggah foto, memakai fallback data URI:', err?.message || err);
         return null;
       }
     },
