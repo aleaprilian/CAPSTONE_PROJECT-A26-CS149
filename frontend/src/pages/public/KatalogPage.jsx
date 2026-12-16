@@ -42,17 +42,36 @@ export default function KatalogPage() {
   // Hanya produk yang stoknya masih ada yang tampil ke pelanggan (produk Habis disembunyikan).
   const tersedia = useMemo(() => produk.filter((p) => p.stok_pcs > 0), [produk]);
 
-  // Koleksi terlaris disusun per kategori: jumlah varian dan total unit dari produk yang masih tersedia.
-  const terlaris = useMemo(
-    () =>
-      TERLARIS_KATEGORI.map((nama) => {
-        const item = tersedia.filter((p) => p.nama_kategori === nama);
-        return { kategori: nama, varian: item.length, totalPcs: item.reduce((jml, p) => jml + p.stok_pcs, 0) };
-      })
-        .filter((k) => k.varian > 0)
-        .map((k, i) => ({ ...k, peringkat: i + 1 })),
-    [tersedia],
-  );
+  // Koleksi terlaris disusun per kategori: jumlah varian, total unit, dan hingga 4 foto unik terbaru.
+  const terlaris = useMemo(() => {
+    const waktuProduk = (p) => {
+      const ts = p?.created_at ? Date.parse(p.created_at) : NaN;
+      return Number.isNaN(ts) ? 0 : ts;
+    };
+    return TERLARIS_KATEGORI.map((nama) => {
+      const item = tersedia.filter((p) => p.nama_kategori === nama);
+      const terbaru = [...item].sort(
+        (a, b) => waktuProduk(b) - waktuProduk(a) || Number(b.id) - Number(a.id),
+      );
+      const fotos = [];
+      const terlihat = new Set();
+      for (const p of terbaru) {
+        const url = typeof p.foto_url === 'string' ? p.foto_url.trim() : '';
+        if (!url || terlihat.has(url)) continue;
+        terlihat.add(url);
+        fotos.push({ url, nama: p.nama_produk });
+        if (fotos.length >= 8) break;
+      }
+      return {
+        kategori: nama,
+        varian: item.length,
+        totalPcs: item.reduce((jml, p) => jml + p.stok_pcs, 0),
+        fotos,
+      };
+    })
+      .filter((k) => k.varian > 0)
+      .map((k, i) => ({ ...k, peringkat: i + 1 }));
+  }, [tersedia]);
 
   const hasil = useMemo(() => {
     const kata = filter.cari.trim().toLowerCase();
