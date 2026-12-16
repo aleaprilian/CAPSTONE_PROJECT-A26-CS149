@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { Camera, ChevronDown, ScanLine, TriangleAlert } from 'lucide-react';
+import { Camera, ChevronDown, ScanLine, Trash2, TriangleAlert } from 'lucide-react';
 import SizeSelector from './SizeSelector.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import Spinner from '../ui/Spinner.jsx';
@@ -74,8 +74,7 @@ function Galat({ id, children }) {
 
 /**
  * Form produk untuk Tambah dan Ubah.
- * - mode "tambah": ada panel foto + tombol Pindai Foto Produk (auto-fill kategori & warna).
- * - mode "ubah": hanya detail produk.
+ * - Kedua mode menampilkan panel Foto Produk (unggah, ganti, hapus, dan Pindai Foto Produk AI).
  * Alur simpan: Simpan -> popup konfirmasi -> popup loading -> popup berhasil.
  * onSimpan(nilai) harus mengembalikan Promise; galat dari server ditampilkan di form.
  * onLihatProduk dipanggil dari tombol "Lihat Produk" di popup berhasil.
@@ -97,17 +96,18 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
   const [hasilSimpan, setHasilSimpan] = useState(null);
   const [tanyaKeluar, setTanyaKeluar] = useState(false);
 
-  // Panel foto & pemindaian (hanya mode tambah)
+  // Panel foto & pemindaian (tersedia di mode tambah & ubah)
   const [galatFoto, setGalatFoto] = useState('');
   const [memindai, setMemindai] = useState(false);
   const [hasilPindai, setHasilPindai] = useState(null);
   const [aiField, setAiField] = useState({ kategori: false, warna: false });
   const [sudahReview, setSudahReview] = useState(false); // admin sudah memastikan kategori setelah pindai ragu
   const [seret, setSeret] = useState(false);
+  const [adaFileBaru, setAdaFileBaru] = useState(false);
   const fileRef = useRef(null);
   const inputFileRef = useRef(null);
 
-  const adaPerubahanForm = adaPerubahan(asli, nilai) || (tambah && Boolean(nilai.foto_url));
+  const adaPerubahanForm = adaPerubahan(asli, nilai);
   useUnsavedGuard(adaPerubahanForm && tahap !== 'berhasil');
 
   const ubah = (kunci, isi) => {
@@ -134,15 +134,29 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
       return;
     }
     setGalatFoto('');
+    setGalatForm('');
     try {
       const url = await perkecilFoto(file);
       fileRef.current = file;
+      setAdaFileBaru(true);
       setNilai((n) => ({ ...n, foto_url: url, ai_detected_category: null, ai_detected_color: null }));
       setHasilPindai(null);
+      setAiField({ kategori: false, warna: false });
       setSudahReview(false);
     } catch (e) {
       setGalatFoto(e.message);
     }
+  };
+
+  const hapusFoto = () => {
+    fileRef.current = null;
+    setAdaFileBaru(false);
+    setGalatFoto('');
+    setGalatForm('');
+    setHasilPindai(null);
+    setAiField({ kategori: false, warna: false });
+    setSudahReview(false);
+    setNilai((n) => ({ ...n, foto_url: null, ai_detected_category: null, ai_detected_color: null }));
   };
 
   const pindai = async () => {
@@ -205,7 +219,16 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
         nama: tersimpan?.nama_produk ?? nilai.nama_produk.trim(),
         stok: Number(nilai.stok_pcs),
       });
-      if (!tambah) setAsli({ ...nilai }); // perubahan sudah tersimpan: jadi acuan baru
+      if (!tambah) {
+        const nilaiTersimpan = {
+          ...nilai,
+          foto_url: tersimpan?.foto_url ?? nilai.foto_url ?? null,
+        };
+        setNilai(nilaiTersimpan);
+        setAsli(nilaiTersimpan);
+        fileRef.current = null;
+        setAdaFileBaru(false);
+      }
       setTahap('berhasil');
     } catch (err) {
       setTahap('tutup');
@@ -229,6 +252,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
       setAiField({ kategori: false, warna: false });
       setSudahReview(false);
       fileRef.current = null;
+      setAdaFileBaru(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -242,9 +266,9 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
   const idInput = (k) => `${idForm}-${k}`;
   const stokValid = nilai.stok_pcs !== '' && !validasiStok(nilai.stok_pcs);
 
-  // Top 3 dan Perlu Review hanya muncul pada halaman Tambah Produk setelah foto dipindai.
-  const top3 = tambah && hasilPindai?.top_kategori?.length ? hasilPindai.top_kategori : [];
-  const perluReview = tambah && Boolean(hasilPindai?.perlu_review) && !sudahReview;
+  // Top 3 dan Perlu Review muncul setelah foto baru dipindai oleh AI (mode tambah maupun ubah).
+  const top3 = hasilPindai?.top_kategori?.length ? hasilPindai.top_kategori : [];
+  const perluReview = Boolean(hasilPindai?.perlu_review) && !sudahReview;
 
   const popup = (
     <>
@@ -394,7 +418,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
         </div>
       </div>
 
-      <div className={tambah ? '' : 'grid gap-5 sm:grid-cols-2'}>
+      <div>
         <div>
           <span id={idInput('label-ukuran')} tabIndex={-1} className="text-sm font-semibold text-slate-800 outline-none">
             {t('Ukuran', 'Size')}
@@ -411,11 +435,11 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
           <Galat id={idInput('galat-ukuran')}>{galat.ukuran}</Galat>
         </div>
 
-        <div className={tambah ? 'mt-5' : ''}>
+        <div className="mt-5">
           <label htmlFor={idInput('stok_pcs')} className="text-sm font-semibold text-slate-800">
             {tambah ? t('Jumlah Stok Awal (pcs)', 'Initial Stock Quantity (pcs)') : t('Jumlah Stok (pcs)', 'Stock Quantity (pcs)')}
           </label>
-          <div className={`relative mt-2 ${tambah ? 'max-w-[220px]' : ''}`}>
+          <div className="relative mt-2 max-w-[220px]">
             <input
               id={idInput('stok_pcs')}
               type="number"
@@ -486,25 +510,6 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
     </div>
   );
 
-  if (!tambah) {
-    return (
-      <>
-        <form onSubmit={kirim} noValidate className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold text-slate-900">{t('Ubah Data Produk', 'Edit Product Details')}</h2>
-            <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-              {t('Mengubah:', 'Editing:')} {nilaiAwal.nama_produk}
-            </span>
-          </div>
-          {banner}
-          {bidangDetail}
-          {aksi}
-        </form>
-        {popup}
-      </>
-    );
-  }
-
   const bannerReview = perluReview && (
     <div
       role="alert"
@@ -547,13 +552,22 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
             {nilai.foto_url ? (
               <>
                 <img src={nilai.foto_url} alt={t('Pratinjau foto produk', 'Product photo preview')} className="absolute inset-0 h-full w-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => inputFileRef.current?.click()}
-                  className="absolute bottom-3 right-3 rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow hover:bg-white"
-                >
-                  {t('Ganti foto', 'Change photo')}
-                </button>
+                <div className="absolute bottom-3 right-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={hapusFoto}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-red-600 shadow hover:bg-red-50"
+                  >
+                    <Trash2 size={13} /> {t('Hapus foto', 'Remove photo')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => inputFileRef.current?.click()}
+                    className="rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow hover:bg-white"
+                  >
+                    {t('Ganti foto', 'Change photo')}
+                  </button>
+                </div>
               </>
             ) : (
               <button
@@ -592,7 +606,7 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
           <button
             type="button"
             onClick={pindai}
-            disabled={memindai || !nilai.foto_url}
+            disabled={memindai || !adaFileBaru}
             className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {memindai ? (
@@ -605,6 +619,15 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
               </>
             )}
           </button>
+
+          {!tambah && nilai.foto_url && !adaFileBaru && (
+            <p className="mt-2.5 text-xs text-slate-500">
+              {t(
+                'Klik "Ganti foto" untuk mengganti gambar produk atau memindai ulang kategori & warna dengan AI.',
+                'Click "Change photo" to replace the product image or re-scan category & color with AI.',
+              )}
+            </p>
+          )}
 
           {hasilPindai && (
             <p
@@ -652,7 +675,16 @@ export default function ProductForm({ mode, nilaiAwal, onSimpan, onBatal, onLiha
         </section>
 
         <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-          <h2 className="text-lg font-bold text-slate-900">{t('Detail Produk', 'Product Details')}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-bold text-slate-900">
+              {tambah ? t('Detail Produk', 'Product Details') : t('Ubah Data Produk', 'Edit Product Details')}
+            </h2>
+            {!tambah && asli.nama_produk && (
+              <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
+                {t('Mengubah:', 'Editing:')} {asli.nama_produk}
+              </span>
+            )}
+          </div>
           {banner}
           {bannerReview}
           {bidangDetail}

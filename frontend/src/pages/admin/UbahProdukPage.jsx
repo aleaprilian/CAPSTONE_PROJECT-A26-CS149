@@ -12,7 +12,7 @@ export default function UbahProdukPage() {
   const item = produk.find((p) => String(p.id) === id);
 
   // Pesan berhasil ditampilkan oleh popup di dalam ProductForm.
-  const simpan = (nilai) => ubah(item.id, { ...nilai, foto_url: item.foto_url ?? null });
+  const simpan = (nilai) => ubah(item.id, nilai);
 
   return (
     <div className="mx-auto max-w-[1100px] lg:max-w-none">
@@ -23,7 +23,9 @@ export default function UbahProdukPage() {
         / <span className="font-semibold text-slate-900">{t('Ubah Produk', 'Edit Product')}</span>
       </nav>
       <h1 className="mt-2 text-3xl font-extrabold tracking-tight">{t('Ubah Produk', 'Edit Product')}</h1>
-      <p className="mb-6 mt-1 text-sm text-slate-500">{t('Perbarui data produk.', 'Update product details.')}</p>
+      <p className="mb-6 mt-1 text-sm text-slate-500">
+        {t('Perbarui data dan foto produk.', 'Update product details and photo.')}
+      </p>
 
       {memuat && (
         <p className="flex items-center gap-2 py-16 text-sm text-slate-500" role="status">
@@ -64,6 +66,8 @@ export default function UbahProdukPage() {
             ukuran: item.ukuran,
             stok_pcs: String(item.stok_pcs),
             foto_url: item.foto_url ?? null,
+            ai_detected_category: item.ai_detected_category ?? null,
+            ai_detected_color: item.ai_detected_color ?? null,
           }}
           onSimpan={simpan}
           onBatal={() => navigate('/admin/produk')}

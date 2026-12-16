@@ -30,12 +30,36 @@ export function hitungPerubahan(asli, baru) {
     ['ukuran', teks('Ukuran', 'Size')],
     ['stok', teks('Jumlah Stok', 'Stock Quantity')],
   ];
-  return kolom.map(([kunci, label]) => ({
+  const daftar = kolom.map(([kunci, label]) => ({
     label,
     lama: a[kunci],
     baru: b[kunci],
     berubah: a[kunci] !== b[kunci],
   }));
+
+  const fotoLama = asli?.foto_url ?? null;
+  const fotoBaru = baru?.foto_url ?? null;
+  const fotoBerubah = fotoLama !== fotoBaru;
+  const statusFotoSama = fotoBaru ? teks('Ada foto', 'Photo attached') : teks('Tanpa foto', 'No photo');
+
+  daftar.push({
+    label: teks('Foto Produk', 'Product Photo'),
+    lama: fotoBerubah
+      ? fotoLama
+        ? teks('Foto sebelumnya', 'Previous photo')
+        : teks('Belum ada foto', 'No photo')
+      : statusFotoSama,
+    baru: fotoBerubah
+      ? !fotoBaru
+        ? teks('Dihapus', 'Removed')
+        : fotoLama
+          ? teks('Foto baru dipilih', 'New photo selected')
+          : teks('Foto ditambahkan', 'Photo added')
+      : statusFotoSama,
+    berubah: fotoBerubah,
+  });
+
+  return daftar;
 }
 
 export function adaPerubahan(asli, baru) {
