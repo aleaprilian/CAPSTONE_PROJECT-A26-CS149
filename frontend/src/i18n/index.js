@@ -17,16 +17,19 @@ export * from './store.js';
 
 /**
  * Hook reaktif untuk mengakses bahasa aktif dan helper terjemahan ID <-> EN.
- * Setiap komponen yang memakai useBahasa() otomatis merender ulang saat bahasa di Pengaturan berubah.
+ * - Di area admin (/admin/*), mengikuti bahasa pengaturan admin.
+ * - Di area pelanggan & autentikasi, mengikuti bahasa lokal browser (default ID).
  */
 export function useBahasa() {
-  const { pengaturan } = usePengaturan();
-  const bahasa = pengaturan?.bahasa === 'en' ? 'en' : 'id';
+  const { bahasaAktif, bahasaPublik, ubahBahasaPublik } = usePengaturan();
+  const bahasa = bahasaAktif === 'en' ? 'en' : 'id';
 
   return useMemo(() => {
     const isEn = bahasa === 'en';
     return {
       bahasa,
+      bahasaPublik,
+      ubahBahasaPublik,
       isEn,
       locale: getLocale(bahasa),
       t: (idText, enText) => teks(idText, enText, bahasa),
@@ -39,5 +42,5 @@ export function useBahasa() {
       labelJenisMutasi: (v) => labelJenisMutasi(v, bahasa),
       labelWarna: (v) => labelWarna(v, bahasa),
     };
-  }, [bahasa]);
+  }, [bahasa, bahasaPublik, ubahBahasaPublik]);
 }

@@ -15,11 +15,11 @@ const kelasTautan = ({ isActive }) =>
 
 export default function PublicNavbar() {
   const { sudahMasuk } = useAuth();
-  const { t } = useBahasa();
+  const { t, bahasaPublik, ubahBahasaPublik } = useBahasa();
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-6 px-4 md:px-10">
+      <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-3 px-4 md:gap-6 md:px-10">
         <Logo subjudul />
 
         <nav className="hidden items-center gap-8 text-sm font-medium lg:flex" aria-label={t('Menu utama', 'Main navigation')}>
@@ -30,13 +30,42 @@ export default function PublicNavbar() {
           ))}
         </nav>
 
-        <Link
-          to={sudahMasuk ? '/admin/produk' : '/masuk'}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-5 text-sm font-semibold text-white hover:bg-blue-700"
-        >
-          {sudahMasuk ? <LayoutGrid size={16} /> : <LogIn size={16} />}
-          {sudahMasuk ? t('Buka Dashboard', 'Open Dashboard') : t('Masuk', 'Sign In')}
-        </Link>
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div
+            role="group"
+            aria-label={t('Pilih bahasa tampilan', 'Choose display language')}
+            className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-semibold"
+          >
+            <button
+              type="button"
+              onClick={() => ubahBahasaPublik('id')}
+              aria-pressed={bahasaPublik === 'id'}
+              className={`h-8 rounded-lg px-2.5 transition-colors ${
+                bahasaPublik === 'id' ? 'bg-white text-[#2563EB] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              ID
+            </button>
+            <button
+              type="button"
+              onClick={() => ubahBahasaPublik('en')}
+              aria-pressed={bahasaPublik === 'en'}
+              className={`h-8 rounded-lg px-2.5 transition-colors ${
+                bahasaPublik === 'en' ? 'bg-white text-[#2563EB] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
+          <Link
+            to={sudahMasuk ? '/admin/produk' : '/masuk'}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-3.5 text-sm font-semibold text-white hover:bg-blue-700 sm:px-5"
+          >
+            {sudahMasuk ? <LayoutGrid size={16} /> : <LogIn size={16} />}
+            <span>{sudahMasuk ? t('Buka Dashboard', 'Open Dashboard') : t('Masuk', 'Sign In')}</span>
+          </Link>
+        </div>
       </div>
 
       {/* Menu untuk layar kecil */}

@@ -1,34 +1,65 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import * as pengaturanService from '../services/pengaturanService.js';
 import { setBahasa } from '../i18n/store.js';
 import { setBatasMenipis } from '../utils/stock.js';
 
 const PengaturanContext = createContext(null);
+const KUNCI_BAHASA_PUBLIK = 'royalstore_bahasa_publik_v1';
+
+function bacaBahasaPublik() {
+  try {
+    return localStorage.getItem(KUNCI_BAHASA_PUBLIK) === 'en' ? 'en' : 'id';
+  } catch {
+    return 'id';
+  }
+}
 
 // Penyimpanan bersama untuk profil admin, informasi toko (kanal aktif), dan pengaturan aplikasi.
-// Halaman Transaksi cukup memakai useKanalAktif() atau <KanalPenjualanSelect /> agar pilihan
-// Kanal Penjualan otomatis mengikuti daftar kanal aktif di halaman Profil.
+// - Area admin (/admin/*) memakai bahasa dari pengaturan admin di database (`pengaturan.bahasa`).
+// - Area pelanggan/publik & autentikasi memakai bahasa lokal per browser (`bahasaPublik`, default 'id')
+//   agar perubahan bahasa oleh admin tidak mengubah tampilan pelanggan.
 export function PengaturanProvider({ children }) {
+  const { pathname } = useLocation();
+  const areaAdmin = pathname.startsWith('/admin');
+
+  const [bahasaPublik, setBahasaPublikState] = useState(bacaBahasaPublik);
   const [data, setData] = useState(() => {
     const awal = pengaturanService.muatPengaturan();
     setBatasMenipis(awal.pengaturan.batasMenipis); // dipasang sebelum komponen pertama dirender
-    setBahasa(awal.pengaturan.bahasa);
+    const awalAdmin = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+    setBahasa(awalAdmin ? awal.pengaturan.bahasa : bacaBahasaPublik());
     return awal;
   });
   // Pratinjau sementara tema di halaman Pengaturan sebelum tombol Simpan ditekan.
   const [temaPratinjau, setTemaPratinjau] = useState(null);
+
+  const bahasaAktif = areaAdmin ? (data.pengaturan.bahasa === 'en' ? 'en' : 'id') : bahasaPublik;
+
+  useLayoutEffect(() => {
+    setBahasa(bahasaAktif);
+  }, [bahasaAktif]);
 
   useEffect(() => {
     let aktif = true;
     pengaturanService.ambilPengaturanServer().then((serverData) => {
       if (!aktif || !serverData) return;
       setBatasMenipis(serverData.pengaturan.batasMenipis);
-      setBahasa(serverData.pengaturan.bahasa);
       setData(serverData);
     });
     return () => {
       aktif = false;
     };
+  }, []);
+
+  const ubahBahasaPublik = useCallback((bahasa) => {
+    const bersih = bahasa === 'en' ? 'en' : 'id';
+    setBahasaPublikState(bersih);
+    try {
+      localStorage.setItem(KUNCI_BAHASA_PUBLIK, bersih);
+    } catch {
+      /* abaikan bila penyimpanan tidak tersedia */
+    }
   }, []);
 
   const simpanProfil = useCallback(async (profil) => {
@@ -57,7 +88,6 @@ export function PengaturanProvider({ children }) {
   const simpanPengaturan = useCallback(async (pengaturan) => {
     const hasil = await pengaturanService.simpanPengaturan(pengaturan);
     setBatasMenipis(hasil.batasMenipis);
-    setBahasa(hasil.bahasa);
     setTemaPratinjau(null);
     setData((d) => ({ ...d, pengaturan: { ...d.pengaturan, ...hasil } }));
   }, []);
@@ -67,6 +97,9 @@ export function PengaturanProvider({ children }) {
       profil: data.profil,
       toko: data.toko,
       pengaturan: data.pengaturan,
+      bahasaAktif,
+      bahasaPublik,
+      ubahBahasaPublik,
       temaAktif: temaPratinjau ?? data.pengaturan.tema,
       setTemaPratinjau,
       kanalAktif: data.toko.kanalAktif,
@@ -75,7 +108,17 @@ export function PengaturanProvider({ children }) {
       hapusKanal,
       simpanPengaturan,
     }),
-    [data, temaPratinjau, simpanProfil, tambahKanal, hapusKanal, simpanPengaturan],
+    [
+      data,
+      bahasaAktif,
+      bahasaPublik,
+      ubahBahasaPublik,
+      temaPratinjau,
+      simpanProfil,
+      tambahKanal,
+      hapusKanal,
+      simpanPengaturan,
+    ],
   );
 
   return <PengaturanContext.Provider value={nilai}>{children}</PengaturanContext.Provider>;
