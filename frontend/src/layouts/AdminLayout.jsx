@@ -15,15 +15,15 @@ export default function AdminLayout() {
   const [dialogKeluar, setDialogKeluar] = useState(false);
   const { keluar, pengguna } = useAuth();
   const toast = useToast(); 
-  const { pengaturan } = usePengaturan();
+  const { temaAktif } = usePengaturan();
   const { t } = useBahasa();
 
 // Tema gelap hanya berlaku di area admin; kelasnya dilepas lagi saat keluar dari admin.
 useLayoutEffect(() => {
   const root = document.documentElement;
-  root.classList.toggle('dark', pengaturan.tema === 'gelap');
+  root.classList.toggle('dark', temaAktif === 'gelap');
   return () => root.classList.remove('dark');
-}, [pengaturan.tema]);
+}, [temaAktif]);
 
   const konfirmasiKeluar = () => {
     // ProtectedRoute otomatis mengarahkan ke katalog publik setelah sesi dihapus.

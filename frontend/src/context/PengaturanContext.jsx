@@ -15,6 +15,8 @@ export function PengaturanProvider({ children }) {
     setBahasa(awal.pengaturan.bahasa);
     return awal;
   });
+  // Pratinjau sementara tema di halaman Pengaturan sebelum tombol Simpan ditekan.
+  const [temaPratinjau, setTemaPratinjau] = useState(null);
 
   useEffect(() => {
     let aktif = true;
@@ -56,6 +58,7 @@ export function PengaturanProvider({ children }) {
     const hasil = await pengaturanService.simpanPengaturan(pengaturan);
     setBatasMenipis(hasil.batasMenipis);
     setBahasa(hasil.bahasa);
+    setTemaPratinjau(null);
     setData((d) => ({ ...d, pengaturan: { ...d.pengaturan, ...hasil } }));
   }, []);
 
@@ -64,13 +67,15 @@ export function PengaturanProvider({ children }) {
       profil: data.profil,
       toko: data.toko,
       pengaturan: data.pengaturan,
+      temaAktif: temaPratinjau ?? data.pengaturan.tema,
+      setTemaPratinjau,
       kanalAktif: data.toko.kanalAktif,
       simpanProfil,
       tambahKanal,
       hapusKanal,
       simpanPengaturan,
     }),
-    [data, simpanProfil, tambahKanal, hapusKanal, simpanPengaturan],
+    [data, temaPratinjau, simpanProfil, tambahKanal, hapusKanal, simpanPengaturan],
   );
 
   return <PengaturanContext.Provider value={nilai}>{children}</PengaturanContext.Provider>;
