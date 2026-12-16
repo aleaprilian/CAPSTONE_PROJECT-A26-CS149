@@ -195,8 +195,8 @@ export default function PengaturanPage() {
               </div>
               <p className="mt-3 text-xs leading-5 text-slate-500">
                 {t(
-                  'Seluruh menu, tombol, dan label mengikuti bahasa yang dipilih.',
-                  'All menus, buttons, and labels follow the selected language.',
+                  'Seluruh menu, tombol, dan label di dashboard admin mengikuti bahasa yang dipilih (tidak mengubah bahasa tampilan pelanggan).',
+                  'All menus, buttons, and labels in the admin dashboard follow the selected language (does not affect customer storefront language).',
                 )}
               </p>
             </fieldset>
