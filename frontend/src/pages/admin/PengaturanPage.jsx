@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import Spinner from '../../components/ui/Spinner.jsx';
 import Toggle from '../../components/ui/Toggle.jsx';
@@ -92,13 +92,21 @@ const kelasKolom =
   'h-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/30 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400';
 
 export default function PengaturanPage() {
-  const { pengaturan, simpanPengaturan } = usePengaturan();
+  const { pengaturan, simpanPengaturan, setTemaPratinjau } = usePengaturan();
   const toast = useToast();
   const { t, labelHari } = useBahasa();
   const [draft, setDraft] = useState(() => keDraft(pengaturan));
   const [galatBatas, setGalatBatas] = useState('');
   const [galatSimpan, setGalatSimpan] = useState('');
   const [memproses, setMemproses] = useState(false);
+
+  // Terapkan tema pilihan langsung sebagai live preview sebelum disimpan;
+  // saat keluar halaman tanpa menyimpan, pratinjau dibersihkan dan kembali ke tema tersimpan.
+  useEffect(() => {
+    setTemaPratinjau(draft.tema !== pengaturan.tema ? draft.tema : null);
+  }, [draft.tema, pengaturan.tema, setTemaPratinjau]);
+
+  useEffect(() => () => setTemaPratinjau(null), [setTemaPratinjau]);
 
   const tersimpan = keDraft(pengaturan);
   const berubah = Object.keys(tersimpan).some((k) => draft[k] !== tersimpan[k]);
@@ -229,6 +237,14 @@ export default function PengaturanPage() {
                   );
                 })}
               </div>
+              {draft.tema !== pengaturan.tema && (
+                <p className="mt-3 text-xs font-medium text-blue-600">
+                  {t(
+                    'Pratinjau langsung aktif. Klik Simpan Pengaturan untuk menerapkan secara permanen.',
+                    'Live preview active. Click Save Settings to apply permanently.',
+                  )}
+                </p>
+              )}
             </fieldset>
           </div>
         </Kartu>
