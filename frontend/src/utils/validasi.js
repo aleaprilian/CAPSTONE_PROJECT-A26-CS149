@@ -100,10 +100,16 @@ export function validasiProfil({ namaLengkap, namaPengguna, email }) {
 
 /** Validasi nama kanal baru terhadap daftar kanal aktif. Mengembalikan pesan galat atau ''. */
 export function validasiNamaKanal(nama, daftar, maks = 8) {
-  const bersih = (nama ?? '').trim();
+  const bersih = (nama ?? '').trim().replace(/\s+/g, ' ');
   if (!bersih) return teks('Nama kanal wajib diisi.', 'Channel name is required.');
   if (bersih.length > 30) return teks('Nama kanal maksimal 30 karakter.', 'Channel name must be at most 30 characters.');
-  if (daftar.some((k) => k.toLowerCase() === bersih.toLowerCase())) return teks(`Kanal "${bersih}" sudah ada.`, `Channel "${bersih}" already exists.`);
+  if (/^(semua|stok\s*baru|penyesuaian)$/i.test(bersih)) {
+    return teks(`Nama "${bersih}" tidak dapat dipakai sebagai kanal penjualan.`, `"${bersih}" cannot be used as a sales channel name.`);
+  }
+  const kandidat = /^(toko\s*)?offline$/i.test(bersih) ? 'Toko Offline' : bersih;
+  if (daftar.some((k) => k.toLowerCase() === kandidat.toLowerCase())) {
+    return teks(`Kanal "${kandidat}" sudah ada.`, `Channel "${kandidat}" already exists.`);
+  }
   if (daftar.length >= maks) return teks(`Kanal aktif maksimal ${maks}. Hapus salah satu sebelum menambah.`, `Maximum of ${maks} active channels. Remove one before adding.`);
   return '';
 }

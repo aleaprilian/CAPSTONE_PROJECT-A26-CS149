@@ -113,8 +113,12 @@ export async function simpanKanal(kanalAktif) {
       tulis(data);
       return kanalAktif;
     }
-    await api.put('/store/channels', { kanal_aktif: kanalAktif });
-    return kanalAktif;
+    const { data } = await api.put('/store/channels', { kanal_aktif: kanalAktif });
+    const tersimpan = Array.isArray(data?.data) && data.data.length > 0 ? data.data : kanalAktif;
+    const lokal = baca();
+    lokal.toko = { ...lokal.toko, kanalAktif: tersimpan };
+    tulis(lokal);
+    return tersimpan;
   } catch (error) {
     throw normalisasiGalat(error, teks('Kanal aktif gagal disimpan.', 'Failed to save active channels.'));
   }

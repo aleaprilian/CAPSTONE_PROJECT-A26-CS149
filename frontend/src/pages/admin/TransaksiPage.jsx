@@ -8,7 +8,8 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog.jsx';
 import { DialogBerhasil, DialogMenyimpan } from '../../components/ui/PopupSimpan.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
 import { KATEGORI_MASTER, UKURAN_OPSI } from '../../constants/produk.js';
-import { KANAL_PENJUALAN } from '../../constants/transaksi.js';
+import { normalisasiKanal } from '../../constants/transaksi.js';
+import { useKanalAktif } from '../../context/PengaturanContext.jsx';
 import { useProducts } from '../../context/ProductContext.jsx';
 import { useBahasa } from '../../i18n/index.js';
 import * as mutationService from '../../services/mutationService.js';
@@ -56,6 +57,7 @@ function normalisasiRiwayat(raw) {
 
 export default function TransaksiPage() {
   const { produk, memuat, galat, muat, ubah, sinkronProduk } = useProducts();
+  const kanalAktif = useKanalAktif();
   const { t, isEn, labelKategori, labelUkuran, labelKanal } = useBahasa();
   const [riwayat, setRiwayat] = useState(() => (PAKAI_MOCK ? bacaPenjualan() : []));
 
@@ -73,13 +75,18 @@ export default function TransaksiPage() {
     ],
     [t, labelUkuran],
   );
-  const opsiKanal = useMemo(
-    () => [
+  const opsiKanal = useMemo(() => {
+    const gabungan = [
+      ...new Set([
+        ...(Array.isArray(kanalAktif) ? kanalAktif : []).map((k) => normalisasiKanal(k)),
+        ...riwayat.map((r) => (r?.kanal ? normalisasiKanal(r.kanal) : null)).filter(Boolean),
+      ]),
+    ];
+    return [
       { value: SEMUA, label: t('Semua', 'All') },
-      ...KANAL_PENJUALAN.map((k) => ({ value: k.nilai, label: labelKanal(k.label) })),
-    ],
-    [t, labelKanal],
-  );
+      ...gabungan.map((k) => ({ value: k, label: labelKanal(k) })),
+    ];
+  }, [kanalAktif, riwayat, t, labelKanal]);
   const opsiUrut = useMemo(
     () => [
       { value: 'terbaru', label: t('Terbaru', 'Newest') },
@@ -96,6 +103,12 @@ export default function TransaksiPage() {
   const [kanal, setKanal] = useState(SEMUA);
   const [urut, setUrut] = useState('terbaru');
   const [halaman, setHalaman] = useState(1);
+
+  useEffect(() => {
+    if (kanal !== SEMUA && !opsiKanal.some((o) => o.value === kanal)) {
+      setKanal(SEMUA);
+    }
+  }, [kanal, opsiKanal]);
 
   const [akanDihapus, setAkanDihapus] = useState(null);
   const [tahapHapus, setTahapHapus] = useState('tutup'); 

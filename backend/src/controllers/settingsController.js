@@ -103,7 +103,29 @@ export function createSettingsController(repo) {
       if (!Array.isArray(list) || list.length === 0) {
         throw new AppError(400, 'Minimal harus ada satu kanal penjualan aktif.', 'VALIDATION_ERROR');
       }
-      const cleaned = [...new Set(list.map((k) => String(k || '').trim()).filter(Boolean))].slice(0, 8);
+      const seen = new Set();
+      const cleaned = [];
+      for (const raw of list) {
+        let nama = String(raw || '').trim().replace(/\s+/g, ' ');
+        if (!nama) continue;
+        if (/^(toko\s*)?offline$/i.test(nama)) nama = 'Toko Offline';
+        if (nama.length > 30) {
+          throw new AppError(400, 'Nama kanal maksimal 30 karakter.', 'VALIDATION_ERROR');
+        }
+        if (/^(semua|stok\s*baru|penyesuaian)$/i.test(nama)) {
+          throw new AppError(
+            400,
+            `Nama kanal "${nama}" tidak dapat dipakai sebagai kanal penjualan.`,
+            'VALIDATION_ERROR',
+          );
+        }
+        const key = nama.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          cleaned.push(nama);
+        }
+        if (cleaned.length >= 8) break;
+      }
       if (cleaned.length === 0) {
         throw new AppError(400, 'Minimal harus ada satu kanal penjualan aktif.', 'VALIDATION_ERROR');
       }

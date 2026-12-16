@@ -75,7 +75,7 @@ CREATE TRIGGER trg_users_updated_at
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 
--- 4. TABEL STORE SETTINGS (Layar 09 Pengaturan)
+-- 4. TABEL STORE SETTINGS (Layar 09 Pengaturan & Kanal Aktif Profil)
 CREATE TABLE IF NOT EXISTS store_settings (
   id                    BIGINT GENERATED ALWAYS AS IDENTITY,
   user_id               BIGINT      NOT NULL,
@@ -86,6 +86,7 @@ CREATE TABLE IF NOT EXISTS store_settings (
   pengingat_mingguan    BOOLEAN     NOT NULL DEFAULT TRUE,
   hari_pengingat        VARCHAR(20) NOT NULL DEFAULT 'Senin',
   jam_pengingat         VARCHAR(10) NOT NULL DEFAULT '08:00',
+  kanal_aktif           TEXT[]      NOT NULL DEFAULT ARRAY['Toko Offline', 'WhatsApp', 'Instagram'],
   updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
   CONSTRAINT pk_store_settings         PRIMARY KEY (id),
@@ -95,7 +96,8 @@ CREATE TABLE IF NOT EXISTS store_settings (
   CONSTRAINT chk_store_settings_tema   CHECK (tema IN ('light', 'dark')),
   CONSTRAINT chk_store_settings_batas  CHECK (batas_stok_menipis BETWEEN 0 AND 1000),
   CONSTRAINT chk_store_settings_hari   CHECK (hari_pengingat IN ('Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu')),
-  CONSTRAINT chk_store_settings_jam    CHECK (jam_pengingat ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')
+  CONSTRAINT chk_store_settings_jam    CHECK (jam_pengingat ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  CONSTRAINT chk_store_settings_kanal  CHECK (cardinality(kanal_aktif) BETWEEN 1 AND 8)
 );
 
 DROP TRIGGER IF EXISTS trg_settings_updated_at ON store_settings;
@@ -156,7 +158,7 @@ CREATE TABLE IF NOT EXISTS stock_mutations (
   user_id          BIGINT,
   jenis            mutation_type NOT NULL,
   jumlah           INT           NOT NULL,
-  kanal            sales_channel NOT NULL,
+  kanal            VARCHAR(50)   NOT NULL,
   catatan          TEXT,
   waktu_transaksi  TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
 
@@ -165,8 +167,10 @@ CREATE TABLE IF NOT EXISTS stock_mutations (
   CONSTRAINT fk_mutations_user            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT chk_mutations_jumlah_pos     CHECK (jumlah > 0),
   CONSTRAINT chk_mutations_kanal_jenis    CHECK (
-    (jenis = 'KELUAR' AND kanal IN ('Toko Offline', 'WhatsApp', 'Instagram', 'Penyesuaian')) OR
-    (jenis = 'MASUK'  AND kanal IN ('Stok baru', 'Penyesuaian'))
+    LENGTH(TRIM(kanal)) > 0 AND (
+      (jenis = 'KELUAR' AND kanal <> 'Stok baru') OR
+      (jenis = 'MASUK'  AND kanal IN ('Stok baru', 'Penyesuaian'))
+    )
   )
 );
 
@@ -336,7 +340,7 @@ CREATE OR REPLACE FUNCTION record_stock_sale(
   p_product_id BIGINT,
   p_user_id    BIGINT,
   p_jumlah     INT,
-  p_kanal      sales_channel,
+  p_kanal      TEXT,
   p_waktu      TIMESTAMPTZ DEFAULT NOW()
 )
 RETURNS TABLE (
@@ -388,7 +392,7 @@ CREATE OR REPLACE FUNCTION record_stock_in(
   p_product_id BIGINT,
   p_user_id    BIGINT,
   p_jumlah     INT,
-  p_kanal      sales_channel DEFAULT 'Stok baru',
+  p_kanal      TEXT DEFAULT 'Stok baru',
   p_catatan    TEXT DEFAULT NULL
 )
 RETURNS TABLE (

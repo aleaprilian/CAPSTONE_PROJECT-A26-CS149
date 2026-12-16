@@ -1,23 +1,34 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Award, BarChart3, Filter, Layers, Package, RefreshCw, RotateCcw, TrendingUp } from 'lucide-react';
 import StatusBadge from '../../components/admin/StatusBadge.jsx';
 import TrenPenjualanChart from '../../components/admin/TrenPenjualanChart.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
 import { KATEGORI_MASTER, UKURAN_OPSI } from '../../constants/produk.js';
+import { useKanalAktif } from '../../context/PengaturanContext.jsx';
 import { useBahasa } from '../../i18n/index.js';
 import * as analyticsService from '../../services/analyticsService.js';
 
-const WARNA_KANAL = ['bg-blue-600', 'bg-emerald-500', 'bg-violet-500', 'bg-amber-500'];
-const KANAL_OPSI = ['Toko Offline', 'WhatsApp', 'Instagram'];
+const WARNA_KANAL = ['bg-blue-600', 'bg-emerald-500', 'bg-violet-500', 'bg-amber-500', 'bg-rose-500', 'bg-teal-500'];
 
 export default function AnalitikPenjualanPage() {
   const { t, isEn, labelKategori, labelKanal, labelUkuran, labelWarna } = useBahasa();
+  const kanalAktif = useKanalAktif();
   const [data, setData] = useState(null);
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState('');
   const [filterKategori, setFilterKategori] = useState('Semua');
   const [filterKanal, setFilterKanal] = useState('Semua');
   const [filterUkuran, setFilterUkuran] = useState('Semua');
+
+  const opsiKanal = useMemo(
+    () => [
+      ...new Set([
+        ...(Array.isArray(kanalAktif) ? kanalAktif : []),
+        ...(data?.distribusi_kanal ?? []).map((d) => d.kanal).filter(Boolean),
+      ]),
+    ],
+    [kanalAktif, data?.distribusi_kanal],
+  );
 
   const adaFilterAktif =
     filterKategori !== 'Semua' || filterKanal !== 'Semua' || filterUkuran !== 'Semua';
@@ -106,7 +117,7 @@ export default function AnalitikPenjualanPage() {
           className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
         >
           <option value="Semua">{t('Kanal: Semua Kanal', 'Channel: All Channels')}</option>
-          {KANAL_OPSI.map((kanal) => (
+          {opsiKanal.map((kanal) => (
             <option key={kanal} value={kanal}>
               {t('Kanal:', 'Channel:')} {labelKanal(kanal)}
             </option>

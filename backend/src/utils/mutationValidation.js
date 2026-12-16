@@ -58,11 +58,18 @@ export const salePayloadSchema = Joi.object({
   }),
   kanal: Joi.string()
     .trim()
-    .valid(...ALLOWED_SALE_CHANNELS)
+    .min(1)
+    .max(40)
+    .custom((val, helpers) => {
+      if (/^stok\s*baru$/i.test(val)) return helpers.error('any.invalid');
+      return val;
+    })
     .default('Toko Offline')
     .messages({
-      'any.only': `Kanal penjualan tidak valid. Pilihan: ${ALLOWED_SALE_CHANNELS.join(', ')}.`,
-      'string.base': `Kanal penjualan tidak valid. Pilihan: ${ALLOWED_SALE_CHANNELS.join(', ')}.`,
+      'any.invalid': 'Kanal "Stok baru" hanya untuk mutasi stok masuk.',
+      'string.empty': 'Kanal penjualan wajib diisi.',
+      'string.max': 'Nama kanal penjualan maksimal 40 karakter.',
+      'string.base': 'Kanal penjualan harus berupa teks.',
     }),
   catatan: Joi.string()
     .trim()
@@ -270,8 +277,27 @@ export function validateSettingsPayload(body) {
   return value;
 }
 
-export function validateAnalyticsQuery(query = {}) {
-  const { error, value } = analyticsQuerySchema.validate(
+export function validateAnalyticsQuery(query = {}, activeChannels = []) {
+  const allowedChannels = [
+    ...new Set([
+      ...ALLOWED_SALE_CHANNELS,
+      ...(Array.isArray(activeChannels) ? activeChannels : []),
+    ]),
+  ];
+  const dynamicSchema = analyticsQuerySchema.keys({
+    kanal: Joi.string()
+      .trim()
+      .custom((val, helpers) => {
+        if (!val || val.toLowerCase() === 'semua') return val;
+        const matched = allowedChannels.find((c) => c.toLowerCase() === val.toLowerCase());
+        if (!matched) return helpers.error('any.only');
+        return matched;
+      })
+      .allow(null, '')
+      .optional(),
+  });
+
+  const { error, value } = dynamicSchema.validate(
     {
       kategori: query.kategori,
       kanal: query.kanal,

@@ -12,7 +12,8 @@ import {
 } from '../../components/ui/PopupSimpan.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
 import { UKURAN_OPSI } from '../../constants/produk.js';
-import { KANAL_PENJUALAN } from '../../constants/transaksi.js';
+import { KANAL_PENJUALAN, normalisasiKanal } from '../../constants/transaksi.js';
+import { useKanalAktif } from '../../context/PengaturanContext.jsx';
 import { useProducts } from '../../context/ProductContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useBahasa } from '../../i18n/index.js';
@@ -189,20 +190,39 @@ const itemKosong = () => ({ key: kunciBaru(), grup: '', produkId: null, jumlah: 
 
 // Sidik jari isian item: dipakai untuk mengetahui apakah form sudah diubah.
 const sidikItem = (daftar) => daftar.map((i) => `${i.grup}|${i.produkId ?? ''}|${String(i.jumlah).trim()}`).join(';');
-const awalKosong = () => ({
+const awalKosong = (kanalDefault = KANAL_PENJUALAN[0].nilai) => ({
   sidik: sidikItem([itemKosong()]),
-  kanal: KANAL_PENJUALAN[0].nilai,
+  kanal: kanalDefault,
   modeWaktu: 'otomatis',
   waktuManual: '',
 });
 
 function FormCatatPenjualan({ produk, transaksi }) {
   const { ubah, sinkronProduk } = useProducts();
+  const kanalAktif = useKanalAktif();
   const toast = useToast();
   const { t, labelKanal, labelUkuran } = useBahasa();
   const navigate = useNavigate();
   const modeUbah = Boolean(transaksi);
   const mode = modeUbah ? 'ubah' : 'tambah';
+
+  // Pilihan kanal mengikuti daftar kanal aktif di halaman Profil; pada mode ubah,
+  // tetap pertahankan kanal asli transaksi jika kanal tersebut sempat dihapus dari Profil.
+  const opsiKanal = useMemo(() => {
+    const dasar =
+      Array.isArray(kanalAktif) && kanalAktif.length > 0
+        ? kanalAktif.map((k) => normalisasiKanal(k))
+        : KANAL_PENJUALAN.map((k) => k.nilai);
+    const unik = [...new Set(dasar)];
+    if (modeUbah && transaksi?.kanal) {
+      const kanalTrx = normalisasiKanal(transaksi.kanal);
+      if (!unik.some((k) => k.toLowerCase() === kanalTrx.toLowerCase())) {
+        unik.push(kanalTrx);
+      }
+    }
+    return unik;
+  }, [kanalAktif, modeUbah, transaksi?.kanal]);
+  const kanalDefault = opsiKanal[0] ?? KANAL_PENJUALAN[0].nilai;
 
   // Transaksi yang sudah tersimpan (mode ubah). Diperbarui setelah simpan berhasil.
   const [tersimpan, setTersimpan] = useState(transaksi);
@@ -243,7 +263,9 @@ function FormCatatPenjualan({ produk, transaksi }) {
           };
     });
   });
-  const [kanal, setKanal] = useState(transaksi?.kanal ?? KANAL_PENJUALAN[0].nilai);
+  const [kanal, setKanal] = useState(
+    transaksi?.kanal ? normalisasiKanal(transaksi.kanal) : kanalDefault,
+  );
   const [modeWaktu, setModeWaktu] = useState(modeUbah ? 'manual' : 'otomatis');
   const [waktuManual, setWaktuManual] = useState(modeUbah ? keInputWaktu(transaksi.waktu) : '');
   const [dicoba, setDicoba] = useState(false);
@@ -252,6 +274,15 @@ function FormCatatPenjualan({ produk, transaksi }) {
 
   // Acuan untuk mendeteksi perubahan yang belum disimpan.
   const [awal, setAwal] = useState(() => ({ sidik: sidikItem(items), kanal, modeWaktu, waktuManual }));
+
+  // Jika daftar kanal aktif dari Profil diperbarui dan kanal terpilih dihapus (mode catat baru),
+  // otomatis pindah ke kanal aktif pertama agar tidak mengirim kanal yang sudah dihapus.
+  useEffect(() => {
+    if (!modeUbah && opsiKanal.length > 0 && !opsiKanal.includes(kanal)) {
+      setKanal(opsiKanal[0]);
+      setAwal((a) => (a.kanal === kanal ? { ...a, kanal: opsiKanal[0] } : a));
+    }
+  }, [modeUbah, opsiKanal, kanal]);
 
   // Alur popup: Simpan -> popup konfirmasi -> popup loading -> popup berhasil.
   const [tahap, setTahap] = useState('tutup'); // tutup | konfirmasi | memuat | berhasil
@@ -520,12 +551,12 @@ function FormCatatPenjualan({ produk, transaksi }) {
     setTahap('tutup');
     if (!modeUbah) {
       setItems([itemKosong()]);
-      setKanal(KANAL_PENJUALAN[0].nilai);
+      setKanal(kanalDefault);
       setModeWaktu('otomatis');
       setWaktuManual('');
       setDicoba(false);
       setGalatSimpan('');
-      setAwal(awalKosong());
+      setAwal(awalKosong(kanalDefault));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -655,19 +686,19 @@ function FormCatatPenjualan({ produk, transaksi }) {
             <fieldset>
               <legend className="text-sm font-medium text-slate-700">{t('Kanal Penjualan', 'Sales Channel')}</legend>
               <div className="mt-2 flex flex-wrap gap-2.5">
-                {KANAL_PENJUALAN.map((k) => (
+                {opsiKanal.map((namaKanal) => (
                   <button
-                    key={k.nilai}
+                    key={namaKanal}
                     type="button"
-                    onClick={() => setKanal(k.nilai)}
-                    aria-pressed={kanal === k.nilai}
+                    onClick={() => setKanal(namaKanal)}
+                    aria-pressed={kanal === namaKanal}
                     className={`h-11 rounded-xl border px-5 text-sm font-medium transition-colors ${
-                      kanal === k.nilai
+                      kanal === namaKanal
                         ? 'border-blue-600 bg-blue-600 text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    {labelKanal(k.label)}
+                    {labelKanal(namaKanal)}
                   </button>
                 ))}
               </div>

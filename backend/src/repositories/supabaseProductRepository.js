@@ -53,6 +53,13 @@ function mapSupabaseError(error, fallbackMessage) {
       return new AppError(400, 'Referensi data (kategori/produk) tidak ditemukan.', 'INVALID_REFERENCE');
     case '23514':
     case '22P02':
+      if (msg.includes('sales_channel') || msg.includes('chk_mutations_kanal_jenis')) {
+        return new AppError(
+          500,
+          'Database Supabase masih membatasi kanal penjualan pada enum lama. Jalankan migrasi SQL database/migrations/20261216_dynamic_sales_channels.sql terlebih dahulu.',
+          'SCHEMA_MIGRATION_REQUIRED',
+        );
+      }
       return new AppError(
         400,
         error.message || 'Data tidak memenuhi aturan validasi database.',
@@ -172,8 +179,16 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
     return formatProductRecord(row, categoryName, threshold);
   }
 
+  function resolveActiveChannels(settingsRow) {
+    if (Array.isArray(settingsRow?.kanal_aktif) && settingsRow.kanal_aktif.length > 0) {
+      return [...settingsRow.kanal_aktif];
+    }
+    return [...activeChannels];
+  }
+
   function buildSettingsBundle(userRow, settingsRow) {
     const userEmail = resolveUserEmail(userRow);
+    const channels = resolveActiveChannels(settingsRow);
     return {
       profil: {
         id: userRow.id,
@@ -190,8 +205,8 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
       toko: {
         namaToko: userRow.nama_toko,
         nama_toko: userRow.nama_toko,
-        kanalAktif: [...activeChannels],
-        kanal_aktif: [...activeChannels],
+        kanalAktif: channels,
+        kanal_aktif: channels,
       },
       pengaturan: {
         bahasa: settingsRow.bahasa,
@@ -447,8 +462,31 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
     },
 
     async updateChannels(kanalAktif) {
-      activeChannels = [...kanalAktif];
-      return [...activeChannels];
+      const cleaned = [...kanalAktif];
+      activeChannels = cleaned;
+
+      const user = await getPrimaryUser();
+      const current = await getPrimarySettings(user.id);
+      const { data, error } = await supabase
+        .from('store_settings')
+        .update({ kanal_aktif: cleaned })
+        .eq('id', current.id)
+        .select('kanal_aktif')
+        .single();
+
+      if (error) {
+        if (isMissingColumnError(error)) {
+          throw new AppError(
+            500,
+            'Kolom kanal_aktif belum tersedia di database Supabase. Jalankan migrasi SQL database/migrations/20261216_dynamic_sales_channels.sql terlebih dahulu.',
+            'SCHEMA_MIGRATION_REQUIRED',
+          );
+        }
+        throw mapSupabaseError(error, 'Gagal menyimpan daftar kanal penjualan aktif.');
+      }
+      return Array.isArray(data?.kanal_aktif) && data.kanal_aktif.length > 0
+        ? [...data.kanal_aktif]
+        : cleaned;
     },
 
     async updateSettings(updates) {
@@ -1040,8 +1078,8 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
     // --- ANALYTICS ---
     async getAnalyticsSummary(filters = {}) {
       const since30d = new Date(Date.now() - 30 * 86400000).toISOString();
-      const [batas, categories, prodRes, mutRes] = await Promise.all([
-        getLowStockThreshold(),
+      const [settingsRow, categories, prodRes, mutRes] = await Promise.all([
+        getPrimarySettings(),
         this.listCategories(),
         supabase.from('products').select(PRODUCT_SELECT_FIELDS),
         supabase
@@ -1052,6 +1090,12 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
 
       if (prodRes.error) throw mapSupabaseError(prodRes.error, 'Gagal memuat analitik produk.');
       if (mutRes.error) throw mapSupabaseError(mutRes.error, 'Gagal memuat analitik mutasi.');
+
+      const batas =
+        typeof settingsRow?.batas_stok_menipis === 'number'
+          ? settingsRow.batas_stok_menipis
+          : DEFAULT_LOW_STOCK_THRESHOLD;
+      const kanalAktifToko = resolveActiveChannels(settingsRow);
 
       const filterKategori = filters?.kategori ? String(filters.kategori).trim().toLowerCase() : null;
       const filterKanal = filters?.kanal ? String(filters.kanal).trim().toLowerCase() : null;
@@ -1066,11 +1110,11 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
       const allowedProdIds = new Set(prods.map((p) => p.id));
 
       const muts = (mutRes.data || []).filter((m) => allowedProdIds.has(m.product_id));
-      const salesChannels = new Set(['Toko Offline', 'WhatsApp', 'Instagram']);
+      const nonSaleChannels = new Set(['stok baru', 'penyesuaian']);
       const salesOnly = muts.filter(
         (m) =>
           m.jenis === 'KELUAR' &&
-          salesChannels.has(m.kanal) &&
+          !nonSaleChannels.has(String(m.kanal || '').trim().toLowerCase()) &&
           (!filterKanal || String(m.kanal || '').toLowerCase() === filterKanal),
       );
 
@@ -1126,8 +1170,13 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
         .slice(0, 10);
 
       const totalSalesUnits = sold30d || 1;
-      const distribusiKanal = ['Toko Offline', 'WhatsApp', 'Instagram'].map((k) => {
-        const units = salesOnly.filter((m) => m.kanal === k).reduce((acc, m) => acc + m.jumlah, 0);
+      const daftarKanal = [
+        ...new Set([...kanalAktifToko, ...salesOnly.map((m) => m.kanal).filter(Boolean)]),
+      ];
+      const distribusiKanal = daftarKanal.map((k) => {
+        const units = salesOnly
+          .filter((m) => String(m.kanal || '').toLowerCase() === k.toLowerCase())
+          .reduce((acc, m) => acc + m.jumlah, 0);
         return { kanal: k, unit_terjual: units, persentase: Math.round((units / totalSalesUnits) * 100) };
       });
 
