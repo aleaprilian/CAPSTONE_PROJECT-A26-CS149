@@ -814,11 +814,11 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
       const allowedProdIds = new Set(filteredProducts.map((p) => p.id));
 
       const filteredMutations = mutations.filter((m) => allowedProdIds.has(m.product_id));
-      const salesChannels = new Set(['Toko Offline', 'WhatsApp', 'Instagram']);
+      const nonSaleChannels = new Set(['stok baru', 'penyesuaian']);
       const salesOnly = filteredMutations.filter(
         (m) =>
           m.jenis === 'KELUAR' &&
-          salesChannels.has(m.kanal) &&
+          !nonSaleChannels.has(String(m.kanal || '').trim().toLowerCase()) &&
           (!filterKanal || String(m.kanal || '').toLowerCase() === filterKanal),
       );
 
@@ -877,8 +877,13 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
         .slice(0, 10);
 
       const totalSalesUnits = salesOnly.reduce((acc, m) => acc + m.jumlah, 0) || 1;
-      const distribusiKanal = ['Toko Offline', 'WhatsApp', 'Instagram'].map((k) => {
-        const units = salesOnly.filter((m) => m.kanal === k).reduce((acc, m) => acc + m.jumlah, 0);
+      const daftarKanal = [
+        ...new Set([...adminUser.kanal_aktif, ...salesOnly.map((m) => m.kanal).filter(Boolean)]),
+      ];
+      const distribusiKanal = daftarKanal.map((k) => {
+        const units = salesOnly
+          .filter((m) => String(m.kanal || '').toLowerCase() === k.toLowerCase())
+          .reduce((acc, m) => acc + m.jumlah, 0);
         return {
           kanal: k,
           unit_terjual: units,

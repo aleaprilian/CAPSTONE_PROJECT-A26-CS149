@@ -37,8 +37,8 @@ export function PengaturanProvider({ children }) {
   const tambahKanal = useCallback(
     async (nama) => {
       const daftar = [...data.toko.kanalAktif, nama.trim()];
-      await pengaturanService.simpanKanal(daftar);
-      setData((d) => ({ ...d, toko: { ...d.toko, kanalAktif: daftar } }));
+      const tersimpan = await pengaturanService.simpanKanal(daftar);
+      setData((d) => ({ ...d, toko: { ...d.toko, kanalAktif: tersimpan } }));
     },
     [data.toko.kanalAktif],
   );
@@ -46,8 +46,8 @@ export function PengaturanProvider({ children }) {
   const hapusKanal = useCallback(
     async (nama) => {
       const daftar = data.toko.kanalAktif.filter((k) => k !== nama);
-      await pengaturanService.simpanKanal(daftar);
-      setData((d) => ({ ...d, toko: { ...d.toko, kanalAktif: daftar } }));
+      const tersimpan = await pengaturanService.simpanKanal(daftar);
+      setData((d) => ({ ...d, toko: { ...d.toko, kanalAktif: tersimpan } }));
     },
     [data.toko.kanalAktif],
   );

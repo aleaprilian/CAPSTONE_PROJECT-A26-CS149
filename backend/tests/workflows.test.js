@@ -534,3 +534,44 @@ test('Transaksi Penjualan: GET /:id, PUT /:id (ubah jumlah/produk/kanal/waktu + 
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('Kanal Penjualan Dinamis: tambah kanal di Profil -> bisa dipakai Catat/Ubah Penjualan, Filter Transaksi, & Analitik', async () => {
+  const { server, baseUrl } = await startServer();
+  try {
+    // 1. Tambah kanal baru "TikTok Shop" melalui endpoint Profil /store/channels
+    const updCh = await reqJson(`${baseUrl}/api/v1/store/channels`, {
+      method: 'PUT',
+      body: JSON.stringify({ kanal_aktif: ['Toko Offline', 'WhatsApp', 'Instagram', 'TikTok Shop'] }),
+    });
+    assert.equal(updCh.status, 200);
+    assert.ok(updCh.body.data.includes('TikTok Shop'));
+
+    // Pastikan GET /settings mengembalikan kanal baru tersebut
+    const settings = await reqJson(`${baseUrl}/api/v1/settings`);
+    assert.equal(settings.status, 200);
+    assert.ok(settings.body.data.toko.kanalAktif.includes('TikTok Shop'));
+
+    // 2. Catat penjualan memakai kanal baru "TikTok Shop"
+    const sale = await reqJson(`${baseUrl}/api/v1/mutations/sale`, {
+      method: 'POST',
+      body: JSON.stringify({ product_id: 2, jumlah: 2, kanal: 'TikTok Shop' }),
+    });
+    assert.equal(sale.status, 201);
+    assert.equal(sale.body.data.mutation.kanal, 'TikTok Shop');
+
+    // 3. Filter riwayat transaksi berdasarkan kanal "TikTok Shop"
+    const listFiltered = await reqJson(`${baseUrl}/api/v1/mutations?kanal=TikTok%20Shop`);
+    assert.equal(listFiltered.status, 200);
+    assert.equal(listFiltered.body.data.length, 1);
+    assert.equal(listFiltered.body.data[0].kanal, 'TikTok Shop');
+
+    // 4. Filter analitik berdasarkan kanal "TikTok Shop" & cek distribusi_kanal menyertakannya
+    const analytics = await reqJson(`${baseUrl}/api/v1/analytics/summary?kanal=TikTok%20Shop`);
+    assert.equal(analytics.status, 200);
+    const tiktokRow = analytics.body.data.distribusi_kanal.find((d) => d.kanal === 'TikTok Shop');
+    assert.ok(tiktokRow);
+    assert.equal(tiktokRow.unit_terjual, 2);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
