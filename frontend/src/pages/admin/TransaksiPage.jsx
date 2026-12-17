@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownUp, Calendar, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { ArrowDownUp, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import FilterSelect from '../../components/admin/FilterSelect.jsx';
 import Pagination from '../../components/admin/Pagination.jsx';
 import TabelTransaksi from '../../components/admin/TabelTransaksi.jsx';
@@ -111,18 +111,6 @@ export default function TransaksiPage() {
     ],
     [t],
   );
-  const opsiTahun = useMemo(() => {
-    const tahunSet = new Set([new Date().getFullYear()]);
-    riwayat.forEach((r) => {
-      const d = new Date(r.waktu);
-      if (!Number.isNaN(d.getTime())) tahunSet.add(d.getFullYear());
-    });
-    const daftarTahun = [...tahunSet].sort((a, b) => b - a);
-    return [
-      { value: SEMUA, label: t('Semua', 'All') },
-      ...daftarTahun.map((th) => ({ value: String(th), label: String(th) })),
-    ];
-  }, [riwayat, t]);
   const opsiBulan = useMemo(
     () => [
       { value: SEMUA, label: t('Semua', 'All') },
@@ -135,7 +123,6 @@ export default function TransaksiPage() {
   const [kategori, setKategori] = useState(SEMUA);
   const [ukuran, setUkuran] = useState(SEMUA);
   const [kanal, setKanal] = useState(SEMUA);
-  const [tahun, setTahun] = useState(SEMUA);
   const [bulan, setBulan] = useState(SEMUA);
   const [urut, setUrut] = useState('terbaru');
   const [halaman, setHalaman] = useState(1);
@@ -145,7 +132,6 @@ export default function TransaksiPage() {
     kategori !== SEMUA ||
     ukuran !== SEMUA ||
     kanal !== SEMUA ||
-    tahun !== SEMUA ||
     bulan !== SEMUA;
 
   const resetFilter = () => {
@@ -153,7 +139,6 @@ export default function TransaksiPage() {
     setKategori(SEMUA);
     setUkuran(SEMUA);
     setKanal(SEMUA);
-    setTahun(SEMUA);
     setBulan(SEMUA);
     setHalaman(1);
   };
@@ -163,12 +148,6 @@ export default function TransaksiPage() {
       setKanal(SEMUA);
     }
   }, [kanal, opsiKanal]);
-
-  useEffect(() => {
-    if (tahun !== SEMUA && !opsiTahun.some((o) => o.value === tahun)) {
-      setTahun(SEMUA);
-    }
-  }, [tahun, opsiTahun]);
 
   const [akanDihapus, setAkanDihapus] = useState(null);
   const [tahapHapus, setTahapHapus] = useState('tutup'); 
@@ -231,11 +210,10 @@ export default function TransaksiPage() {
       if (kategori !== SEMUA && !t.items.some((i) => i.kategori === kategori)) return false;
       if (ukuran !== SEMUA && !t.items.some((i) => i.ukuran === ukuran)) return false;
       if (kanal !== SEMUA && t.kanal !== kanal) return false;
-      if (tahun !== SEMUA || bulan !== SEMUA) {
+      if (bulan !== SEMUA) {
         const d = new Date(t.waktu);
         if (Number.isNaN(d.getTime())) return false;
-        if (tahun !== SEMUA && String(d.getFullYear()) !== tahun) return false;
-        if (bulan !== SEMUA && String(d.getMonth() + 1) !== bulan) return false;
+        if (String(d.getMonth() + 1) !== bulan) return false;
       }
       return true;
     });
@@ -246,7 +224,7 @@ export default function TransaksiPage() {
       tersedikit: (a, b) => totalPcs(a) - totalPcs(b) || b.waktu - a.waktu,
     }[urut];
     return [...hasil].sort(pembanding);
-  }, [transaksi, cari, kategori, ukuran, kanal, tahun, bulan, urut]);
+  }, [transaksi, cari, kategori, ukuran, kanal, bulan, urut]);
 
   const totalHalaman = Math.max(1, Math.ceil(tersaring.length / PER_HALAMAN));
   const halamanAktif = Math.min(halaman, totalHalaman);
@@ -348,7 +326,7 @@ export default function TransaksiPage() {
         <>
           <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
             <div className="flex flex-wrap gap-3">
-              <label className="relative flex h-11 min-w-[220px] flex-[2] items-center">
+              <label className="relative flex h-11 min-w-[180px] flex-[2] items-center">
                 <Search size={17} className="pointer-events-none absolute left-3.5 text-slate-400" />
                 <input
                   type="search"
@@ -362,8 +340,7 @@ export default function TransaksiPage() {
               <FilterSelect label={t('Kategori', 'Category')} value={kategori} options={opsiKategori} onChange={saring(setKategori)} />
               <FilterSelect label={t('Ukuran', 'Size')} value={ukuran} options={opsiUkuran} onChange={saring(setUkuran)} />
               <FilterSelect label={t('Kanal', 'Channel')} value={kanal} options={opsiKanal} onChange={saring(setKanal)} />
-              <FilterSelect label={t('Tahun', 'Year')} value={tahun} options={opsiTahun} onChange={saring(setTahun)} icon={Calendar} />
-              <FilterSelect label={t('Bulan', 'Month')} value={bulan} options={opsiBulan} onChange={saring(setBulan)} icon={Calendar} />
+              <FilterSelect label={t('Bulan', 'Month')} value={bulan} options={opsiBulan} onChange={saring(setBulan)} />
               <FilterSelect label={t('Urutkan', 'Sort by')} value={urut} options={opsiUrut} onChange={saring(setUrut)} icon={ArrowDownUp} />
               {adaFilterAktif && (
                 <button
