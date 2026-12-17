@@ -357,46 +357,80 @@ export default function AnalitikPenjualanPage() {
             <h2 className="text-lg font-bold text-slate-900">{t('Top 10 Produk Terlaris', 'Top 10 Best-Selling Products')}</h2>
             <p className="mt-0.5 text-xs text-slate-500">{t('Daftar produk dengan volume penjualan unit tertinggi', 'Products with the highest unit sales volume')}</p>
 
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[660px] text-left text-sm">
-                <thead>
-                  <tr className="bg-slate-50 text-xs font-semibold text-slate-600">
-                    <th className="rounded-l-lg px-4 py-3">#</th>
-                    <th className="px-4 py-3">{t('Nama Produk', 'Product Name')}</th>
-                    <th className="px-4 py-3">{t('Kategori', 'Category')}</th>
-                    <th className="px-4 py-3">{t('Warna & Ukuran', 'Color & Size')}</th>
-                    <th className="px-4 py-3">{t('Terjual', 'Sold')}</th>
-                    <th className="px-4 py-3">{t('Sisa Stok', 'Stock Left')}</th>
-                    <th className="rounded-r-lg px-4 py-3">{t('Status', 'Status')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data.ranking_produk ?? []).length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-500">
-                        {t('Tidak ada produk yang cocok dengan kombinasi filter analitik saat ini.', 'No products match the current analytics filter combination.')}
-                      </td>
-                    </tr>
-                  ) : (
-                    (data.ranking_produk ?? []).map((p, idx) => (
-                      <tr key={p.product_id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/60">
-                        <td className="px-4 py-3 text-xs font-bold text-slate-400">{idx + 1}</td>
-                        <td className="px-4 py-3 font-bold text-slate-900">{p.nama_produk}</td>
-                        <td className="px-4 py-3 text-slate-700">{labelKategori(p.nama_kategori)}</td>
-                        <td className="px-4 py-3 text-slate-600">
-                          {labelWarna(p.warna)} • {labelUkuran(p.ukuran)}
-                        </td>
-                        <td className="px-4 py-3 font-bold text-blue-600">{p.unit_terjual} pcs</td>
-                        <td className="px-4 py-3 font-semibold text-slate-900">{p.stok_pcs} pcs</td>
-                        <td className="px-4 py-3">
-                          <StatusBadge stok={p.stok_pcs} />
-                        </td>
+            {(data.ranking_produk ?? []).length === 0 ? (
+              <p className="mt-4 py-8 text-center text-sm text-slate-500">
+                {t('Tidak ada produk yang cocok dengan kombinasi filter analitik saat ini.', 'No products match the current analytics filter combination.')}
+              </p>
+            ) : (
+              <>
+                {/* Tabel untuk layar md ke atas */}
+                <div className="mt-4 hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[660px] text-left text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 text-xs font-semibold text-slate-600">
+                        <th className="rounded-l-lg px-4 py-3">#</th>
+                        <th className="px-4 py-3">{t('Nama Produk', 'Product Name')}</th>
+                        <th className="px-4 py-3">{t('Kategori', 'Category')}</th>
+                        <th className="px-4 py-3">{t('Warna & Ukuran', 'Color & Size')}</th>
+                        <th className="px-4 py-3">{t('Terjual', 'Sold')}</th>
+                        <th className="px-4 py-3">{t('Sisa Stok', 'Stock Left')}</th>
+                        <th className="rounded-r-lg px-4 py-3">{t('Status', 'Status')}</th>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody>
+                      {(data.ranking_produk ?? []).map((p, idx) => (
+                        <tr key={p.product_id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/60">
+                          <td className="px-4 py-3 text-xs font-bold text-slate-400">{idx + 1}</td>
+                          <td className="px-4 py-3 font-bold text-slate-900">{p.nama_produk}</td>
+                          <td className="px-4 py-3 text-slate-700">{labelKategori(p.nama_kategori)}</td>
+                          <td className="px-4 py-3 text-slate-600">
+                            {labelWarna(p.warna)} • {labelUkuran(p.ukuran)}
+                          </td>
+                          <td className="px-4 py-3 font-bold text-blue-600">{p.unit_terjual} pcs</td>
+                          <td className="px-4 py-3 font-semibold text-slate-900">{p.stok_pcs} pcs</td>
+                          <td className="px-4 py-3">
+                            <StatusBadge stok={p.stok_pcs} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Kartu vertikal untuk ponsel */}
+                <ul className="mt-3 divide-y divide-slate-100 md:hidden">
+                  {(data.ranking_produk ?? []).map((p, idx) => (
+                    <li key={p.product_id} className="flex flex-col gap-2.5 py-3.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">
+                            {idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900">{p.nama_produk}</p>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              {labelKategori(p.nama_kategori)} · {labelWarna(p.warna)} · {labelUkuran(p.ukuran)}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="shrink-0">
+                          <StatusBadge stok={p.stok_pcs} />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 pl-8 text-xs">
+                        <span className="text-slate-500">
+                          {t('Terjual:', 'Sold:')} <strong className="font-bold tabular-nums text-blue-600">{p.unit_terjual} pcs</strong>
+                        </span>
+                        <span className="text-slate-500">
+                          {t('Sisa Stok:', 'Stock Left:')} <strong className="font-semibold tabular-nums text-slate-900">{p.stok_pcs} pcs</strong>
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </section>
         </div>
       )}
