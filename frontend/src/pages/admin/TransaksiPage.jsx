@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownUp, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowDownUp, Calendar, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import FilterSelect from '../../components/admin/FilterSelect.jsx';
 import Pagination from '../../components/admin/Pagination.jsx';
 import TabelTransaksi from '../../components/admin/TabelTransaksi.jsx';
@@ -18,6 +18,21 @@ import { bacaPenjualan, cariPenjualan, hapusPenjualan } from '../../services/tra
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 const PER_HALAMAN = 8;
 const SEMUA = 'Semua';
+
+const DAFTAR_BULAN = [
+  { value: '1', id: 'Januari', en: 'January' },
+  { value: '2', id: 'Februari', en: 'February' },
+  { value: '3', id: 'Maret', en: 'March' },
+  { value: '4', id: 'April', en: 'April' },
+  { value: '5', id: 'Mei', en: 'May' },
+  { value: '6', id: 'Juni', en: 'June' },
+  { value: '7', id: 'Juli', en: 'July' },
+  { value: '8', id: 'Agustus', en: 'August' },
+  { value: '9', id: 'September', en: 'September' },
+  { value: '10', id: 'Oktober', en: 'October' },
+  { value: '11', id: 'November', en: 'November' },
+  { value: '12', id: 'Desember', en: 'December' },
+];
 
 const totalPcs = (t) => t.items.reduce((n, i) => n + i.jumlah, 0);
 
@@ -96,19 +111,64 @@ export default function TransaksiPage() {
     ],
     [t],
   );
+  const opsiTahun = useMemo(() => {
+    const tahunSet = new Set([new Date().getFullYear()]);
+    riwayat.forEach((r) => {
+      const d = new Date(r.waktu);
+      if (!Number.isNaN(d.getTime())) tahunSet.add(d.getFullYear());
+    });
+    const daftarTahun = [...tahunSet].sort((a, b) => b - a);
+    return [
+      { value: SEMUA, label: t('Semua', 'All') },
+      ...daftarTahun.map((th) => ({ value: String(th), label: String(th) })),
+    ];
+  }, [riwayat, t]);
+  const opsiBulan = useMemo(
+    () => [
+      { value: SEMUA, label: t('Semua', 'All') },
+      ...DAFTAR_BULAN.map((b) => ({ value: b.value, label: t(b.id, b.en) })),
+    ],
+    [t],
+  );
 
   const [cari, setCari] = useState('');
   const [kategori, setKategori] = useState(SEMUA);
   const [ukuran, setUkuran] = useState(SEMUA);
   const [kanal, setKanal] = useState(SEMUA);
+  const [tahun, setTahun] = useState(SEMUA);
+  const [bulan, setBulan] = useState(SEMUA);
   const [urut, setUrut] = useState('terbaru');
   const [halaman, setHalaman] = useState(1);
+
+  const adaFilterAktif =
+    cari.trim() !== '' ||
+    kategori !== SEMUA ||
+    ukuran !== SEMUA ||
+    kanal !== SEMUA ||
+    tahun !== SEMUA ||
+    bulan !== SEMUA;
+
+  const resetFilter = () => {
+    setCari('');
+    setKategori(SEMUA);
+    setUkuran(SEMUA);
+    setKanal(SEMUA);
+    setTahun(SEMUA);
+    setBulan(SEMUA);
+    setHalaman(1);
+  };
 
   useEffect(() => {
     if (kanal !== SEMUA && !opsiKanal.some((o) => o.value === kanal)) {
       setKanal(SEMUA);
     }
   }, [kanal, opsiKanal]);
+
+  useEffect(() => {
+    if (tahun !== SEMUA && !opsiTahun.some((o) => o.value === tahun)) {
+      setTahun(SEMUA);
+    }
+  }, [tahun, opsiTahun]);
 
   const [akanDihapus, setAkanDihapus] = useState(null);
   const [tahapHapus, setTahapHapus] = useState('tutup'); 
@@ -120,7 +180,7 @@ export default function TransaksiPage() {
       return;
     }
     try {
-      const hasil = await mutationService.getMutations({ jenis: 'KELUAR' });
+      const hasil = await mutationService.getMutations({ jenis: 'KELUAR', limit: 500 });
       const daftar = Array.isArray(hasil) ? hasil : hasil?.data ?? hasil?.mutations ?? hasil?.items;
       if (Array.isArray(daftar)) {
         if (daftar.length > 0 || !PAKAI_MOCK) {
@@ -166,13 +226,19 @@ export default function TransaksiPage() {
 
   const tersaring = useMemo(() => {
     const kata = cari.trim().toLowerCase();
-    const hasil = transaksi.filter(
-      (t) =>
-        (!kata || t.items.some((i) => i.nama.toLowerCase().includes(kata))) &&
-        (kategori === SEMUA || t.items.some((i) => i.kategori === kategori)) &&
-        (ukuran === SEMUA || t.items.some((i) => i.ukuran === ukuran)) &&
-        (kanal === SEMUA || t.kanal === kanal),
-    );
+    const hasil = transaksi.filter((t) => {
+      if (kata && !t.items.some((i) => i.nama.toLowerCase().includes(kata))) return false;
+      if (kategori !== SEMUA && !t.items.some((i) => i.kategori === kategori)) return false;
+      if (ukuran !== SEMUA && !t.items.some((i) => i.ukuran === ukuran)) return false;
+      if (kanal !== SEMUA && t.kanal !== kanal) return false;
+      if (tahun !== SEMUA || bulan !== SEMUA) {
+        const d = new Date(t.waktu);
+        if (Number.isNaN(d.getTime())) return false;
+        if (tahun !== SEMUA && String(d.getFullYear()) !== tahun) return false;
+        if (bulan !== SEMUA && String(d.getMonth() + 1) !== bulan) return false;
+      }
+      return true;
+    });
     const pembanding = {
       terbaru: (a, b) => b.waktu - a.waktu,
       terlama: (a, b) => a.waktu - b.waktu,
@@ -180,7 +246,7 @@ export default function TransaksiPage() {
       tersedikit: (a, b) => totalPcs(a) - totalPcs(b) || b.waktu - a.waktu,
     }[urut];
     return [...hasil].sort(pembanding);
-  }, [transaksi, cari, kategori, ukuran, kanal, urut]);
+  }, [transaksi, cari, kategori, ukuran, kanal, tahun, bulan, urut]);
 
   const totalHalaman = Math.max(1, Math.ceil(tersaring.length / PER_HALAMAN));
   const halamanAktif = Math.min(halaman, totalHalaman);
@@ -296,7 +362,19 @@ export default function TransaksiPage() {
               <FilterSelect label={t('Kategori', 'Category')} value={kategori} options={opsiKategori} onChange={saring(setKategori)} />
               <FilterSelect label={t('Ukuran', 'Size')} value={ukuran} options={opsiUkuran} onChange={saring(setUkuran)} />
               <FilterSelect label={t('Kanal', 'Channel')} value={kanal} options={opsiKanal} onChange={saring(setKanal)} />
+              <FilterSelect label={t('Tahun', 'Year')} value={tahun} options={opsiTahun} onChange={saring(setTahun)} icon={Calendar} />
+              <FilterSelect label={t('Bulan', 'Month')} value={bulan} options={opsiBulan} onChange={saring(setBulan)} icon={Calendar} />
               <FilterSelect label={t('Urutkan', 'Sort by')} value={urut} options={opsiUrut} onChange={saring(setUrut)} icon={ArrowDownUp} />
+              {adaFilterAktif && (
+                <button
+                  type="button"
+                  onClick={resetFilter}
+                  className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                >
+                  <RotateCcw size={14} />
+                  {t('Reset', 'Reset')}
+                </button>
+              )}
             </div>
 
             <div className="mt-5">

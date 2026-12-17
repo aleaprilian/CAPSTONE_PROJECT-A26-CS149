@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Package, RefreshCw, Sparkles, Star, TriangleAlert } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Info, Package, RefreshCw, Sparkles, Star, TriangleAlert } from 'lucide-react';
 import TabelRestock from '../../components/admin/TabelRestock.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
 import { KATEGORI_MASTER } from '../../constants/produk.js';
@@ -105,12 +105,61 @@ function normalisasiNarasi(rawNarasi) {
   return NARASI_RESTOCK;
 }
 
-function Kartu({ judul, nilai, satuan, keterangan, ikon: Ikon, warna, bahaya = false }) {
+function Kartu({ judul, nilai, satuan, keterangan, ikon: Ikon, warna, bahaya = false, infoKonten = null, infoLabel = 'Info' }) {
+  const [dikunci, setDikunci] = useState(false);
+  const [disorot, setDisorot] = useState(false);
+  const infoTerbuka = dikunci || disorot;
+  const kartuRef = useRef(null);
+
+  useEffect(() => {
+    if (!infoTerbuka) return undefined;
+    const tutupJikaLuar = (e) => {
+      if (kartuRef.current && !kartuRef.current.contains(e.target)) {
+        setDikunci(false);
+        setDisorot(false);
+      }
+    };
+    const tutupEsc = (e) => {
+      if (e.key === 'Escape') {
+        setDikunci(false);
+        setDisorot(false);
+      }
+    };
+    document.addEventListener('mousedown', tutupJikaLuar);
+    document.addEventListener('keydown', tutupEsc);
+    return () => {
+      document.removeEventListener('mousedown', tutupJikaLuar);
+      document.removeEventListener('keydown', tutupEsc);
+    };
+  }, [infoTerbuka]);
+
   return (
-    <div className={`rounded-2xl border bg-white p-5 ${bahaya ? 'border-red-200' : 'border-slate-200'}`}>
+    <div
+      ref={kartuRef}
+      className={`relative rounded-2xl border bg-white p-5 ${bahaya ? 'border-red-200' : 'border-slate-200'}`}
+    >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm text-slate-600">{judul}</p>
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <p className="text-sm text-slate-600">{judul}</p>
+            {infoKonten && (
+              <button
+                type="button"
+                aria-label={infoLabel}
+                aria-expanded={infoTerbuka}
+                onClick={() => setDikunci((v) => !v)}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === 'mouse') setDisorot(true);
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType === 'mouse') setDisorot(false);
+                }}
+                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-blue-600 focus:text-blue-600"
+              >
+                <Info size={14} strokeWidth={2} />
+              </button>
+            )}
+          </div>
           <p className={`mt-2 text-3xl font-extrabold tracking-tight ${bahaya ? 'text-red-700' : ''}`}>
             {nilai}
             {satuan && <span className="ml-2 text-sm font-medium text-slate-500">{satuan}</span>}
@@ -121,6 +170,21 @@ function Kartu({ judul, nilai, satuan, keterangan, ikon: Ikon, warna, bahaya = f
         </span>
       </div>
       <p className="mt-3 text-xs text-slate-500">{keterangan}</p>
+
+      {infoKonten && infoTerbuka && (
+        <div
+          role="tooltip"
+          onPointerEnter={(e) => {
+            if (e.pointerType === 'mouse') setDisorot(true);
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType === 'mouse') setDisorot(false);
+          }}
+          className="absolute left-4 right-4 top-12 z-30 rounded-xl border border-slate-200 bg-white p-3.5 text-left text-xs leading-relaxed text-slate-600 shadow-lg ring-1 ring-slate-900/5 sm:left-auto sm:right-4 sm:w-72"
+        >
+          {infoKonten}
+        </div>
+      )}
     </div>
   );
 }
@@ -265,6 +329,28 @@ export default function RekomendasiRestockPage() {
           keterangan={`RMSE ${metrik.rmse}`}
           ikon={Sparkles}
           warna="bg-emerald-100 text-emerald-700"
+          infoLabel={t('Informasi metrik MAE dan RMSE', 'MAE and RMSE metrics info')}
+          infoKonten={
+            <div className="space-y-2">
+              <p className="font-bold text-slate-900">
+                {t('Arti Nilai MAE & RMSE', 'What MAE & RMSE Mean')}
+              </p>
+              <p>
+                <strong className="text-slate-800">MAE</strong>{' '}
+                {t(
+                  '(Mean Absolute Error): rata-rata selisih prediksi AI dengan penjualan nyata (dalam pcs). Makin kecil nilainya, makin akurat.',
+                  '(Mean Absolute Error): average gap between AI forecasts and actual sales (in pcs). Lower means more accurate.',
+                )}
+              </p>
+              <p>
+                <strong className="text-slate-800">RMSE</strong>{' '}
+                {t(
+                  '(Root Mean Square Error): mirip MAE, tetapi lebih sensitif terhadap lonjakan selisih besar. Makin rendah & dekat dengan MAE, prediksi makin stabil.',
+                  '(Root Mean Square Error): similar to MAE, but penalizes large spikes more heavily. Lower and closer to MAE means more stable forecasts.',
+                )}
+              </p>
+            </div>
+          }
         />
       </div>
 
@@ -278,8 +364,8 @@ export default function RekomendasiRestockPage() {
           </div>
           <p className="mt-1 text-xs leading-relaxed text-slate-500">
             {t(
-              'Ringkasan strategis otomatis berdasarkan stok saat ini dan proyeksi unit terjual (tanpa data harga atau margin laba).',
-              'Automated strategic summary based on current stock and projected unit sales (without price or profit margin data).',
+              'Ringkasan strategis otomatis berdasarkan stok saat ini dan proyeksi unit terjual.',
+              'Automated strategic summary based on current stock and projected unit sales.',
             )}
           </p>
           <ol className="mt-4 space-y-3">
