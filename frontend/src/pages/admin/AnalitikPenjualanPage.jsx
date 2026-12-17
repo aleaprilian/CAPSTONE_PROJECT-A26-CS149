@@ -73,8 +73,8 @@ export default function AnalitikPenjualanPage() {
           <h1 className="text-3xl font-extrabold tracking-tight">{t('Analitik Penjualan', 'Sales Analytics')}</h1>
           <p className="mt-1 text-sm text-slate-500">
             {t(
-              'Performa perputaran unit pakaian berdasarkan 6 kategori, ukuran, dan kanal penjualan (murni kuantitas pcs).',
-              'Unit turnover performance across 6 categories, sizes, and sales channels (pure unit quantity in pcs).',
+              'Performa perputaran unit pakaian.',
+              'Clothing unit turnover performance.',
             )}
           </p>
         </div>

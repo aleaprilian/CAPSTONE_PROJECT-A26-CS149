@@ -505,7 +505,7 @@ export function createMemoryProductRepository(seedOverrides, authDefaults = {}) 
         });
 
       const limit = query.limit
-        ? Math.min(Math.max(Number.parseInt(String(query.limit), 10) || 50, 1), 200)
+        ? Math.min(Math.max(Number.parseInt(String(query.limit), 10) || 50, 1), 500)
         : 50;
       const page = query.page ? Math.max(Number.parseInt(String(query.page), 10) || 1, 1) : 1;
       const start = (page - 1) * limit;

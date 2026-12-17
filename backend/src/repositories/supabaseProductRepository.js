@@ -625,7 +625,7 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
           'id, product_id, jenis, jumlah, kanal, catatan, waktu_transaksi, products(nama_produk, warna, ukuran, categories(nama_kategori))',
         )
         .order('waktu_transaksi', { ascending: false })
-        .limit(250);
+        .limit(500);
 
       if (query.jenis && String(query.jenis).toUpperCase() !== 'SEMUA') {
         qb = qb.eq('jenis', String(query.jenis).toUpperCase());
@@ -663,7 +663,7 @@ export function createSupabaseProductRepository(supabase, authDefaults = {}) {
         });
 
       const limit = query.limit
-        ? Math.min(Math.max(Number.parseInt(String(query.limit), 10) || 50, 1), 200)
+        ? Math.min(Math.max(Number.parseInt(String(query.limit), 10) || 50, 1), 500)
         : 50;
       const page = query.page ? Math.max(Number.parseInt(String(query.page), 10) || 1, 1) : 1;
       const start = (page - 1) * limit;

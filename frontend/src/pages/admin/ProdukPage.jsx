@@ -6,7 +6,7 @@ import ProductTable from '../../components/admin/ProductTable.jsx';
 import Pagination from '../../components/admin/Pagination.jsx';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
-import { KATEGORI_MASTER, UKURAN_FILTER } from '../../constants/produk.js';
+import { KATEGORI_MASTER, UKURAN_OPSI } from '../../constants/produk.js';
 import { useProducts } from '../../context/ProductContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useBahasa } from '../../i18n/index.js';
@@ -61,7 +61,7 @@ export default function ProdukPage() {
   const opsiUkuran = useMemo(
     () => [
       { value: 'semua', label: t('Semua', 'All') },
-      ...UKURAN_FILTER.map((u) => ({ value: u, label: labelUkuran(u) })),
+      ...UKURAN_OPSI.map((u) => ({ value: u, label: labelUkuran(u) })),
     ],
     [t, labelUkuran],
   );
@@ -71,7 +71,7 @@ export default function ProdukPage() {
     const disaring = produk.filter((p) => {
       if (kata && !p.nama_produk.toLowerCase().includes(kata)) return false;
       if (filter.kategori !== 'semua' && p.nama_kategori !== filter.kategori) return false;
-      if (filter.ukuran !== 'semua' && p.ukuran !== filter.ukuran && p.ukuran !== 'Semua Ukuran') return false;
+      if (filter.ukuran !== 'semua' && p.ukuran !== filter.ukuran) return false;
       if (filter.status !== 'semua' && getStatusStok(p.stok_pcs) !== filter.status) return false;
       return true;
     });

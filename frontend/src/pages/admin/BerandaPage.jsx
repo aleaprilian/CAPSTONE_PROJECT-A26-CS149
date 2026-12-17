@@ -16,7 +16,6 @@ import {
 import StatusBadge from '../../components/admin/StatusBadge.jsx';
 import TrenPenjualanChart from '../../components/admin/TrenPenjualanChart.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
-import { usePengaturan } from '../../context/PengaturanContext.jsx';
 import { useProducts } from '../../context/ProductContext.jsx';
 import { useBahasa } from '../../i18n/index.js';
 import * as analyticsService from '../../services/analyticsService.js';
@@ -32,7 +31,6 @@ function formatWaktuRingkas(iso, locale = 'id-ID') {
 }
 
 export default function BerandaPage() {
-  const { profil } = usePengaturan();
   const { produk } = useProducts();
   const { t, locale, labelKategori, labelKanal, labelUkuran, labelWarna } = useBahasa();
 
@@ -91,8 +89,8 @@ export default function BerandaPage() {
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             {t(
-              `Ringkasan operasional stok Royal Thrift Store — selamat bertugas, ${profil?.namaLengkap || 'Admin'}.`,
-              `Royal Thrift Store inventory overview — welcome back, ${profil?.namaLengkap || 'Admin'}.`,
+              'Ringkasan operasional stok Royal Thrift Store.',
+              'Royal Thrift Store inventory overview.',
             )}
           </p>
         </div>

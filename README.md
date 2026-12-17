@@ -28,7 +28,7 @@ Sesuai ketentuan *Asah 2026 Capstone Playbook*, paket file model AI/ML tersedia 
 
 - **Unduh Model ML/AI:** https://drive.google.com/file/d/1spczTakDGV5HUtDPepdWeOcyUAev2Kad/view?usp=sharing
 - **Cara Memuat Model Secara Lokal:**
-  1. Model CV ONNX (`mobilenetv3small-ensemble3-v4`, `17.47 MB`) juga sudah tersimpan langsung di `ai-service/models/cv/clothing_cv.onnx` bersama `labels.json` dan otomatis dimuat oleh `ClothingVisionService` (`CV_MODEL_PATH` opsional).
+  1. Model CV ONNX (`mobilenetv3small-ensemble3-v4`, `17,5 MB` / `18,3 MB` desimal) juga sudah tersimpan langsung di `ai-service/models/cv/clothing_cv.onnx` bersama `labels.json` dan otomatis dimuat oleh `ClothingVisionService` (`CV_MODEL_PATH` opsional).
   2. Jika mengunduh arsip model tambahan dari tautan Google Drive di atas (termasuk bobot/artefak model AI), ekstrak dan letakkan pada direktori `ai-service/models/cv/` atau `ai-service/artifacts/` sesuai panduan di [`ai-service/README.md`](./ai-service/README.md).
 
 ---
@@ -53,7 +53,8 @@ Seluruh modul diselaraskan pada **6 kategori pakaian resmi**: **`Blouse`, `Cardi
 ```text
 CAPSTONE_PROJECT-A26-CS149/
 ├── database/
-│   └── supabase_schema.sql      # Skema PostgreSQL Supabase (8 tabel, view, trigger, RPC atomik)
+│   ├── supabase_schema.sql      # Skema PostgreSQL Supabase (8 tabel, view, trigger, RPC atomik)
+│   └── migrations/              # Migrasi idempoten (email & OTP reset password, kanal penjualan dinamis)
 ├── backend/                     # REST API Node.js + Express + Supabase + AI Bridge
 │   ├── src/
 │   │   ├── config/              # Konfigurasi env & client Supabase
@@ -61,20 +62,21 @@ CAPSTONE_PROJECT-A26-CS149/
 │   │   ├── middlewares/         # Async handler & global error normalizer
 │   │   ├── repositories/        # Supabase repository & in-memory fallback store
 │   │   ├── routes/              # Routing /api/v1/*, /api/*, & Swagger UI (/api/docs)
-│   │   ├── services/            # aiBridgeService (timeout, retry 429/503, weekly cache, fallback)
+│   │   ├── services/            # aiBridgeService (timeout, retry 429/503, weekly cache, fallback), emailService (SMTP OTP)
 │   │   └── utils/               # Validasi skema, guardrail privasi, auth crypto (scrypt + JWT)
 │   ├── postman/                 # Koleksi Postman siap impor
 │   ├── scripts/                 # verify_supabase_live.mjs (uji E2E langsung ke Supabase Cloud)
-│   ├── tests/                   # 7/7 suite pengujian otomatis (node --test)
+│   ├── tests/                   # 11/11 pengujian otomatis (node --test)
 │   └── README.md
 ├── frontend/                    # Web Publik & Dashboard Admin (React 19 + Vite 8 + Tailwind CSS 4)
 │   ├── src/
-│   │   ├── components/          # Sidebar, Topbar, ProductTable, TrenPenjualanChart, ChatWidget, dll.
+│   │   ├── components/          # Sidebar, Topbar, ProductTable, TabelTransaksi, TabelRestock, TrenPenjualanChart, ChatWidget, dll.
 │   │   ├── context/             # AuthContext, ProductContext, PengaturanContext, ToastContext
+│   │   ├── i18n/                # Sistem dwibahasa ID/EN terpisah untuk Admin & Pelanggan
 │   │   ├── pages/
-│   │   │   ├── public/          # Katalog Publik, Detail Produk, Cara Pemesanan, Info Lokasi
-│   │   │   ├── auth/            # Masuk, Lupa Kata Sandi, Verifikasi Kode, Atur Ulang Sandi
-│   │   │   └── admin/           # Beranda, Produk (CRUD + CV AI), Transaksi, Analitik, Rekomendasi Restock, Pengaturan, Profil
+│   │   │   ├── public/          # Katalog Publik (kolase Koleksi Terlaris), Detail Produk, Cara Pemesanan, Info Lokasi
+│   │   │   ├── auth/            # Masuk, Lupa Kata Sandi (OTP Email), Verifikasi Kode, Atur Ulang Sandi
+│   │   │   └── admin/           # Beranda, Produk (CRUD + Foto + CV AI), Transaksi (Catat/Ubah/Hapus), Analitik, Rekomendasi Restock, Pengaturan, Profil
 │   │   └── services/            # Dual-mode (VITE_USE_MOCK=true/false) Axios REST API clients
 │   ├── vercel.json              # SPA routing rewrite untuk deploy Vercel
 │   └── README.md
@@ -100,13 +102,13 @@ CAPSTONE_PROJECT-A26-CS149/
 
 ---
 
-## Ringkasan Progres (Minggu 1 – Minggu 3)
+## Ringkasan Progres (Minggu 1 – Minggu 4 / Final)
 
 | Modul | Status | Ringkasan Fitur & Verifikasi |
 | :--- | :---: | :--- |
-| **Database (`database/`)** | ✅ Live | 8 tabel PostgreSQL di Supabase Cloud, view `v_products_with_status`, trigger sinkronisasi notifikasi dinamis, RPC atomik anti-minus `record_stock_sale` & `record_stock_in`, 6 kategori resmi. |
-| **Backend (`backend/`)** | ✅ 7/7 + 11/11 Live PASS | Seluruh endpoint `/api/v1/*` lengkap (Auth JWT, CRUD Produk dengan **Joi Schema Validation**, Mutasi Stok Atomik, Notifikasi, Analitik Non-Finansial berfilter kategori/kanal/ukuran, Restock dengan *Weekly DB Cache* + *Rule-Based Fallback*, CV Auto-Fill, Chat RAG), Swagger UI (`/api/docs`), & Postman Collection. |
-| **Frontend (`frontend/`)** | ✅ Build PASS | Area Publik + Katalog + ChatWidget AI + seluruh 7 halaman Admin (**Beranda, Produk + CV AI Scanner, Transaksi, Analitik Penjualan berfilter, Rekomendasi Restock, Pengaturan + Dark Mode, Profil**) memakai Tailwind CSS v4 + **Radix UI** (`Dialog`, `Switch`), terhubung ke REST API (`VITE_USE_MOCK=false`). |
+| **Database (`database/`)** | ✅ Live | 8 tabel PostgreSQL di Supabase Cloud + 2 migrasi idempoten (`database/migrations/`), view `v_products_with_status`, trigger sinkronisasi notifikasi dinamis, RPC atomik anti-minus `record_stock_sale` & `record_stock_in`, email & OTP reset password, kanal penjualan dinamis (`kanal_aktif`), dan 6 kategori resmi. |
+| **Backend (`backend/`)** | ✅ 11/11 + 11/11 Live PASS | Seluruh endpoint `/api/v1/*` lengkap: Auth JWT + Email Pemulihan & **OTP 6-digit via Gmail SMTP (`nodemailer`)**, CRUD Produk (**Joi Validation** + upload foto otomatis ke **Supabase Storage**), Mutasi Stok Atomik termasuk **Edit & Hapus Transaksi (`GET/PUT/DELETE /mutations/:id`) dengan rekonsiliasi stok**, **Kanal Penjualan Dinamis**, Notifikasi, Analitik Non-Finansial berfilter kategori/kanal/ukuran, Restock (*Weekly DB Cache* + *Rule-Based Fallback*), CV Auto-Fill, Chat RAG, Swagger UI (`/api/docs`), & Postman Collection. |
+| **Frontend (`frontend/`)** | ✅ Build PASS | Area Publik (Katalog dengan **kolase foto adaptif ala Spotify** di Koleksi Terlaris, Detail Produk, Cara Pemesanan, Info Lokasi, ChatWidget AI, & toggle **`ID \| EN` publik terpisah**) + seluruh 7 halaman Admin (**Beranda, Produk + Tambah/Ubah Foto & CV AI Scanner, Transaksi, Analitik Penjualan berfilter, Rekomendasi Restock, Pengaturan dengan Live Theme Preview Terang/Gelap & bahasa admin terpisah, Profil dengan Email & Kanal Aktif dinamis**) memakai Tailwind CSS v4 + **Radix UI** (`Dialog`, `Switch`), **responsif penuh (Mobile Card View di seluruh tabel Admin, Tablet, Desktop)**, terhubung live (`VITE_USE_MOCK=false`). |
 | **AI Service (`ai-service/`)** | ✅ Live + ONNX | FastAPI + Pydantic v2: Model CV ONNX 6 kategori (`mobilenetv3small-ensemble3-v4`; macro-F1 foto toko 0.73, top-3 0.92, ambang `0.6`), Multimodal RAG, Intent Bahasa Indonesia + slang (`indobertweet`, Macro-F1 `0.9603`), Smart Restock Narrative (`gemini-3.5-flash-lite` + Fallback), Guardrails **12/12 PASS**, & Telegram Webhook (`@royalthrift_store_bot`). |
 | **Data Science (`data-science/`)** | ✅ Tervalidasi | **⚠️ Data Sintetis** *(disetujui Advisor karena data transaksi historis toko tidak tersedia; bukan catatan operasional nyata Egi)* — split berbasis waktu 6 kategori bebas harga, 38 pemeriksaan otomatis, benchmark 4 model forecasting (`MAE 1.122`, `RMSE 1.629`), & seed `restock_forecasts_seed.csv`. Sumber, kamus data, asumsi, & batasan: [`data-science/DATA_README.md`](./data-science/DATA_README.md) & [`data-science/README.md`](./data-science/README.md). |
 
@@ -158,7 +160,7 @@ Penanggung jawab: Nasywa Razhan Deethia (AE). Model **MobileNetV3Small** (transf
 cd backend
 npm install
 cp .env.example .env   # Isi SUPABASE_URL & SUPABASE_SERVICE_ROLE_KEY untuk mode live
-npm test               # Menjalankan 7 suite pengujian otomatis (memory mode)
+npm test               # Menjalankan 11 pengujian otomatis (memory mode)
 npm run dev            # Berjalan di http://localhost:3000 (Swagger: /api/docs)
 ```
 Untuk memverifikasi koneksi langsung ke Supabase Cloud:
@@ -197,9 +199,9 @@ docker compose up --build
 
 | Layanan | Platform | Root Directory / Pengaturan Utama |
 | :--- | :--- | :--- |
-| **Database & Storage** | **Supabase Cloud** *(Free Tier)* | Jalankan `database/supabase_schema.sql` di SQL Editor. |
+| **Database & Storage** | **Supabase Cloud** *(Free Tier)* | Jalankan `database/supabase_schema.sql` (dan file `database/migrations/*.sql` bila memperbarui skema lama) di SQL Editor; bucket Storage digunakan otomatis untuk unggah foto produk. |
 | **Frontend** | **Vercel** *(Free Hobby)* | Root Directory: `frontend`, Env: `VITE_USE_MOCK=false`, `VITE_API_BASE_URL=https://capstone-project-a26-cs-149-av45.vercel.app/api/v1`. File `frontend/vercel.json` menangani SPA routing. |
-| **Backend REST API** | **Vercel Serverless** *(Free Hobby)* | Root Directory: `backend`, Entrypoint: `backend/api/index.js` + `backend/vercel.json`, Env: `STORAGE_MODE=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `AI_SERVICE_URL`, `AI_SYNC_API_KEY`, `CORS_ORIGIN`. |
+| **Backend REST API** | **Vercel Serverless** *(Free Hobby)* | Root Directory: `backend`, Entrypoint: `backend/api/index.js` + `backend/vercel.json`, Env: `STORAGE_MODE=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `AI_SERVICE_URL`, `AI_SYNC_API_KEY`, `CORS_ORIGIN`, serta `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` untuk OTP Reset Password email. |
 | **AI Service (FastAPI + ONNX)** | **Vercel Python Serverless** *(Free Hobby)* | Root Directory: `ai-service`, Zero-Config FastAPI (`app/main.py` + `ai-service/vercel.json` dengan `includeFiles: "models/cv/**"` & `requirements.txt` ringan < 200 MB), Env: `BACKEND_API_URL`, `CORS_ORIGINS`, `USE_TRANSFORMER_EMBEDDINGS=false`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `AI_SYNC_API_KEY`. |
 | **Bot Telegram** | **Telegram Bot API Webhook** | Daftarkan webhook via `setWebhook` ke `https://<ai-service-url>/api/v1/telegram/webhook` beserta `secret_token`. |
 
@@ -220,7 +222,10 @@ erDiagram
         bigint id PK
         varchar nama_lengkap
         varchar nama_pengguna UK
+        varchar email UK
         text password_hash
+        text reset_otp_hash
+        timestamptz reset_otp_expires_at
         varchar nomor_whatsapp
         varchar nama_toko
         varchar peran
@@ -228,9 +233,12 @@ erDiagram
     store_settings {
         bigint id PK
         bigint user_id FK
+        varchar bahasa
+        varchar tema
         int batas_stok_menipis
         boolean notifikasi_aplikasi
         boolean pengingat_mingguan
+        text[] kanal_aktif
     }
     categories {
         bigint id PK
@@ -253,7 +261,7 @@ erDiagram
         bigint user_id FK
         mutation_type jenis
         int jumlah
-        sales_channel kanal
+        varchar kanal
         timestamptz waktu_transaksi
     }
     stock_notifications {
