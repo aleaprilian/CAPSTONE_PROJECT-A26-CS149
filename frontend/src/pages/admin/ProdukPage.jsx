@@ -10,6 +10,7 @@ import { KATEGORI_MASTER, UKURAN_OPSI } from '../../constants/produk.js';
 import { useProducts } from '../../context/ProductContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useBahasa } from '../../i18n/index.js';
+import { kodeProduk } from '../../utils/format.js';
 import { getBatasMenipis, getStatusStok } from '../../utils/stock.js';
 
 const JUMLAH_PER_HALAMAN = 8;
@@ -69,7 +70,13 @@ export default function ProdukPage() {
   const hasilFilter = useMemo(() => {
     const kata = filter.cari.trim().toLowerCase();
     const disaring = produk.filter((p) => {
-      if (kata && !p.nama_produk.toLowerCase().includes(kata)) return false;
+      if (
+        kata &&
+        !p.nama_produk.toLowerCase().includes(kata) &&
+        !kodeProduk(p).toLowerCase().includes(kata)
+      ) {
+        return false;
+      }
       if (filter.kategori !== 'semua' && p.nama_kategori !== filter.kategori) return false;
       if (filter.ukuran !== 'semua' && p.ukuran !== filter.ukuran) return false;
       if (filter.status !== 'semua' && getStatusStok(p.stok_pcs) !== filter.status) return false;
