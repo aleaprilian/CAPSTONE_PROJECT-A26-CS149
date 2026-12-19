@@ -1,8 +1,10 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Hash } from 'lucide-react';
 import ProductForm from '../../components/admin/ProductForm.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
 import { useProducts } from '../../context/ProductContext.jsx';
 import { useBahasa } from '../../i18n/index.js';
+import { kodeProduk } from '../../utils/format.js';
 
 export default function UbahProdukPage() {
   const { id } = useParams();
@@ -22,7 +24,15 @@ export default function UbahProdukPage() {
         </Link>{' '}
         / <span className="font-semibold text-slate-900">{t('Ubah Produk', 'Edit Product')}</span>
       </nav>
-      <h1 className="mt-2 text-3xl font-extrabold tracking-tight">{t('Ubah Produk', 'Edit Product')}</h1>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <h1 className="text-3xl font-extrabold tracking-tight">{t('Ubah Produk', 'Edit Product')}</h1>
+        {!memuat && item && (
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-xs font-semibold text-slate-600">
+            <Hash size={12} className="text-blue-600" aria-hidden="true" />
+            {kodeProduk(item)}
+          </span>
+        )}
+      </div>
       <p className="mb-6 mt-1 text-sm text-slate-500">
         {t('Perbarui data dan foto produk.', 'Update product details and photo.')}
       </p>

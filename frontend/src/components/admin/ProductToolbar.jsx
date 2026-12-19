@@ -36,7 +36,7 @@ export default function ProductToolbar({ filter, opsiKategori, opsiUkuran, onUba
   return (
     <div className="flex flex-wrap items-center gap-3">
       <label className="relative min-w-[180px] flex-[2]">
-        <span className="sr-only">{t('Cari nama produk', 'Search product name')}</span>
+        <span className="sr-only">{t('Cari nama atau kode produk', 'Search product name or code')}</span>
         <Search
           size={16}
           strokeWidth={1.8}
@@ -46,7 +46,7 @@ export default function ProductToolbar({ filter, opsiKategori, opsiUkuran, onUba
           type="search"
           value={filter.cari}
           onChange={(e) => onUbah('cari', e.target.value)}
-          placeholder={t('Cari nama produk', 'Search product name')}
+          placeholder={t('Cari nama atau kode produk', 'Search product name or code')}
           className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-500/30"
         />
       </label>

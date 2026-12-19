@@ -1,6 +1,7 @@
 import ProductThumb from './ProductThumb.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import { useBahasa } from '../../i18n/index.js';
+import { kodeProduk } from '../../utils/format.js';
 
 function AksiProduk({ produk, onUbah, onHapus }) {
   const { t } = useBahasa();
@@ -58,7 +59,10 @@ export default function ProductTable({ produk, onUbah, onHapus }) {
                 <td className="px-4 py-3">
                   <ProductThumb foto={p.foto_url} nama={p.nama_produk} />
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 font-bold text-slate-900">{p.nama_produk}</td>
+                <td className="whitespace-nowrap px-4 py-3">
+                  <p className="font-bold text-slate-900">{p.nama_produk}</p>
+                  <p className="mt-0.5 font-mono text-[11px] font-medium text-slate-400">{kodeProduk(p)}</p>
+                </td>
                 <td className="px-4 py-3 text-slate-700">{labelKategori(p.nama_kategori)}</td>
                 <td className="whitespace-nowrap px-4 py-3 text-slate-700">{labelWarna(p.warna)}</td>
                 <td className="whitespace-nowrap px-4 py-3 text-slate-700">{labelUkuran(p.ukuran)}</td>
@@ -85,6 +89,7 @@ export default function ProductTable({ produk, onUbah, onHapus }) {
               <ProductThumb foto={p.foto_url} nama={p.nama_produk} />
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-slate-900">{p.nama_produk}</p>
+                <p className="mt-0.5 font-mono text-[11px] font-medium text-slate-400">{kodeProduk(p)}</p>
                 <p className="mt-0.5 text-xs text-slate-500">
                   {labelKategori(p.nama_kategori)} - {labelWarna(p.warna)} - {labelUkuran(p.ukuran)}
                 </p>

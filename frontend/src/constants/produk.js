@@ -26,6 +26,10 @@ export const KONTAK_TOKO = {
   telegramNama: '@royalthrift_store_bot',
   telegramUrl: 'https://t.me/royalthrift_store_bot',
   mapsUrl: 'https://maps.app.goo.gl/n2mFEcZDXB4oPbD46',
+  mapsEmbedUrlId:
+    'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1994.84!2d101.3757562!3d0.4814656!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31d5a969a5bd425f%3A0x7633ab431a68cf2c!2sRoyal%20Thrift%20syore!5e0!3m2!1sid!2sid!4v1700000000000!5m2!1sid!2sid',
+  mapsEmbedUrlEn:
+    'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1994.84!2d101.3757562!3d0.4814656!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31d5a969a5bd425f%3A0x7633ab431a68cf2c!2sRoyal%20Thrift%20syore!5e0!3m2!1sen!2sid!4v1700000000000!5m2!1sen!2sid',
   jamOperasional: 'Setiap Hari, 10.00 – 21.00 WIB',
   alamat: 'Pekanbaru, Riau',
 };

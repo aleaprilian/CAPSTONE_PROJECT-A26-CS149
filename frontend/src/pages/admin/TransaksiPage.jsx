@@ -14,6 +14,7 @@ import { useProducts } from '../../context/ProductContext.jsx';
 import { useBahasa } from '../../i18n/index.js';
 import * as mutationService from '../../services/mutationService.js';
 import { bacaPenjualan, cariPenjualan, hapusPenjualan } from '../../services/transaksiMock.js';
+import { kelompokkanMutasiPenjualan } from '../../utils/grupTransaksi.js';
 
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 const PER_HALAMAN = 8;
@@ -38,36 +39,7 @@ const totalPcs = (t) => t.items.reduce((n, i) => n + i.jumlah, 0);
 
 function normalisasiRiwayat(raw) {
   if (!Array.isArray(raw)) return PAKAI_MOCK ? bacaPenjualan() : [];
-  return raw
-    .filter((item) => !item.jenis || String(item.jenis).toUpperCase() === 'KELUAR')
-    .map((item, idx) => {
-      const waktuRaw = item.waktu ?? item.waktu_transaksi ?? item.created_at ?? '';
-      const waktuParsed = typeof waktuRaw === 'number' ? waktuRaw : Date.parse(waktuRaw) || Date.now() - idx * 3600000;
-      if (Array.isArray(item.items)) {
-        return {
-          ...item,
-          id: item.id ?? `trx-${idx}`,
-          waktu: waktuParsed,
-          kanal: item.kanal ?? item.channel ?? 'Toko Offline',
-        };
-      }
-      const jumlah = Math.abs(Number(item.jumlah ?? item.qty ?? item.perubahan_stok ?? 1)) || 1;
-      return {
-        id: item.id ?? `trx-${idx}`,
-        waktu: waktuParsed,
-        kanal: item.kanal ?? item.channel ?? 'Toko Offline',
-        items: [
-          {
-            produkId: item.produkId ?? item.product_id ?? item.produk_id,
-            nama: item.nama ?? item.nama_produk ?? 'Produk',
-            kategori: item.kategori ?? item.nama_kategori ?? '-',
-            warna: item.warna ?? '-',
-            ukuran: item.ukuran ?? 'M',
-            jumlah,
-          },
-        ],
-      };
-    });
+  return kelompokkanMutasiPenjualan(raw);
 }
 
 export default function TransaksiPage() {
@@ -209,7 +181,7 @@ export default function TransaksiPage() {
       if (kata && !t.items.some((i) => i.nama.toLowerCase().includes(kata))) return false;
       if (kategori !== SEMUA && !t.items.some((i) => i.kategori === kategori)) return false;
       if (ukuran !== SEMUA && !t.items.some((i) => i.ukuran === ukuran)) return false;
-      if (kanal !== SEMUA && t.kanal !== kanal) return false;
+      if (kanal !== SEMUA && normalisasiKanal(t.kanal) !== kanal) return false;
       if (bulan !== SEMUA) {
         const d = new Date(t.waktu);
         if (Number.isNaN(d.getTime())) return false;
@@ -256,9 +228,15 @@ export default function TransaksiPage() {
     setGalatHapus('');
     try {
       if (!PAKAI_MOCK) {
-        const res = await mutationService.deleteMutation(trx.id);
-        if (res?.product) sinkronProduk(res.product);
-        else await muat?.();
+        const idsToDelete =
+          Array.isArray(trx.mutationIds) && trx.mutationIds.length > 0 ? trx.mutationIds : [trx.id];
+        let perluMuatPenuh = false;
+        for (const mutId of idsToDelete) {
+          const res = await mutationService.deleteMutation(mutId);
+          if (res?.product) sinkronProduk(res.product);
+          else perluMuatPenuh = true;
+        }
+        if (perluMuatPenuh) await muat?.();
         await muatRiwayat();
         setTahapHapus('berhasil');
         return;

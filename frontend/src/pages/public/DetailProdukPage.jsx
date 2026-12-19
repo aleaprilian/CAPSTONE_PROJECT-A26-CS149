@@ -92,10 +92,11 @@ export default function DetailProdukPage() {
 
   const namaKat = labelKategori(item.nama_kategori);
   const namaWarna = labelWarna(item.warna);
+  const kode = kodeProduk(item);
   const pesanWa = encodeURIComponent(
     t(
-      `Halo Royal Thrift Store, saya ingin menanyakan ${item.nama_produk} (${item.warna}, ukuran ${item.ukuran}).`,
-      `Hello Royal Thrift Store, I would like to ask about ${item.nama_produk} (${namaWarna}, size ${labelUkuran(item.ukuran)}).`,
+      `Halo Royal Thrift Store, saya ingin menanyakan ${item.nama_produk} (${kode}, ${item.warna}, ukuran ${item.ukuran}).`,
+      `Hello Royal Thrift Store, I would like to ask about ${item.nama_produk} (${kode}, ${namaWarna}, size ${labelUkuran(item.ukuran)}).`,
     ),
   );
 
@@ -200,8 +201,8 @@ export default function DetailProdukPage() {
             </div>
             <p className="mt-3 text-xs text-slate-500">
               {t(
-                'Sebutkan nama produk & ukuran saat menghubungi admin untuk konfirmasi ketersediaan.',
-                'Mention the product name & size when contacting our admin to confirm availability.',
+                'Sebutkan kode/nama produk & ukuran saat menghubungi admin untuk konfirmasi ketersediaan.',
+                'Mention the product code/name & size when contacting our admin to confirm availability.',
               )}
             </p>
           </div>

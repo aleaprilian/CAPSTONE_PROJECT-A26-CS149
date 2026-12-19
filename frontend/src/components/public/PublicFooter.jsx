@@ -17,8 +17,8 @@ export default function PublicFooter() {
             <p className="mt-2 text-sm font-semibold text-white">Royal Thrift Store</p>
             <p className="mt-2 max-w-[320px] text-sm leading-relaxed text-slate-400">
               {t(
-                'Thrift pakaian pilihan dengan stok yang selalu dipantau agar kamu tahu ukuran mana yang masih tersedia.',
-                'Curated thrift fashion with real-time stock tracking so you always know which sizes are available.',
+                'Thrift pakaian pilihan berkualitas dengan stok yang selalu dipantau secara real-time',
+                'Curated quality thrift fashion with stock monitored in real time',
               )}
             </p>
           </div>

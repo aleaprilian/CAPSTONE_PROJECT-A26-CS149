@@ -22,7 +22,7 @@ const kelasAksi =
   'inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-[#2563EB] hover:bg-blue-50';
 
 export default function InfoLokasiPage() {
-  const { t } = useBahasa();
+  const { t, isEn } = useBahasa();
 
   return (
     <>
@@ -109,25 +109,18 @@ export default function InfoLokasiPage() {
           </div>
 
           <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 md:p-8">
-            <div
-              className="relative flex min-h-[280px] flex-1 items-center justify-center overflow-hidden rounded-xl bg-slate-100"
-              style={{
-                backgroundImage:
-                  'linear-gradient(#e2e8f0 1px, transparent 1px), linear-gradient(90deg, #e2e8f0 1px, transparent 1px)',
-                backgroundSize: '44px 44px',
-              }}
-              role="img"
-              aria-label={t(`Ilustrasi area toko di ${KONTAK_TOKO.alamat}`, `Store area illustration in ${KONTAK_TOKO.alamat}`)}
-            >
-              <div className="flex flex-col items-center gap-2 text-center">
-                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#2563EB] text-white shadow-lg">
-                  <MapPin size={24} />
-                </span>
-                <span className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 shadow">
-                  Royal Thrift Store
-                </span>
-                <span className="text-xs text-slate-500">{t(`Area ${KONTAK_TOKO.alamat}`, `${KONTAK_TOKO.alamat} Area`)}</span>
-              </div>
+            <div className="relative min-h-[340px] flex-1 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+              <iframe
+                title={t(
+                  'Peta Lokasi Royal Thrift Store di Google Maps',
+                  'Royal Thrift Store Location Map on Google Maps',
+                )}
+                src={isEn ? KONTAK_TOKO.mapsEmbedUrlEn : KONTAK_TOKO.mapsEmbedUrlId}
+                className="absolute inset-0 h-full w-full border-0"
+                loading="lazy"
+                allowFullScreen
+                referrerPolicy="no-referrer-when-downgrade"
+              />
             </div>
             <a
               href={KONTAK_TOKO.mapsUrl}
