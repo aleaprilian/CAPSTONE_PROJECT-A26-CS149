@@ -27,16 +27,17 @@ export default function TabelTransaksi({ transaksi, onHapus }) {
           <tbody>
             {transaksi.map((trx) => {
               const pertama = trx.items[0];
+              const fotoUtama = trx.items.find((i) => i.foto)?.foto ?? pertama.foto;
               const lebih = trx.items.length - 1;
               const total = trx.items.reduce((n, i) => n + i.jumlah, 0);
               const kanal = infoKanal(trx.kanal);
               return (
                 <tr key={trx.id} className="border-b border-slate-100 last:border-0">
                   <td className="px-4 py-3.5 align-middle">
-                    <div className="relative w-8">
-                      <ProductThumb foto={pertama.foto} nama={pertama.nama} />
+                    <div className="relative h-10 w-10">
+                      <ProductThumb foto={fotoUtama} nama={pertama.nama} sizeClass="h-10 w-10" />
                       {lebih > 0 && (
-                        <span className="absolute -bottom-1.5 -right-1.5 rounded-full bg-blue-600 px-1.5 text-[10px] font-bold leading-4 text-white ring-2 ring-white">
+                        <span className="absolute -bottom-1 -right-1 rounded-full bg-blue-600 px-1.5 text-[10px] font-bold leading-4 text-white ring-2 ring-white dark:ring-[#111a2c]">
                           +{lebih}
                         </span>
                       )}
@@ -53,8 +54,8 @@ export default function TabelTransaksi({ transaksi, onHapus }) {
                     ) : (
                       <ul className="space-y-1">
                         {trx.items.map((i, idx) => (
-                          <li key={`${i.produkId}-${idx}`} className="flex items-baseline gap-1.5">
-                            <span className="text-slate-400" aria-hidden="true">•</span>
+                          <li key={`${i.produkId}-${idx}`} className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                            <span className="text-slate-500" aria-hidden="true">•</span>
                             <span className="font-semibold text-slate-900">{i.nama}</span>
                             <span className="text-xs text-slate-500">
                               · {labelWarna(i.warna)} · {labelUkuran(i.ukuran)} · {i.jumlah} pcs
@@ -104,16 +105,17 @@ export default function TabelTransaksi({ transaksi, onHapus }) {
       <ul className="divide-y divide-slate-100 md:hidden">
         {transaksi.map((trx) => {
           const pertama = trx.items[0];
+          const fotoUtama = trx.items.find((i) => i.foto)?.foto ?? pertama.foto;
           const lebih = trx.items.length - 1;
           const total = trx.items.reduce((n, i) => n + i.jumlah, 0);
           const kanal = infoKanal(trx.kanal);
           return (
             <li key={trx.id} className="flex flex-col gap-3 py-4">
               <div className="flex items-start gap-3">
-                <div className="relative w-8 shrink-0">
-                  <ProductThumb foto={pertama.foto} nama={pertama.nama} />
+                <div className="relative h-10 w-10 shrink-0">
+                  <ProductThumb foto={fotoUtama} nama={pertama.nama} sizeClass="h-10 w-10" />
                   {lebih > 0 && (
-                    <span className="absolute -bottom-1.5 -right-1.5 rounded-full bg-blue-600 px-1.5 text-[10px] font-bold leading-4 text-white ring-2 ring-white">
+                    <span className="absolute -bottom-1 -right-1 rounded-full bg-blue-600 px-1.5 text-[10px] font-bold leading-4 text-white ring-2 ring-white dark:ring-[#111a2c]">
                       +{lebih}
                     </span>
                   )}

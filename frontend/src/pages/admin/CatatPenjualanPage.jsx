@@ -26,37 +26,24 @@ import {
   simpanPenjualan,
   ubahPenjualan,
 } from '../../services/transaksiMock.js';
+import {
+  buatKodeGrupTransaksi,
+  cariTransaksiDalamDaftar,
+  kelompokkanMutasiPenjualan,
+} from '../../utils/grupTransaksi.js';
 import { adaPerubahanTransaksi, hitungPerubahanTransaksi } from '../../utils/ringkasanTransaksi.js';
 
 const PAKAI_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 
 function normalisasiSatuTransaksi(item, idFallback) {
   if (!item) return null;
-  const waktuRaw = item.waktu ?? item.waktu_transaksi ?? item.created_at ?? '';
-  const waktuParsed = typeof waktuRaw === 'number' ? waktuRaw : Date.parse(waktuRaw) || Date.now();
-  if (Array.isArray(item.items)) {
-    return {
-      ...item,
-      id: item.id ?? idFallback,
-      waktu: waktuParsed,
-      kanal: item.kanal ?? item.channel ?? KANAL_PENJUALAN[0].nilai,
-    };
-  }
-  const jumlah = Math.abs(Number(item.jumlah ?? item.qty ?? item.perubahan_stok ?? 1)) || 1;
+  const hasil = kelompokkanMutasiPenjualan([item]);
+  if (hasil.length === 0) return null;
+  const pertama = hasil[0];
   return {
-    id: item.id ?? idFallback,
-    waktu: waktuParsed,
-    kanal: item.kanal ?? item.channel ?? KANAL_PENJUALAN[0].nilai,
-    items: [
-      {
-        produkId: item.produkId ?? item.product_id ?? item.produk_id,
-        nama: item.nama ?? item.nama_produk ?? 'Produk',
-        kategori: item.kategori ?? item.nama_kategori ?? '-',
-        warna: item.warna ?? '-',
-        ukuran: item.ukuran ?? 'M',
-        jumlah,
-      },
-    ],
+    ...pertama,
+    id: pertama.id ?? idFallback,
+    kanal: pertama.kanal || KANAL_PENJUALAN[0].nilai,
   };
 }
 
@@ -91,27 +78,33 @@ export default function CatatPenjualanPage() {
 
     const cariDariService = async () => {
       try {
-        const ditemukan = await mutationService.getMutationById(id);
-        if (!batal) {
-          setTransaksi(ditemukan ? normalisasiSatuTransaksi(ditemukan, id) : null);
+        const hasil = await mutationService.getMutations({ jenis: 'KELUAR', limit: 500 });
+        const daftar = Array.isArray(hasil) ? hasil : hasil?.data ?? hasil?.mutations ?? hasil?.items ?? [];
+        const terkelompok = kelompokkanMutasiPenjualan(daftar);
+        const ditemukan = cariTransaksiDalamDaftar(terkelompok, id);
+        if (ditemukan) {
+          if (!batal) setTransaksi(ditemukan);
+          return;
         }
       } catch {
-        try {
-          const hasil = await mutationService.getMutations({ jenis: 'KELUAR', limit: 200 });
-          const daftar = Array.isArray(hasil) ? hasil : hasil?.data ?? hasil?.mutations ?? hasil?.items ?? [];
-          const ditemukan = daftar.find((item, idx) => String(item.id ?? `trx-${idx}`) === String(id));
-          if (!batal) {
-            setTransaksi(ditemukan ? normalisasiSatuTransaksi(ditemukan, id) : null);
-          }
-        } catch {
-          if (!batal) setTransaksi(null);
+        /* lanjut coba ambil langsung berdasarkan ID */
+      }
+
+      try {
+        const satuan = await mutationService.getMutationById(id);
+        if (!batal) {
+          setTransaksi(satuan ? normalisasiSatuTransaksi(satuan, id) : null);
         }
+      } catch {
+        if (!batal) setTransaksi(null);
       } finally {
         if (!batal) setMemuatTransaksi(false);
       }
     };
 
-    cariDariService();
+    cariDariService().finally(() => {
+      if (!batal) setMemuatTransaksi(false);
+    });
     return () => {
       batal = true;
     };
@@ -177,7 +170,7 @@ export default function CatatPenjualanPage() {
       )}
 
       {!sedangMemuat && !galat && (!modeUbah || transaksi) && (
-        <FormCatatPenjualan key={id ?? 'baru'} produk={produk} transaksi={transaksi} />
+        <FormCatatPenjualan key={id ?? 'baru'} routeId={id} produk={produk} transaksi={transaksi} />
       )}
     </div>
   );
@@ -197,7 +190,7 @@ const awalKosong = (kanalDefault = KANAL_PENJUALAN[0].nilai) => ({
   waktuManual: '',
 });
 
-function FormCatatPenjualan({ produk, transaksi }) {
+function FormCatatPenjualan({ routeId, produk, transaksi }) {
   const { ubah, sinkronProduk } = useProducts();
   const kanalAktif = useKanalAktif();
   const toast = useToast();
@@ -431,54 +424,154 @@ function FormCatatPenjualan({ produk, transaksi }) {
     setTahap('memuat');
     setMemproses(true);
     const diterapkan = [];
+    const createdMutationIds = [];
 
     try {
       const data = susunData();
       const waktuIso = new Date(data.waktu).toISOString();
+      let savedGroupedMeta = null;
 
       // Pada mode API live, seluruh pencatatan & perubahan penjualan langsung memanggil
       // endpoint REST API backend agar stok diperbarui atomik di Supabase & sinkron ke AI.
       if (!PAKAI_MOCK && !modeUbah && typeof mutationService.recordSale === 'function') {
+        const groupTag = buatKodeGrupTransaksi();
         for (const [idProduk, totalJumlah] of diminta) {
           const res = await mutationService.recordSale({
             product_id: idProduk,
             jumlah: totalJumlah,
             kanal,
+            catatan: groupTag,
             waktu_transaksi: waktuIso,
           });
-          sinkronProduk(res?.product);
+          if (res?.mutation?.id != null) createdMutationIds.push(res.mutation.id);
+          if (res?.product) sinkronProduk(res.product);
         }
       } else if (!PAKAI_MOCK && modeUbah && typeof mutationService.updateMutation === 'function') {
-        const entries = [...diminta.entries()];
-        const produkAwalId = tersimpan?.items?.[0]?.produkId;
-        entries.sort(([aId], [bId]) => (aId === produkAwalId ? -1 : bId === produkAwalId ? 1 : 0));
+        const groupTag = tersimpan?.groupTag || buatKodeGrupTransaksi();
+        const existingRows = (tersimpan?.items ?? [])
+          .filter((it) => it.mutationId != null)
+          .map((it) => ({ mutationId: it.mutationId, produkId: it.produkId, jumlah: it.jumlah }));
 
-        const [pertama, ...tambahan] = entries;
-        if (pertama) {
-          const [idProduk, totalJumlah] = pertama;
-          const res = await mutationService.updateMutation(tersimpan.id, {
-            product_id: idProduk,
-            jumlah: totalJumlah,
-            kanal,
-            waktu_transaksi: waktuIso,
+        if (existingRows.length === 0 && tersimpan?.id != null) {
+          existingRows.push({
+            mutationId: tersimpan.id,
+            produkId: tersimpan?.items?.[0]?.produkId,
+            jumlah: tersimpan?.items?.[0]?.jumlah ?? 1,
           });
+        }
+
+        const targetEntries = [...diminta.entries()].map(([produkId, jumlah]) => ({ produkId, jumlah }));
+        const sisaExisting = [...existingRows];
+        const sisaTarget = [];
+        const matchedUpdates = [];
+
+        // 1. Pasangkan mutasi lama dengan produk yang sama terlebih dahulu
+        for (const target of targetEntries) {
+          const idx = sisaExisting.findIndex((row) => row.produkId === target.produkId);
+          if (idx !== -1) {
+            const [row] = sisaExisting.splice(idx, 1);
+            matchedUpdates.push({ row, target, kurangStok: target.jumlah < row.jumlah });
+          } else {
+            sisaTarget.push(target);
+          }
+        }
+
+        // Prioritaskan mempertahankan ID utama transaksi saat mendaur ulang baris mutasi tersisa
+        sisaExisting.sort((a, b) =>
+          String(a.mutationId) === String(tersimpan.id)
+            ? -1
+            : String(b.mutationId) === String(tersimpan.id)
+              ? 1
+              : Number(a.mutationId) - Number(b.mutationId),
+        );
+
+        // 2. Daur ulang mutasi lama tersisa untuk produk baru pengganti
+        const reusedUpdates = [];
+        while (sisaExisting.length > 0 && sisaTarget.length > 0) {
+          reusedUpdates.push({ row: sisaExisting.shift(), target: sisaTarget.shift() });
+        }
+
+        const toDelete = sisaExisting;
+        const toCreate = sisaTarget;
+        const hasilMutasi = [];
+
+        const sinkronHasilUpdate = (res) => {
           const affected = Array.isArray(res?.affected_products)
             ? res.affected_products
             : res?.product
               ? [res.product]
               : [];
           affected.forEach((p) => sinkronProduk(p));
+        };
+
+        // 3a. Hapus item yang dibuang terlebih dahulu agar stoknya langsung kembali
+        for (const row of toDelete) {
+          const res = await mutationService.deleteMutation(row.mutationId);
+          if (res?.product) sinkronProduk(res.product);
         }
 
-        for (const [idProduk, totalJumlah] of tambahan) {
-          const res = await mutationService.recordSale({
-            product_id: idProduk,
-            jumlah: totalJumlah,
+        // 3b. Perbarui item yang jumlahnya berkurang lebih dulu agar stok tambahan tersedia
+        for (const { row, target } of matchedUpdates.filter((u) => u.kurangStok)) {
+          const res = await mutationService.updateMutation(row.mutationId, {
+            product_id: target.produkId,
+            jumlah: target.jumlah,
             kanal,
+            catatan: groupTag,
             waktu_transaksi: waktuIso,
           });
-          sinkronProduk(res?.product);
+          sinkronHasilUpdate(res);
+          hasilMutasi.push({ mutationId: res?.mutation?.id ?? row.mutationId, ...target });
         }
+
+        // 3c. Perbarui item yang tetap / bertambah / berganti produk
+        for (const { row, target } of [
+          ...matchedUpdates.filter((u) => !u.kurangStok),
+          ...reusedUpdates,
+        ]) {
+          const res = await mutationService.updateMutation(row.mutationId, {
+            product_id: target.produkId,
+            jumlah: target.jumlah,
+            kanal,
+            catatan: groupTag,
+            waktu_transaksi: waktuIso,
+          });
+          sinkronHasilUpdate(res);
+          hasilMutasi.push({ mutationId: res?.mutation?.id ?? row.mutationId, ...target });
+        }
+
+        // 3d. Catat produk tambahan baru dengan penanda grup transaksi yang sama
+        for (const target of toCreate) {
+          const res = await mutationService.recordSale({
+            product_id: target.produkId,
+            jumlah: target.jumlah,
+            kanal,
+            catatan: groupTag,
+            waktu_transaksi: waktuIso,
+          });
+          if (res?.product) sinkronProduk(res.product);
+          hasilMutasi.push({ mutationId: res?.mutation?.id ?? null, ...target });
+        }
+
+        hasilMutasi.sort((a, b) => Number(a.mutationId) - Number(b.mutationId));
+        const savedItems = hasilMutasi.map((m) => {
+          const p = produk.find((x) => x.id === m.produkId);
+          return {
+            mutationId: m.mutationId,
+            produkId: m.produkId,
+            nama: p?.nama_produk ?? 'Produk',
+            kategori: p?.nama_kategori ?? '-',
+            warna: p?.warna ?? '-',
+            ukuran: p?.ukuran ?? 'M',
+            jumlah: m.jumlah,
+          };
+        });
+        const savedIds = savedItems.map((it) => it.mutationId).filter((v) => v != null);
+        savedGroupedMeta = {
+          id: savedIds[0] ?? tersimpan.id,
+          groupTag,
+          mutationIds: savedIds,
+          items: savedItems,
+        };
       } else {
         for (const [idProduk, beda] of selisih) {
           if (beda === 0) continue;
@@ -510,10 +603,8 @@ function FormCatatPenjualan({ produk, transaksi }) {
       if (modeUbah) {
         // Perubahan sudah tersimpan: jadi acuan baru bila admin memilih "Tetap di Halaman".
         const waktuInput = keInputWaktu(data.waktu);
-        const itemAcuan = !PAKAI_MOCK && data.items.length > 1
-          ? [data.items.find((it) => it.produkId === tersimpan?.items?.[0]?.produkId) ?? data.items[0]]
-          : data.items;
-        const formItemsAcuan = !PAKAI_MOCK && data.items.length > 1
+        const itemAcuan = savedGroupedMeta ? savedGroupedMeta.items : data.items;
+        const formItemsAcuan = savedGroupedMeta
           ? itemAcuan.map((it) => {
               const p = produk.find((x) => x.id === it.produkId);
               return p
@@ -521,7 +612,12 @@ function FormCatatPenjualan({ produk, transaksi }) {
                 : itemKosong();
             })
           : items;
-        setTersimpan({ ...tersimpan, ...data, items: itemAcuan });
+        setTersimpan({
+          ...tersimpan,
+          ...data,
+          ...(savedGroupedMeta ?? {}),
+          items: itemAcuan,
+        });
         if (formItemsAcuan !== items) setItems(formItemsAcuan);
         setModeWaktu('manual');
         setWaktuManual(waktuInput);
@@ -529,7 +625,16 @@ function FormCatatPenjualan({ produk, transaksi }) {
       }
       setTahap('berhasil');
     } catch (err) {
-      // Kembalikan stok yang sempat berubah agar data tetap konsisten.
+      // Batalkan mutasi baru yang sempat terbuat sebagian saat mencatat penjualan multi-produk
+      for (const mutId of createdMutationIds.reverse()) {
+        try {
+          const rb = await mutationService.deleteMutation(mutId);
+          if (rb?.product) sinkronProduk(rb.product);
+        } catch {
+          /* abaikan; galat utama tetap ditampilkan */
+        }
+      }
+      // Kembalikan stok yang sempat berubah pada mode mock agar data tetap konsisten.
       for (const p of diterapkan.reverse()) {
         try {
           await ubah(p.id, p);
@@ -549,16 +654,20 @@ function FormCatatPenjualan({ produk, transaksi }) {
   // Tombol kiri di popup berhasil: Ubah = tetap di halaman, Catat = form dikosongkan untuk penjualan berikutnya.
   const tutupBerhasil = () => {
     setTahap('tutup');
-    if (!modeUbah) {
-      setItems([itemKosong()]);
-      setKanal(kanalDefault);
-      setModeWaktu('otomatis');
-      setWaktuManual('');
-      setDicoba(false);
-      setGalatSimpan('');
-      setAwal(awalKosong(kanalDefault));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (modeUbah) {
+      if (tersimpan?.id != null && routeId != null && String(tersimpan.id) !== String(routeId)) {
+        navigate(`/admin/transaksi/${encodeURIComponent(tersimpan.id)}/ubah`, { replace: true });
+      }
+      return;
     }
+    setItems([itemKosong()]);
+    setKanal(kanalDefault);
+    setModeWaktu('otomatis');
+    setWaktuManual('');
+    setDicoba(false);
+    setGalatSimpan('');
+    setAwal(awalKosong(kanalDefault));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Tombol Batal: kalau ada perubahan, tanya dulu lewat popup "Perubahan belum disimpan".
