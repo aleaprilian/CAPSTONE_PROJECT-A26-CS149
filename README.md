@@ -7,7 +7,7 @@ Program **Asah 2026** *led by Dicoding supported by GoTo*
 
 ---
 
-## Tautan Produksi Cloud (Live — 100% Gratis Tanpa Kartu Kredit)
+## Tautan Produksi Cloud
 
 Seluruh layanan inti RoyalStore telah aktif secara publik dan terintegrasi *end-to-end*:
 
